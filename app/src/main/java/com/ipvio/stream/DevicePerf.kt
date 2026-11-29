@@ -48,8 +48,20 @@ object DevicePerf {
         }
     }
 
+    private val imageClient by lazy {
+        // Without the backup-server interceptor: it treats 404/403 as a server failure, so one dead picture link could
+        // switch the provider's streams to a backup server
+        Net.base.newBuilder().apply { interceptors().removeAll { it === HostFailover.Interceptor } }.addInterceptor { chain ->
+            val r = chain.request()
+            chain.proceed(if (r.header("User-Agent") == null) r.newBuilder().header("User-Agent", Net.BROWSER_UA).build() else r)
+        }.build()
+    }
+
     /** The app's image loader for the current [profile] (also used at start, see MainActivity). */
     fun imageLoader(c: Context): ImageLoader = ImageLoader.Builder(c)
+        // T-085: pictures go through the app's own HTTP client (own DNS from the settings, shared connections) with a
+        // browser user agent; before, Coil used a separate client with the system DNS and "okhttp/…"
+        .okHttpClient { imageClient }
         .memoryCache { MemoryCache.Builder(c).maxSizePercent(Mem.imageCachePercent(profile.imageTier)).build() }
         .allowRgb565(true)
         .bitmapFactoryMaxParallelism(profile.decoders)

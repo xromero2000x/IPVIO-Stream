@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -500,11 +501,9 @@ fun ChannelNowRow(title: String, list: List<Item>, onOpen: (Item) -> Unit, onAll
 /** Poster without text (design "Top 10 · Trending"). Without an image: title on a colored surface. */
 @Composable
 fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onClick: () -> Unit) {
-    // T-084: TMDB is asked only when the playlist picture is missing or does not load
-    val own = PosterLogic.own(item.logo, DevicePerf.profile.smallImages)
-    var ownFailed by remember(item.id) { mutableStateOf(false) }
-    var tmdbFailed by remember(item.id) { mutableStateOf(false) }
-    val st = rememberMetaState(item, lookup = PosterLogic.needsTmdb(item.kind == Kind.LIVE, item.logo, ownFailed))
+    // T-084/T-085: playlist picture first (tried again after a failure), TMDB only when it is missing or failed
+    val pic = rememberCardPicture(item, item.kind == Kind.LIVE)
+    val st = pic.meta
     // Favorites: menu key / long OK opens the move menu ([reorder] = the favorites of this section)
     var favMenu by remember { mutableStateOf(false) }
     val reorderMod = if (reorder != null) Modifier.followFav(item.id).menuKeys({ favMenu = true }, { favMenu = true }) else Modifier
@@ -514,8 +513,7 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
     val shape = RoundedCornerShape(dpx(8))
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
-    // T-082/T-084: the playlist picture first, the TMDB poster only when the playlist's is missing or does not load
-    val img: String? = PosterLogic.pick(item.kind == Kind.LIVE, own, ownFailed, m?.poster?.let { cardPoster(it) }, tmdbFailed)
+    val img: String? = pic.img
     Box(
         modifier.then(reorderMod).aspectRatio(2f / 3f).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
             .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
@@ -528,8 +526,10 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
         // T-082: for movies and series the placeholder lies under the picture, so a picture that does not load leaves the title visible
         if ((img == null && st.done) || item.kind != Kind.LIVE) ArtPlaceholder(item, Modifier.fillMaxSize())
-        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop,
-            onError = { if (img == own) ownFailed = true else tmdbFailed = true })
+        if (img != null) key(pic.attempt) {
+            AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop,
+                onError = { e -> pic.onError(img, e.result.throwable) })
+        }
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Gold, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
         Box(Modifier.fillMaxSize().drawBehind { val d = 1f - dimA; if (d > 0.01f) drawRect(Color.Black.copy(alpha = d)) })
@@ -664,12 +664,11 @@ fun CenterFollow(state: LazyListState, cur: Int) {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, aspect: Float = 1.5f, expand: Boolean = true, onClick: () -> Unit) {
-    // T-084: TMDB is asked only when the playlist picture is missing or does not load, or when the card is opened as a preview
-    val own = PosterLogic.own(item.logo, DevicePerf.profile.smallImages)
-    var ownFailed by remember(item.id) { mutableStateOf(false) }
-    var tmdbFailed by remember(item.id) { mutableStateOf(false) }
+    // T-084/T-085: playlist picture first (tried again after a failure); TMDB only when it is missing or failed, or when
+    // the card is opened as a preview
     var open by remember { mutableStateOf(false) }
-    val st = rememberMetaState(item, lookup = open || PosterLogic.needsTmdb(false, item.logo, ownFailed))
+    val pic = rememberCardPicture(item, false, forceLookup = open)
+    val st = pic.meta
     val m = st.meta
     var f by remember { mutableStateOf(false) }
     // overlay 3 = automatic: the middle of the row grows to both sides, left edge to the right, right edge to the left.
@@ -729,12 +728,13 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
             .border(1.dp, if (f) Color(0x40FFFFFF) else CardLine, shape)
     ) {
         // Poster at the bottom, the scene image fades in above it with the progress (no crossfade switch)
-        // T-082/T-084: the playlist picture first, the TMDB poster only when the playlist's is missing or does not load
-        val img: String? = PosterLogic.pick(false, own, ownFailed, m?.poster?.let { cardPoster(it) }, tmdbFailed)
+        val img: String? = pic.img
         // Placeholder always lies under the image: a missing or broken picture leaves the title visible (T-082, T-084)
         ArtPlaceholder(item, Modifier.fillMaxSize())
-        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-            onError = { if (img == own) ownFailed = true else tmdbFailed = true })
+        if (img != null) key(pic.attempt) {
+            AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+                onError = { e -> pic.onError(img, e.result.throwable) })
+        }
         if (wide && p > 0.01f && m?.backdrop != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }) {
                 AsyncImage(cardBackdrop(m.backdrop), item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

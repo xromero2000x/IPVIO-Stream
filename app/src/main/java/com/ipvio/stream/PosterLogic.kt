@@ -40,6 +40,20 @@ object PosterLogic {
     }
 
     /**
+     * T-085: wait before the next try of a playlist picture that did not load (first try = 0), or null = give up and fall
+     * back. A second try often works: image servers of providers refuse or drop requests when many arrive at once.
+     */
+    fun retryDelayMs(attempt: Int): Long? = when (attempt) {
+        0 -> 1_500L
+        1 -> 5_000L
+        else -> null
+    }
+
+    /** T-085: short text for the diagnostics log, without the address (Diag stores no addresses). */
+    fun failureNote(httpCode: Int?, error: String?): String =
+        "Picture not loaded: " + (if (httpCode != null) "HTTP $httpCode" else (error?.takeIf { it.isNotBlank() } ?: "unknown error"))
+
+    /**
      * T-083: playlist pictures of the [n] newest movies and the [n] newest series (same order as "Recently added"), in
      * turns, in card size ([small]), without blank and repeated addresses. Loaded in the background after a playlist load.
      */

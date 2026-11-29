@@ -160,20 +160,16 @@ fun PosterCard(
     fixedPosterHeight: Dp? = null, onFocus: () -> Unit = {}, titleLines: Int = 1,
     kindBadge: Boolean = true
 ) {
-    // T-084: TMDB is asked only when the playlist picture is missing or does not load
-    val small = DevicePerf.profile.smallImages
-    val own = PosterLogic.own(item.logo, small)
-    var ownFailed by remember(item.id) { mutableStateOf(false) }
-    var tmdbFailed by remember(item.id) { mutableStateOf(false) }
-    val st = rememberMetaState(item, lookup = PosterLogic.needsTmdb(item.kind == Kind.LIVE, item.logo, ownFailed))
+    // T-084/T-085: playlist picture first (tried again after a failure), TMDB only when it is missing or failed
+    val pic = rememberCardPicture(item, item.kind == Kind.LIVE)
+    val st = pic.meta
     val m = st.meta
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.08f) else 1f, label = "poster")
     val border by animateColorAsState(if (f) Accent2 else Color.Transparent, label = "pborder")
     val shape = RoundedCornerShape(DS.RadiusM)
     val live = item.kind == Kind.LIVE
-    // T-082/T-084: the playlist picture first, the TMDB poster only when the playlist's is missing or does not load
-    val img: String? = PosterLogic.pick(live, own, ownFailed, m?.poster?.let { cardPoster(it) }, tmdbFailed)
+    val img: String? = pic.img
     val posterMod = if (fixedPosterHeight != null) Modifier.fillMaxWidth().height(fixedPosterHeight)
     else Modifier.fillMaxWidth().aspectRatio(2f / 3f)
     Column(
@@ -193,12 +189,14 @@ fun PosterCard(
             // Round 17: placeholder (gradient, initials, icon, title) below the image, stays visible if it is missing or does not load
             // T-084: movies and series always have the placeholder under the picture (no empty card while TMDB is asked)
             if (!live || (img == null && st.done)) ArtPlaceholder(item, Modifier.fillMaxSize())
-            if (img != null) ArtImage(
-                img, item.title,
-                if (live) Modifier.fillMaxSize().padding(20.dp) else Modifier.fillMaxSize(),
-                contentScale = if (live) ContentScale.Fit else ContentScale.Crop,
-                onError = { if (img == own) ownFailed = true else tmdbFailed = true }
-            )
+            if (img != null) key(pic.attempt) {
+                ArtImage(
+                    img, item.title,
+                    if (live) Modifier.fillMaxSize().padding(20.dp) else Modifier.fillMaxSize(),
+                    contentScale = if (live) ContentScale.Fit else ContentScale.Crop,
+                    onError = { e -> pic.onError(img, e) }
+                )
+            }
             Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                 // Broken (on playback "no longer available" or failed several times): warning icon instead of artwork
                 // kindBadge = false inside a list whose heading already names the kind (search results)

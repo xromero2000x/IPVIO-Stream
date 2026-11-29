@@ -8,6 +8,9 @@ import java.util.concurrent.TimeUnit
  * the connection pool and threads instead of each area creating its own – saves memory on weak devices.
  */
 object Net {
+    /** Browser user agent for picture requests (T-085); some image servers of providers refuse "okhttp/…". */
+    const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+
     val base: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)

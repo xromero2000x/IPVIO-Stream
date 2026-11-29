@@ -77,4 +77,17 @@ class PosterLogicTest {
         val movies = listOf(vod("a", Kind.MOVIE, "https://image.tmdb.org/t/p/original/a.jpg", 1))
         assertEquals(listOf("https://image.tmdb.org/t/p/w185/a.jpg"), PosterLogic.newestPictures(movies, emptyList(), 5, small = true))
     }
+
+    // ---- T-085: retries and diagnostics text
+    @Test fun retry_twiceThenGiveUp() {
+        assertEquals(1_500L, PosterLogic.retryDelayMs(0))
+        assertEquals(5_000L, PosterLogic.retryDelayMs(1))
+        assertNull(PosterLogic.retryDelayMs(2))
+    }
+
+    @Test fun failureNote_namesHttpCodeOrErrorWithoutAddress() {
+        assertEquals("Picture not loaded: HTTP 403", PosterLogic.failureNote(403, "HttpException"))
+        assertEquals("Picture not loaded: SocketTimeoutException", PosterLogic.failureNote(null, "SocketTimeoutException"))
+        assertEquals("Picture not loaded: unknown error", PosterLogic.failureNote(null, null))
+    }
 }

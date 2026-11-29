@@ -181,8 +181,8 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
   When it is missing or does not load, the TMDB poster is tried (with a TMDB key); when nothing loads, the title shows on a
   coloured surface. A card is never left empty.
 - Marker: `fun pick(live: Boolean` in `app/src/main/java/com/ipvio/stream/PosterLogic.kt`
-- Marker: `onError = { if (img == own) ownFailed = true else tmdbFailed = true }` in `app/src/main/java/com/ipvio/stream/HomeParts.kt`
-- Marker: `onError = { if (img == own) ownFailed = true else tmdbFailed = true }` in `app/src/main/java/com/ipvio/stream/Components.kt`
+- Marker: `key(pic.attempt)` in `app/src/main/java/com/ipvio/stream/HomeParts.kt`
+- Marker: `key(pic.attempt)` in `app/src/main/java/com/ipvio/stream/Components.kt`
 - Test steps: load a playlist with `tvg-logo` pictures. Home page and Movies: the portraits show the provider pictures. Edit
   one picture address in a test playlist to a dead link: that card shows the TMDB poster or the title, not an empty card.
 - Status: 29 Nov 2026, not device tested.
@@ -217,3 +217,16 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
   playlist pictures; Settings shows no metadata pass running. Open a title: its detail page shows TMDB info. Switch
   "Automatic genres" on: the pass starts.
 - Status: 29 Nov 2026, not device tested, traffic not measured.
+
+### B-025 A playlist picture that fails is tried again; pictures use the app's network settings (T-085)
+
+- Expected: in the Movies and Series grids and rows, a playlist picture that does not load at the first try is asked again
+  after about 1.5 s and 5 s, without leaving the screen. Pictures use the app's own DNS setting; backup servers are not used for pictures.
+  After the last try the card falls back (TMDB poster or title) and one line "Picture not loaded: …" goes to the
+  diagnostics log (at most 10 per app run, without the address).
+- Marker: `fun rememberCardPicture(` in `app/src/main/java/com/ipvio/stream/CardPicture.kt`
+- Marker: `.okHttpClient { imageClient }` in `app/src/main/java/com/ipvio/stream/DevicePerf.kt`
+- Test steps: refresh the playlist, open Movies at once and wait on the grid without moving: cards that start with the
+  title fill in with their picture within a few seconds. Settings > Diagnostics: lines "Picture not loaded" name the cause
+  of pictures that never load.
+- Status: 29 Nov 2026, not device tested.

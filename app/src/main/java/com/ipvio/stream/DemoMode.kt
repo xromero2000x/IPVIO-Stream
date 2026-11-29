@@ -62,9 +62,9 @@ fun ArtImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
     alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
-    onError: (() -> Unit)? = null
+    onError: ((Throwable?) -> Unit)? = null
 ) {
     if (DemoMode.active) Box(modifier.background(Surf2))
     else AsyncImage(model, contentDescription, modifier, contentScale = contentScale, alignment = alignment,
-        onError = if (onError != null) ({ _ -> onError() }) else null)
+        onError = if (onError != null) ({ e -> onError(e.result.throwable) }) else null)
 }
