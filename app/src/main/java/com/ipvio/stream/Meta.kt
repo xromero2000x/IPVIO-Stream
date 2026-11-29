@@ -160,6 +160,11 @@ object MetaRepo {
     }
     private val seasons = HashMap<String, List<EpMeta>>()
     private val gate = Semaphore(6)
+    /**
+     * T-081: own, smaller queue for the background matching ([Classifier]). Before, it shared [gate] with the cards on
+     * screen, so after a playlist load the visible posters waited behind thousands of background requests.
+     */
+    private val bgGate = Semaphore(3)
     private const val IMG = "https://image.tmdb.org/t/p/"
     private const val TTL = 30L * 24 * 3600 * 1000
     /** State of the match search. "Not found" from older states is retried with the better search. */
@@ -243,8 +248,8 @@ object MetaRepo {
         null
     }
 
-    private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
-        gate.withPermit { httpGet(url) }
+    private suspend fun get(url: String, bg: Boolean = false): String? = withContext(Dispatchers.IO) {
+        (if (bg) bgGate else gate).withPermit { httpGet(url) }
     }
 
     private suspend fun getNow(url: String): String? = withContext(Dispatchers.IO) { httpGet(url) }
@@ -296,7 +301,8 @@ object MetaRepo {
         }
     }
 
-    suspend fun basic(ctx: Context, i: Item): Meta? {
+    /** [bg] = asked by the background matching (T-081): uses its own request queue, so cards on screen are not held up. */
+    suspend fun basic(ctx: Context, i: Item, bg: Boolean = false): Meta? {
         if (!enabled() || i.kind == Kind.LIVE) return null
         val k = key(i)
         memGet(k)?.let { return it }
@@ -306,7 +312,7 @@ object MetaRepo {
             memPut(k, it); return it
         }
         val tv = i.kind == Kind.SERIES
-        val results = search(i, tv) ?: return null
+        val results = search(i, tv, bg) ?: return null
         try {
             if (results.length() == 0) {
                 misses.add(k); missTs[k] = System.currentTimeMillis(); dirty = true
@@ -326,12 +332,12 @@ object MetaRepo {
     }
 
     /** TMDB search with a cleaned title (without "DE - " & co.); null = no response. */
-    private suspend fun search(i: Item, tv: Boolean): org.json.JSONArray? {
+    private suspend fun search(i: Item, tv: Boolean, bg: Boolean = false): org.json.JSONArray? {
         val q = URLEncoder.encode(MatchLogic.searchTitle(i.title), "UTF-8")
         val yr = if (!tv && i.year != null) "&year=${i.year}" else ""
         val body = get(
             "https://api.themoviedb.org/3/search/${if (tv) "tv" else "movie"}" +
-                "?api_key=${Config.TMDB_KEY}&language=${Lang.tmdb()}&query=$q$yr"
+                "?api_key=${Config.TMDB_KEY}&language=${Lang.tmdb()}&query=$q$yr", bg
         ) ?: return null
         return try { JSONObject(body).getJSONArray("results") } catch (e: Exception) { null }
     }
@@ -393,7 +399,7 @@ object MetaRepo {
             return
         }
         val type = if (m.isTv) "tv" else "movie"
-        val body = get("https://api.themoviedb.org/3/$type/${m.tmdbId}?api_key=${Config.TMDB_KEY}") ?: return
+        val body = get("https://api.themoviedb.org/3/$type/${m.tmdbId}?api_key=${Config.TMDB_KEY}", bg = true) ?: return
         try {
             val o = JSONObject(body)
             val list = ArrayList<String>()

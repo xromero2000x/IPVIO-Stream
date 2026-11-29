@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Movie and series posters: cards show the provider's picture (`tvg-logo`) at once and switch to the TMDB poster when it arrives. Before, a card stayed empty until its TMDB search finished; after a playlist load the background matching of all titles used the same request queue, so only the first posters appeared. The background matching now has its own, smaller queue (T-081). Not device tested yet
 - Playlists: a get.php address with `type=m3u` (or without a type) is downloaded as `type=m3u_plus`. The plain type has no categories, so every channel landed in "Sonstige" and movies and series lost their categories too. The saved address is not changed; refresh the playlist once to get the categories (T-080). Not device tested yet
 - Live TV: the genre categories (Sport, Filme, Dokumentationen, Kinder, Nachrichten, Musik) are off by default, so the provider's categories follow "Alle Sender" directly; the switch is under Settings > Live TV > "Genre-Kategorien in Live TV" and its page reset turns it off. With the switch off, the Live TV start view shows one row per provider category (column order, no hidden or adult categories) instead of the genre rows (T-079). Visible change for existing users. Not device tested yet
 

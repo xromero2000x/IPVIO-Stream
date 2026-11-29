@@ -510,12 +510,8 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
     val shape = RoundedCornerShape(dpx(8))
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
-    val img: String? = when {
-        item.kind == Kind.LIVE -> item.logo
-        m?.poster != null -> cardPoster(m.poster)
-        st.done -> item.logo
-        else -> null
-    }
+    // T-081: the provider's picture shows at once while the TMDB search is still running
+    val img: String? = PosterLogic.cardImage(item.kind == Kind.LIVE, item.logo, m?.poster?.let { cardPoster(it) })
     Box(
         modifier.then(reorderMod).aspectRatio(2f / 3f).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
             .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
@@ -723,11 +719,8 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
             .border(1.dp, if (f) Color(0x40FFFFFF) else CardLine, shape)
     ) {
         // Poster at the bottom, the scene image fades in above it with the progress (no crossfade switch)
-        val img: String? = when {
-            m?.poster != null -> cardPoster(m.poster)
-            st.done -> item.logo
-            else -> null
-        }
+        // T-081: the provider's picture shows at once while the TMDB search is still running
+        val img: String? = PosterLogic.cardImage(false, item.logo, m?.poster?.let { cardPoster(it) })
         // Placeholder lies under the image: if the image is missing or does not load, it stays visible
         if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize())
         if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

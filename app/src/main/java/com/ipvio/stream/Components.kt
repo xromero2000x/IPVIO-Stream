@@ -161,12 +161,8 @@ fun PosterCard(
     val border by animateColorAsState(if (f) Accent2 else Color.Transparent, label = "pborder")
     val shape = RoundedCornerShape(DS.RadiusM)
     val live = item.kind == Kind.LIVE
-    val img: String? = when {
-        live -> item.logo
-        m?.poster != null -> cardPoster(m.poster)
-        st.done -> item.logo
-        else -> null
-    }
+    // T-081: the provider's picture shows at once while the TMDB search is still running
+    val img: String? = PosterLogic.cardImage(live, item.logo, m?.poster?.let { cardPoster(it) })
     val posterMod = if (fixedPosterHeight != null) Modifier.fillMaxWidth().height(fixedPosterHeight)
     else Modifier.fillMaxWidth().aspectRatio(2f / 3f)
     Column(

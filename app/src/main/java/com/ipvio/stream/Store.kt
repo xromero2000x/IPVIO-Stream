@@ -780,7 +780,7 @@ object Classifier {
             var n = 0
             for (chunk in todo.chunked(12)) {
                 if (lowMemory()) { MetaRepo.trim(); if (lowMemory()) { version++; return } }
-                coroutineScope { chunk.map { async { MetaRepo.basic(ctx, it) } }.awaitAll() }
+                coroutineScope { chunk.map { async { MetaRepo.basic(ctx, it, bg = true) } }.awaitAll() }
                 progress += chunk.size
                 n++
                 if (n % 8 == 0) version++
