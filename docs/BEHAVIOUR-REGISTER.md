@@ -180,9 +180,9 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Expected: movie and series cards (home page portraits, rows, grids) show the picture from the playlist (`tvg-logo`) first.
   When it is missing or does not load, the TMDB poster is tried (with a TMDB key); when nothing loads, the title shows on a
   coloured surface. A card is never left empty.
-- Marker: `fun cardImages(` in `app/src/main/java/com/ipvio/stream/PosterLogic.kt`
-- Marker: `onError = { pick++ }` in `app/src/main/java/com/ipvio/stream/HomeParts.kt`
-- Marker: `onError = { pick++ }` in `app/src/main/java/com/ipvio/stream/Components.kt`
+- Marker: `fun pick(live: Boolean` in `app/src/main/java/com/ipvio/stream/PosterLogic.kt`
+- Marker: `onError = { if (img == own) ownFailed = true else tmdbFailed = true }` in `app/src/main/java/com/ipvio/stream/HomeParts.kt`
+- Marker: `onError = { if (img == own) ownFailed = true else tmdbFailed = true }` in `app/src/main/java/com/ipvio/stream/Components.kt`
 - Test steps: load a playlist with `tvg-logo` pictures. Home page and Movies: the portraits show the provider pictures. Edit
   one picture address in a test playlist to a dead link: that card shows the TMDB poster or the title, not an empty card.
 - Status: 29 Nov 2026, not device tested.
@@ -203,3 +203,17 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Marker: `fun newestPictures(` in `app/src/main/java/com/ipvio/stream/PosterLogic.kt`
 - Test steps: refresh the playlist, wait a few seconds on the home page, open Movies: the "Recently added" row shows pictures without a gap.
 - Status: 29 Nov 2026, not device tested, not measured.
+
+### B-024 TMDB only for cards without a working playlist picture; no full-library TMDB pass (T-084)
+
+- Expected: a movie or series card whose playlist picture loads causes no TMDB request. TMDB is asked for a card only
+  when its playlist picture is missing or does not load, when a card is opened as a preview, on the detail page and for
+  the big picture at the top. The TMDB pass over the whole library runs only while "Automatic genres" is on. Large TMDB
+  pictures given by the playlist are asked in card size.
+- Marker: `fun needsTmdb(` in `app/src/main/java/com/ipvio/stream/PosterLogic.kt`
+- Marker: `!AppSettings.ipvioFilter) return@launch` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Marker: `fun cardSize(url: String, small: Boolean)` in `app/src/main/java/com/ipvio/stream/PosterLogic.kt`
+- Test steps: with a TMDB key and "Automatic genres" off, load a playlist with pictures and scroll Movies: cards show the
+  playlist pictures; Settings shows no metadata pass running. Open a title: its detail page shows TMDB info. Switch
+  "Automatic genres" on: the pass starts.
+- Status: 29 Nov 2026, not device tested, traffic not measured.

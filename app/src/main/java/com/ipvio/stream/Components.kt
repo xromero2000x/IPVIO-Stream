@@ -35,29 +35,35 @@ fun qualityOf(item: Item): String? = QualityStore.get(item.id) ?: item.quality
 
 class MetaState(val meta: Meta?, val done: Boolean)
 
+/**
+ * [lookup] = false (T-084): no TMDB search for this card; only what is already stored on the device is used, and the
+ * state counts as done. Cards pass false while their playlist picture works.
+ */
 @Composable
-fun rememberMetaState(item: Item): MetaState {
+fun rememberMetaState(item: Item, lookup: Boolean = true): MetaState {
     val ctx = LocalContext.current
     var m by remember(item.id) { mutableStateOf(MetaRepo.cached(item)) }
     var done by remember(item.id) {
         mutableStateOf(m != null || !MetaRepo.enabled() || item.kind == Kind.LIVE || MetaRepo.missed(item))
     }
-    LaunchedEffect(item.id) {
+    LaunchedEffect(item.id, lookup) {
         if (m == null && !done) {
+            if (!lookup) return@LaunchedEffect
             // Short pause: cards that only fly past while scrolling start no TMDB search (the effect is cancelled)
             kotlinx.coroutines.delay(250)
             m = MetaRepo.basic(ctx, item); done = true
         }
         // The slim cache lacks the description: reload the full entry from the device, but only for cards that stay
         // on screen. Before, every card read its file and recomposed while a grid was scrolled.
-        else m?.let { cur ->
+        // T-084: not without [lookup]: an expired stored entry would be searched again at TMDB
+        else if (lookup) m?.let { cur ->
             if (cur.overview == null && cur.tmdbId > 0) {
                 kotlinx.coroutines.delay(700)
                 MetaRepo.basic(ctx, item)?.let { m = it }
             }
         }
     }
-    return MetaState(m, done)
+    return MetaState(m, done || !lookup)
 }
 
 @Composable
@@ -154,17 +160,20 @@ fun PosterCard(
     fixedPosterHeight: Dp? = null, onFocus: () -> Unit = {}, titleLines: Int = 1,
     kindBadge: Boolean = true
 ) {
-    val st = rememberMetaState(item)
+    // T-084: TMDB is asked only when the playlist picture is missing or does not load
+    val small = DevicePerf.profile.smallImages
+    val own = PosterLogic.own(item.logo, small)
+    var ownFailed by remember(item.id) { mutableStateOf(false) }
+    var tmdbFailed by remember(item.id) { mutableStateOf(false) }
+    val st = rememberMetaState(item, lookup = PosterLogic.needsTmdb(item.kind == Kind.LIVE, item.logo, ownFailed))
     val m = st.meta
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.08f) else 1f, label = "poster")
     val border by animateColorAsState(if (f) Accent2 else Color.Transparent, label = "pborder")
     val shape = RoundedCornerShape(DS.RadiusM)
     val live = item.kind == Kind.LIVE
-    // T-082: the provider's picture first, the TMDB poster only when the provider's is missing or does not load
-    val pics = PosterLogic.cardImages(live, item.logo, m?.poster?.let { cardPoster(it) })
-    var pick by remember(item.id, pics) { mutableIntStateOf(0) }
-    val img: String? = pics.getOrNull(pick)
+    // T-082/T-084: the playlist picture first, the TMDB poster only when the playlist's is missing or does not load
+    val img: String? = PosterLogic.pick(live, own, ownFailed, m?.poster?.let { cardPoster(it) }, tmdbFailed)
     val posterMod = if (fixedPosterHeight != null) Modifier.fillMaxWidth().height(fixedPosterHeight)
     else Modifier.fillMaxWidth().aspectRatio(2f / 3f)
     Column(
@@ -182,12 +191,13 @@ fun PosterCard(
             contentAlignment = Alignment.Center
         ) {
             // Round 17: placeholder (gradient, initials, icon, title) below the image, stays visible if it is missing or does not load
-            if ((!live && (st.done || img != null)) || (live && img == null && st.done)) ArtPlaceholder(item, Modifier.fillMaxSize())
+            // T-084: movies and series always have the placeholder under the picture (no empty card while TMDB is asked)
+            if (!live || (img == null && st.done)) ArtPlaceholder(item, Modifier.fillMaxSize())
             if (img != null) ArtImage(
                 img, item.title,
                 if (live) Modifier.fillMaxSize().padding(20.dp) else Modifier.fillMaxSize(),
                 contentScale = if (live) ContentScale.Fit else ContentScale.Crop,
-                onError = { pick++ }
+                onError = { if (img == own) ownFailed = true else tmdbFailed = true }
             )
             Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                 // Broken (on playback "no longer available" or failed several times): warning icon instead of artwork

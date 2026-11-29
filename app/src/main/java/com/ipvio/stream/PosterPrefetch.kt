@@ -29,8 +29,10 @@ object PosterPrefetch {
         job = scope.launch {
             old?.cancelAndJoin()
             if (DemoMode.active || all.isEmpty()) return@launch
-            val n = if (DevicePerf.profile.smallImages) 30 else 80
-            val urls = PosterLogic.newestPictures(all.filter { it.kind == Kind.MOVIE }, all.filter { it.kind == Kind.SERIES }, n)
+            val small = DevicePerf.profile.smallImages
+            val n = if (small) 30 else 80
+            // Same addresses as the cards ask (card size, T-084), so the cards find them in the cache
+            val urls = PosterLogic.newestPictures(all.filter { it.kind == Kind.MOVIE }, all.filter { it.kind == Kind.SERIES }, n, small)
             val loader = Coil.imageLoader(app)
             for (pair in urls.chunked(2)) {
                 while (AppNav.playing) delay(2000)

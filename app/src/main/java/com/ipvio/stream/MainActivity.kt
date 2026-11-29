@@ -323,7 +323,8 @@ private fun AppContent() {
     KeepScreenOn("playlist", PlaylistStore.loading)
     // Genre detection in the background; restarts cleanly with every new list (reload, language filter, parental control)
     // T-070: 30 s instead of 8 s on weak devices and with little memory (DevicePerfLogic)
-    LaunchedEffect(all) { kotlinx.coroutines.delay(DevicePerf.profile.genreDelayMs); if (!DemoMode.active) Classifier.restart(ctx, all) }
+    // T-084: also restarted when "Automatic genres" is switched (the pass runs only while it is on)
+    LaunchedEffect(all, AppSettings.ipvioFilter) { kotlinx.coroutines.delay(DevicePerf.profile.genreDelayMs); if (!DemoMode.active) Classifier.restart(ctx, all) }
     // T-083: pictures of the newest movies and series first, shortly after the first screen is up
     LaunchedEffect(all) { kotlinx.coroutines.delay(1500); PosterPrefetch.restart(ctx, all) }
     // Private categories (T-028): ids of their titles, so history and resume can skip them

@@ -763,7 +763,9 @@ object Classifier {
         val old = job
         job = scope.launch {
             old?.cancelAndJoin()
-            if (!MetaRepo.enabled() || all.isEmpty()) return@launch
+            // T-084: the TMDB pass over the whole library runs only when "Automatic genres" is on; otherwise TMDB is asked
+            // only for single titles (cards without a playlist picture, the detail page, the big picture at the top)
+            if (!MetaRepo.enabled() || all.isEmpty() || !AppSettings.ipvioFilter) return@launch
             // T-083: newest movies and series first (same order as "Recently added"), in turns, so their posters and
             // ratings come first
             val byNew = { l: List<Item> -> RecentSortLogic.newestFirst(l) { it.added } }
