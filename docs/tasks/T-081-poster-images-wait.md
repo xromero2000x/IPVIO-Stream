@@ -12,7 +12,7 @@ the others stay empty.
   back to the provider's picture (`tvg-logo`).
 - `Classifier.run` (`Store.kt`) starts after every playlist load (delay `DevicePerf.profile.genreDelayMs`) and asks TMDB for
   every movie and series not yet known, 12 at a time, plus a second pass for countries. It runs whatever the
-  "Automatische Genres" switch says (ratings, Top rated and the genre rows use its results).
+  "Automatic genres" switch says (ratings, Top rated and the genre rows use its results).
 - Both used the same request queue (`MetaRepo.gate`, 6 slots). The cards on screen therefore queued behind the background
   requests. The first cards were asked before the background pass started; the rest waited, empty.
 - Not verified on a device or with the owner's playlist: the order of events is read from the code (**unverified** cause).
@@ -39,7 +39,7 @@ The TMDB cache files, the matching rules, the Classifier order and pauses, the c
 ## Acceptance criteria
 
 1. After adding or refreshing a playlist with `tvg-logo` pictures, all movie and series cards that come into view show a
-   picture right away (provider picture or TMDB poster), also while "Metadaten werden geladen" is running.
+   picture right away (provider picture or TMDB poster), also while the background metadata matching is running.
 2. With a TMDB key, cards switch to the TMDB poster shortly after.
 3. Without any picture the placeholder (title on a coloured surface) shows as before.
 
@@ -49,4 +49,4 @@ The TMDB cache files, the matching rules, the Classifier order and pauses, the c
 
 ## Status
 
-Implemented, waiting for the device test.
+Implemented. The picture order was changed again by T-082 (provider picture first, TMDB as fallback).

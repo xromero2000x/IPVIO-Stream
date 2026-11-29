@@ -174,3 +174,15 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Expected: one switch "Live results" on the Sports Hub settings page (25 Nov 2026).
 - Marker: `ToggleRow("Live-Ergebnisse"` in `app/src/main/java/com/ipvio/stream/SportSettings.kt`
 - Test steps: Settings > Sports Hub: the switch appears once.
+
+### B-021 Movie and series cards: playlist picture first, never an empty card (T-082)
+
+- Expected: movie and series cards (home page portraits, rows, grids) show the picture from the playlist (`tvg-logo`) first.
+  When it is missing or does not load, the TMDB poster is tried (with a TMDB key); when nothing loads, the title shows on a
+  coloured surface. A card is never left empty.
+- Marker: `fun cardImages(` in `app/src/main/java/com/ipvio/stream/PosterLogic.kt`
+- Marker: `onError = { pick++ }` in `app/src/main/java/com/ipvio/stream/HomeParts.kt`
+- Marker: `onError = { pick++ }` in `app/src/main/java/com/ipvio/stream/Components.kt`
+- Test steps: load a playlist with `tvg-logo` pictures. Home page and Movies: the portraits show the provider pictures. Edit
+  one picture address in a test playlist to a dead link: that card shows the TMDB poster or the title, not an empty card.
+- Status: 29 Nov 2026, not device tested.

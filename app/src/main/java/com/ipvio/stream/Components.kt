@@ -161,8 +161,10 @@ fun PosterCard(
     val border by animateColorAsState(if (f) Accent2 else Color.Transparent, label = "pborder")
     val shape = RoundedCornerShape(DS.RadiusM)
     val live = item.kind == Kind.LIVE
-    // T-081: the provider's picture shows at once while the TMDB search is still running
-    val img: String? = PosterLogic.cardImage(live, item.logo, m?.poster?.let { cardPoster(it) })
+    // T-082: the provider's picture first, the TMDB poster only when the provider's is missing or does not load
+    val pics = PosterLogic.cardImages(live, item.logo, m?.poster?.let { cardPoster(it) })
+    var pick by remember(item.id, pics) { mutableIntStateOf(0) }
+    val img: String? = pics.getOrNull(pick)
     val posterMod = if (fixedPosterHeight != null) Modifier.fillMaxWidth().height(fixedPosterHeight)
     else Modifier.fillMaxWidth().aspectRatio(2f / 3f)
     Column(
@@ -184,7 +186,8 @@ fun PosterCard(
             if (img != null) ArtImage(
                 img, item.title,
                 if (live) Modifier.fillMaxSize().padding(20.dp) else Modifier.fillMaxSize(),
-                contentScale = if (live) ContentScale.Fit else ContentScale.Crop
+                contentScale = if (live) ContentScale.Fit else ContentScale.Crop,
+                onError = { pick++ }
             )
             Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                 // Broken (on playback "no longer available" or failed several times): warning icon instead of artwork

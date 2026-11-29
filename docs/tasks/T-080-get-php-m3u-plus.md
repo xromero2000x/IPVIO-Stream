@@ -2,13 +2,13 @@
 
 ## Goal
 
-Fork owner's report (16 Nov 2026): Live TV shows only "Alle Sender" and "Sonstige"; the provider's categories are missing.
+Fork owner's report (16 Nov 2026): Live TV shows only "All channels" and "Other"; the provider's categories are missing.
 The playlist address ends in `get.php?username=…&password=…&type=m3u`.
 
 ## Findings
 
 - Xtream panels deliver `type=m3u` without attributes: no `group-title`, no `tvg-logo`, no `tvg-id`.
-  `M3uParser` then puts every entry into "Sonstige". Only `type=m3u_plus` carries the categories.
+  `M3uParser` then puts every entry into "Other". Only `type=m3u_plus` carries the categories.
 - `PlaylistStore.downloadList` requested the address exactly as entered.
 
 ## Change

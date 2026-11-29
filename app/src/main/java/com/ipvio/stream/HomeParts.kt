@@ -510,8 +510,10 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
     val shape = RoundedCornerShape(dpx(8))
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (rowF && !f) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
-    // T-081: the provider's picture shows at once while the TMDB search is still running
-    val img: String? = PosterLogic.cardImage(item.kind == Kind.LIVE, item.logo, m?.poster?.let { cardPoster(it) })
+    // T-082: the provider's picture first, the TMDB poster only when the provider's is missing or does not load
+    val pics = PosterLogic.cardImages(item.kind == Kind.LIVE, item.logo, m?.poster?.let { cardPoster(it) })
+    var pick by remember(item.id, pics) { mutableIntStateOf(0) }
+    val img: String? = pics.getOrNull(pick)
     Box(
         modifier.then(reorderMod).aspectRatio(2f / 3f).graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
             .background(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2)))
@@ -522,8 +524,10 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
         contentAlignment = Alignment.Center
     ) {
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
-        if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize())
-        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop)
+        // T-082: for movies and series the placeholder lies under the picture, so a picture that does not load leaves the title visible
+        if ((img == null && st.done) || (img != null && item.kind != Kind.LIVE)) ArtPlaceholder(item, Modifier.fillMaxSize())
+        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop,
+            onError = { pick++ })
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Gold, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
         Box(Modifier.fillMaxSize().drawBehind { val d = 1f - dimA; if (d > 0.01f) drawRect(Color.Black.copy(alpha = d)) })
@@ -719,11 +723,14 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
             .border(1.dp, if (f) Color(0x40FFFFFF) else CardLine, shape)
     ) {
         // Poster at the bottom, the scene image fades in above it with the progress (no crossfade switch)
-        // T-081: the provider's picture shows at once while the TMDB search is still running
-        val img: String? = PosterLogic.cardImage(false, item.logo, m?.poster?.let { cardPoster(it) })
-        // Placeholder lies under the image: if the image is missing or does not load, it stays visible
-        if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize())
-        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        // T-082: the provider's picture first, the TMDB poster only when the provider's is missing or does not load
+        val pics = PosterLogic.cardImages(false, item.logo, m?.poster?.let { cardPoster(it) })
+        var pick by remember(item.id, pics) { mutableIntStateOf(0) }
+        val img: String? = pics.getOrNull(pick)
+        // Placeholder lies under the image: if the image is missing or does not load, it stays visible (T-082: before, it
+        // was drawn only when there was no address at all, so a broken address left the card empty)
+        if (img != null || st.done) ArtPlaceholder(item, Modifier.fillMaxSize())
+        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onError = { pick++ })
         if (wide && p > 0.01f && m?.backdrop != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }) {
                 AsyncImage(cardBackdrop(m.backdrop), item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
