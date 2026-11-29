@@ -35,7 +35,7 @@ object LiveSettings {
     var upIsNext by mutableStateOf(false)
         private set
     /** #96: automatic genre categories (Sport, Movies, ...) before the provider's categories in Live TV. Default on, as before. */
-    var genres by mutableStateOf(true)
+    var genres by mutableStateOf(false)
         private set
     private var inited = false
 
@@ -48,7 +48,7 @@ object LiveSettings {
         recDir = p.getInt("dir", 0).coerceAtLeast(0)
         recPad = p.getInt("pad", 3).coerceIn(0, 30)
         upIsNext = p.getBoolean("up_next", false)
-        genres = p.getBoolean("genres", true)
+        genres = p.getBoolean("genres", false)
     }
 
     private fun save(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Playlists: a get.php address with `type=m3u` (or without a type) is downloaded as `type=m3u_plus`. The plain type has no categories, so every channel landed in "Sonstige" and movies and series lost their categories too. The saved address is not changed; refresh the playlist once to get the categories (T-080). Not device tested yet
+- Live TV: the genre categories (Sport, Filme, Dokumentationen, Kinder, Nachrichten, Musik) are off by default, so the provider's categories follow "Alle Sender" directly; the switch is under Settings > Live TV > "Genre-Kategorien in Live TV" and its page reset turns it off. With the switch off, the Live TV start view shows one row per provider category (column order, no hidden or adult categories) instead of the genre rows (T-079). Visible change for existing users. Not device tested yet
 
 ## 1.5.2 (versionCode 18)
 - Profiles: "Add profile" asks for an optional 4-digit PIN (entered twice). A profile with a PIN is locked: its PIN is asked when it is opened, and adult content is hidden there (B-018, T-078). Not device tested yet
