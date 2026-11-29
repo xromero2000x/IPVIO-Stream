@@ -215,7 +215,7 @@ fun SearchScreen(
         // Also the de-duplication of movie versions runs here in the background (for short queries it can be tens of
         // thousands of hits, before it ran on the main thread while typing)
         value = q to withContext(Dispatchers.Default) {
-            idx.find(q).let { (m, s, l) -> Triple(PlaylistLogic.firstPerKey(m) { it.mk + "|" + it.lang }, s, l) }
+            idx.find(q).let { (m, s, l) -> Triple(PlaylistLogic.firstPerKeyWithLogo(m) { it.mk + "|" + it.lang }, s, l) }
         }
     }
     val searching = q.length >= 2 && found.first != q

@@ -434,7 +434,7 @@ object M3uParser {
      * (580,000 episodes).
      */
     private class SeriesAcc(
-        val title: String, val logo: String?, val group: String, val q: String?, val lang: String,
+        val title: String, var logo: String?, val group: String, val q: String?, val lang: String,
         val dist: String? = null, val placeholder: Boolean = false
     ) {
         /** T-067: split off from the first series of the same name (then its year or country tells them apart). */
@@ -535,6 +535,8 @@ object M3uParser {
                             .also { if (key != base) it.split = true }
                     }
                     if (acc.done) return@entries
+                    // T-086: the first episode may have no picture while later ones do: take the first one found
+                    if (acc.logo == null) acc.logo = attr(e.info, "tvg-logo")?.ifBlank { null }
                     val num = m?.groupValues?.get(3)?.toIntOrNull() ?: (acc.n + 1)
                     val vl = pool.ofOrNull(LANG.find(e.name)?.groupValues?.get(1)?.uppercase())
                     val label = pool.of(listOfNotNull(vl, q, group.take(18)).joinToString(" · "))

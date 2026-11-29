@@ -128,7 +128,8 @@ private fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<String>,
     val live = ArrayList<Item>(); val movies0 = ArrayList<Item>(); val series0 = ArrayList<Item>()
     for (i in all) when (i.kind) { Kind.LIVE -> live.add(i); Kind.MOVIE -> movies0.add(i); Kind.SERIES -> series0.add(i) }
     // Show the same movie in several versions (HD, 4K, …) only once; the version is chosen on the detail page (source)
-    val moviesAll = PlaylistLogic.firstPerKey(movies0) { it.mk + "|" + it.lang }
+    // T-086: a copy without a picture takes the picture of another copy of the same movie
+    val moviesAll = PlaylistLogic.firstPerKeyWithLogo(movies0) { it.mk + "|" + it.lang }
     val genresOk = MetaRepo.enabled() && Classifier.supported(moviesAll.size + series0.size)
     val ipvio = ipvioWanted && genresOk
     // Provider categories keep everything; private categories (T-028) are left out of "All", genres, rows and Top lists

@@ -230,3 +230,16 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
   title fill in with their picture within a few seconds. Settings > Diagnostics: lines "Picture not loaded" name the cause
   of pictures that never load.
 - Status: 29 Nov 2026, not device tested.
+
+### B-026 Pictures stay in the disk cache; first available picture among variants, episodes and copies (T-086)
+
+- Expected: pictures are kept on disk whatever the server's cache headers say. A bundled channel shows a logo when any of
+  its qualities has one; a series shows the first episode picture of the playlist; a movie listed several times shows a
+  picture when any copy has one.
+- Marker: `.respectCacheHeaders(false)` in `app/src/main/java/com/ipvio/stream/DevicePerf.kt`
+- Marker: `fun withLogoOf(` in `app/src/main/java/com/ipvio/stream/LiveBundle.kt`
+- Marker: `if (acc.logo == null) acc.logo =` in `app/src/main/java/com/ipvio/stream/Models.kt`
+- Marker: `fun firstPerKeyWithLogo(` in `app/src/main/java/com/ipvio/stream/PlaylistLogic.kt`
+- Test steps: refresh the playlist; scroll Movies, leave and come back with the network cut: pictures seen before still
+  show. Live TV: channels with several qualities all show a logo when any quality has one.
+- Status: 29 Nov 2026, not device tested.

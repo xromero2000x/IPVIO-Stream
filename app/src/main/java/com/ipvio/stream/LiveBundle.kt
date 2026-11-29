@@ -71,6 +71,13 @@ object LiveBundleLogic {
         return r
     }
 
+    /** [rep] itself when it has a logo; otherwise a copy with the first logo among [others] (T-086). */
+    fun withLogoOf(rep: Item, others: List<Item>): Item {
+        if (!rep.logo.isNullOrBlank()) return rep
+        val l = others.firstNotNullOfOrNull { it.logo?.takeIf { x -> x.isNotBlank() } } ?: return rep
+        return rep.copy(logo = l)
+    }
+
     private fun bundleNow(items: List<Item>): Result {
         val groups = LinkedHashMap<String, ArrayList<Item>>()
         for (i in items) {
@@ -84,7 +91,8 @@ object LiveBundleLogic {
         for (g in groups.values) {
             if (g.size == 1) { out.add(g[0]); continue }
             val sorted = g.sortedByDescending { rank(it.title, it.quality) }
-            out.add(sorted[0])
+            // T-086: the best variant may have no logo while another one has: the row shows that logo
+            out.add(withLogoOf(sorted[0], sorted))
             variants[sorted[0].id] = sorted
         }
         return Result(out, variants)

@@ -62,6 +62,9 @@ object DevicePerf {
         // T-085: pictures go through the app's own HTTP client (own DNS from the settings, shared connections) with a
         // browser user agent; before, Coil used a separate client with the system DNS and "okhttp/…"
         .okHttpClient { imageClient }
+        // T-086: keep pictures on disk even when the server says "no-cache"/"no-store"; otherwise they were downloaded
+        // again on every display and the prefetch of the newest pictures (T-083) had no effect
+        .respectCacheHeaders(false)
         .memoryCache { MemoryCache.Builder(c).maxSizePercent(Mem.imageCachePercent(profile.imageTier)).build() }
         .allowRgb565(true)
         .bitmapFactoryMaxParallelism(profile.decoders)

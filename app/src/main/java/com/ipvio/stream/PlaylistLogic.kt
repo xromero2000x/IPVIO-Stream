@@ -9,6 +9,22 @@ class PlaylistError(msg: String, val incomplete: Boolean = false) : Exception(ms
 /** Validation of playlist inputs and understandable error texts (without Android, testable). */
 object PlaylistLogic {
     /** First element per key, order is kept (e.g. the same movie in HD and 4K only once in the rows). */
+    /**
+     * T-086: like [firstPerKey] for titles, but when the kept title has no picture and a later one with the same key has,
+     * the kept title gets that picture (the title itself, its stream and its id stay those of the first one).
+     */
+    fun firstPerKeyWithLogo(list: List<Item>, key: (Item) -> String): List<Item> {
+        val pos = HashMap<String, Int>(list.size * 2)
+        val out = ArrayList<Item>(list.size)
+        for (x in list) {
+            val k = key(x)
+            val at = pos[k]
+            if (at == null) { pos[k] = out.size; out.add(x) }
+            else if (out[at].logo.isNullOrBlank() && !x.logo.isNullOrBlank()) out[at] = out[at].copy(logo = x.logo)
+        }
+        return out
+    }
+
     fun <T> firstPerKey(list: List<T>, key: (T) -> String): List<T> {
         val seen = HashSet<String>(list.size * 2)
         val out = ArrayList<T>(list.size)
