@@ -51,4 +51,11 @@ class RecentSortLogicTest {
         assertEquals(listOf("d", "c"), RecentSortLogic.newestN(list, 2) { it.added }.map { it.name })
         assertEquals(emptyList<String>(), RecentSortLogic.newestN(list, 0) { it.added }.map { it.name })
     }
+
+    // T-083
+    @org.junit.Test fun interleave_takesTurnsThenTheRest() {
+        org.junit.Assert.assertEquals(listOf(1, 10, 2, 20, 3, 4), RecentSortLogic.interleave(listOf(1, 2, 3, 4), listOf(10, 20)))
+        org.junit.Assert.assertEquals(listOf(10, 1, 20), RecentSortLogic.interleave(listOf(10, 20), listOf(1)))
+        org.junit.Assert.assertEquals(emptyList<Int>(), RecentSortLogic.interleave(emptyList<Int>(), emptyList()))
+    }
 }

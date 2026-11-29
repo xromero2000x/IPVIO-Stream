@@ -14,6 +14,17 @@ object RecentSortLogic {
      * "Neu hinzugefügt" page lists first). One pass with a small heap, because the list can hold tens of thousands of titles.
      * Without any date: the last [n] entries, last first (as before).
      */
+    /** T-083: [a] and [b] taken in turns (a0, b0, a1, b1, …); the rest of the longer list follows. */
+    fun <T> interleave(a: List<T>, b: List<T>): List<T> {
+        val out = ArrayList<T>(a.size + b.size)
+        val n = maxOf(a.size, b.size)
+        for (i in 0 until n) {
+            if (i < a.size) out.add(a[i])
+            if (i < b.size) out.add(b[i])
+        }
+        return out
+    }
+
     fun <T> newestN(items: List<T>, n: Int, added: (T) -> Long): List<T> {
         if (n <= 0) return emptyList()
         if (items.none { added(it) > 0L }) return items.takeLast(n).asReversed()

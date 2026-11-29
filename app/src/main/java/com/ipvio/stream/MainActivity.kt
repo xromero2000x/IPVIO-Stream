@@ -324,6 +324,8 @@ private fun AppContent() {
     // Genre detection in the background; restarts cleanly with every new list (reload, language filter, parental control)
     // T-070: 30 s instead of 8 s on weak devices and with little memory (DevicePerfLogic)
     LaunchedEffect(all) { kotlinx.coroutines.delay(DevicePerf.profile.genreDelayMs); if (!DemoMode.active) Classifier.restart(ctx, all) }
+    // T-083: pictures of the newest movies and series first, shortly after the first screen is up
+    LaunchedEffect(all) { kotlinx.coroutines.delay(1500); PosterPrefetch.restart(ctx, all) }
     // Private categories (T-028): ids of their titles, so history and resume can skip them
     LaunchedEffect(all) { PrivateCats.reload(all) }   // after the first screen is up, and debounced while the list is still changing
     // T-069: lists kept for the next screen visit belong to one playlist; a new list must not keep the old titles in memory.

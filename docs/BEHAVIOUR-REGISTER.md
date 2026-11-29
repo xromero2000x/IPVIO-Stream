@@ -186,3 +186,20 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Test steps: load a playlist with `tvg-logo` pictures. Home page and Movies: the portraits show the provider pictures. Edit
   one picture address in a test playlist to a dead link: that card shows the TMDB poster or the title, not an empty card.
 - Status: 29 Nov 2026, not device tested.
+
+### B-022 Genre switches are off after the update, a later choice is kept (T-083)
+
+- Expected: after installing this version, "Automatic genres" (movies and series) and "Genre categories in Live TV" are off,
+  once. Switching them on again is kept after a restart.
+- Marker: `genres_off_v1` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Marker: `genres_off_v1` in `app/src/main/java/com/ipvio/stream/LiveTimeshift.kt`
+- Test steps: switch both on, install this version over it: both off. Switch both on, restart the app: both stay on.
+- Status: 29 Nov 2026, not device tested.
+
+### B-023 Pictures of the newest titles load first after a playlist load (T-083)
+
+- Expected: right after a playlist load the "Recently added" cards (home page, Movies, Series) show their pictures at once.
+- Marker: `PosterPrefetch.restart(ctx, all)` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `fun newestPictures(` in `app/src/main/java/com/ipvio/stream/PosterLogic.kt`
+- Test steps: refresh the playlist, wait a few seconds on the home page, open Movies: the "Recently added" row shows pictures without a gap.
+- Status: 29 Nov 2026, not device tested, not measured.

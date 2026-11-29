@@ -34,7 +34,7 @@ object LiveSettings {
     /** Up = next channel and Down = previous channel in Live TV (T-052). false = default: Up = previous. */
     var upIsNext by mutableStateOf(false)
         private set
-    /** #96: automatic genre categories (Sport, Movies, ...) before the provider's categories in Live TV. Default on, as before. */
+    /** #96: automatic genre categories (Sport, Movies, ...) before the provider's categories in Live TV. Default off since T-079. */
     var genres by mutableStateOf(false)
         private set
     private var inited = false
@@ -49,6 +49,12 @@ object LiveSettings {
         recPad = p.getInt("pad", 3).coerceIn(0, 30)
         upIsNext = p.getBoolean("up_next", false)
         genres = p.getBoolean("genres", false)
+        // T-083: switched off once on every install. save() stores this switch with every Live TV setting, so an install
+        // updated from 1.5.2 (default on) kept "on" although the default is off now. A later choice is kept.
+        if (!p.getBoolean("genres_off_v1", false)) {
+            genres = false
+            p.edit().putBoolean("genres", false).putBoolean("genres_off_v1", true).apply()
+        }
     }
 
     private fun save(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

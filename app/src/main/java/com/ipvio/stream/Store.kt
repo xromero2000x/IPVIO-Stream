@@ -98,6 +98,8 @@ object AppSettings {
     fun init(c: Context) {
         val p = prefs(c)
         // Default: provider categories; automatic genres only if chosen (setting or view "Categories")
+        // T-083: switched off once on every install (fork owner's decision); a later choice in the settings is kept
+        if (!p.getBoolean("genres_off_v1", false)) p.edit().putBoolean("ipvio_filter", false).putBoolean("genres_off_v1", true).apply()
         ipvioFilter = p.getBoolean("ipvio_filter", false)
         mergeSeasons = p.getBoolean("merge_seasons", false)
         gridCols = p.getInt("grid_cols", 6).coerceIn(3, 10)
@@ -762,7 +764,10 @@ object Classifier {
         job = scope.launch {
             old?.cancelAndJoin()
             if (!MetaRepo.enabled() || all.isEmpty()) return@launch
-            run(app, all.filter { it.kind == Kind.SERIES } + all.filter { it.kind == Kind.MOVIE })
+            // T-083: newest movies and series first (same order as "Recently added"), in turns, so their posters and
+            // ratings come first
+            val byNew = { l: List<Item> -> RecentSortLogic.newestFirst(l) { it.added } }
+            run(app, RecentSortLogic.interleave(byNew(all.filter { it.kind == Kind.MOVIE }), byNew(all.filter { it.kind == Kind.SERIES })))
         }
     }
 
