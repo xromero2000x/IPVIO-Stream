@@ -4,7 +4,7 @@ Status: implemented 2026-12-08, released in 1.5.7 (versionCode 23). Not compiled
 
 ## Goal
 
-Customers complained about being forced to update. The app must never push an update on its own. The only way to update is the button "Check for updates now" in Settings > About (maintainer decision, removal of behaviours approved by the maintainer, CLAUDE.md section 6).
+The update flow felt forced on users. The app must never push an update on its own. The only way to update is the button "Check for updates now" in Settings > About (maintainer decision, removal of behaviours approved by the maintainer, CLAUDE.md section 6).
 
 ## Cause
 
