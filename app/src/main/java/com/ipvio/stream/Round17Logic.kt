@@ -37,7 +37,7 @@ object UpdateLogic {
         return (apks.firstOrNull { it.first.equals("IPVIO-Stream.apk", true) } ?: apks.firstOrNull { it.first.contains("ipvio", true) } ?: apks.firstOrNull())?.second
     }
 
-    /** Check automatically once a day. */
+    /** Once a day. T-151: the app no longer checks by itself; kept for the existing test. */
     fun due(lastCheck: Long, now: Long): Boolean = now - lastCheck >= 20 * 3_600_000L || now < lastCheck
 
     /** The APK address may be given relative to the update address. */
@@ -47,7 +47,10 @@ object UpdateLogic {
 
     // ---- T-015: update.json, hash, version and signer checks (pure, tested in UpdateLogicTest) ----
 
-    /** Parsed `update.json`. [sha256] is lower-case hex or null when the file has none. */
+    /**
+     * Parsed `update.json`. [sha256] is lower-case hex or null when the file has none.
+     * [minSupportedCode] and [mandatory] are still parsed so the file format stays the same, but the app ignores them (T-151).
+     */
     data class Manifest(
         val code: Long, val name: String, val apk: String, val sha256: String?,
         val minSupportedCode: Long, val mandatory: Boolean, val notes: String
@@ -84,10 +87,6 @@ object UpdateLogic {
         val e = normalizeSha(expected) ?: return false
         return e == normalizeSha(actualHex)
     }
-
-    /** An update the user cannot postpone: flagged `mandatory`, or the installed version is below `minSupportedCode`. */
-    fun isRequired(installedCode: Long, minSupportedCode: Long, mandatory: Boolean): Boolean =
-        mandatory || (minSupportedCode > 0L && installedCode < minSupportedCode)
 
     enum class VersionProblem { NOT_NEWER, CODE_MISMATCH }
 

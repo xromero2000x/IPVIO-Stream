@@ -121,6 +121,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // After standby or app switch set the window flag again in case the system dropped it
         ScreenAwake.apply()
+        // T-152: back in the app: an unreadable playlist list is read again (see AppContent)
+        PlaylistStore.onAppResume()
     }
 
     override fun onDestroy() {
@@ -191,8 +193,6 @@ fun App(pick: Boolean = false) {
                 PlaylistStore.rechooseAsk?.let { ContentPicker(it) }
             }
         }
-        // New version available: dialog with one button (above every screen)
-        UpdatePromptHost()
         // Provider certificate does not match its address: ask once per host before an unencrypted connection (#69)
         TlsConsentDialog()
         // #95: keep the screen awake while the app is open, if the user switched it on (default off)
@@ -303,12 +303,7 @@ private fun AppContent() {
     LaunchedEffect(traktReady) {
         if (traktReady) { kotlinx.coroutines.delay(StartupLogic.TRAKT_DELAY_MS); Calm.await(); runCatching { TraktSync.autoSync(ctx) } }
     }
-    // New app version on GitHub? Check silently once a day; a find appears in the bell at the top right.
-    LaunchedEffect(Unit) {
-        delay(StartupLogic.UPDATE_CHECK_DELAY_MS)   // only after the start, the playlist takes priority (T-096: 15 s, before 3 s)
-        Calm.await()
-        runCatching { AppUpdate.startCheck(ctx) }
-    }
+    // T-151: no automatic update check at the start. The only check is "Check for update now" in Settings > About.
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { General.cleanupLegacy(ctx) }
@@ -333,6 +328,30 @@ private fun AppContent() {
             if (changed) AppNav.focusTab = 0
             if (tab != 0) { tab = 0; CatMemory.reset() }
         }
+    }
+
+    // T-152: the stored playlist list could not be read at the start (keystore not ready right after the box started).
+    // Try again for about one minute, and at every return to the app. The playlists then come back by themselves.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { PlaylistStore.allUrls(ctx) }   // waits for the first read of the list
+        for (d in PlaylistListLogic.RETRY_DELAYS_MS) {
+            if (!PlaylistStore.unreadable) break
+            delay(d)
+            runCatching { PlaylistStore.recoverLists(ctx) }
+        }
+    }
+    LaunchedEffect(PlaylistStore.resumeTick) {
+        if (PlaylistStore.resumeTick > 0) runCatching { PlaylistStore.recoverLists(ctx) }
+    }
+    // Playlists came back: leave the add screen that the empty list opened, or load the active playlist.
+    // A recovery during the very first read is left to the normal start below (it already sees the list).
+    val recoveredAtStart = remember { PlaylistStore.recovered }
+    LaunchedEffect(PlaylistStore.recovered) {
+        if (PlaylistStore.recovered <= recoveredAtStart || PlaylistStore.loading || PlaylistStore.shownUrl != null) return@LaunchedEffect
+        if (adding) {
+            // Not while a playlist is being added (that one is kept and merged anyway)
+            if (PlaylistStore.pending(ctx) == null) adding = false   // closing the add screen loads the saved playlist (below)
+        } else PlaylistStore.savedUrl(ctx)?.let { PlaylistStore.load(ctx, it, false, true, startup = true) }
     }
 
     // Left the add screen without anything loaded (e.g. resuming cancelled): load the saved playlist.
@@ -672,8 +691,8 @@ private fun AppContent() {
             else -> {}
         }
         if (RemoteUi.show) RemoteOverlay(Modifier.align(Alignment.Center))
-        // W-004: not over the player or the add screen, and not at the same time as the update dialog
-        if (p == null && !adding && (AppUpdate.available == null || AppUpdate.promptDismissed)) WhatsNewHost()
+        // W-004: not over the player or the add screen (T-151: the update dialog is gone)
+        if (p == null && !adding) WhatsNewHost()
         // Live preview of the View settings: bar at the bottom, the real app stays visible
         if (ViewLive.active) ViewLivePanel(ctx, goTab = { goTab(it) }, closeCats = { cats = null; browse = null }) {
             ViewLive.active = false

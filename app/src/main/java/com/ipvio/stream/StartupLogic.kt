@@ -21,18 +21,17 @@ object StartupLogic {
     /**
      * T-096: fixed order of the jobs nobody waits for, counted from the start (each one also waits for a calm moment without
      * keys, [CalmLogic.START_QUIET_MS], at most [CalmLogic.START_WAIT_MAX_MS]): movie source index, search index, genre
-     * detection (own delay in [DevicePerfLogic]), sports alerts, Trakt sync, update check, other playlists' refresh.
-     * Before, the update check ran after 3 s, in the same moment as the search index.
+     * detection (own delay in [DevicePerfLogic]), sports alerts, Trakt sync, other playlists' refresh.
+     * T-151: the automatic update check at the start is gone (it ran after 15 s).
      */
     const val SPORT_ALERTS_DELAY_MS = 10_000L
     const val TRAKT_DELAY_MS = 12_000L
-    const val UPDATE_CHECK_DELAY_MS = 15_000L
     const val OTHER_PLAYLISTS_DELAY_MS = 20_000L
 
     /** The start jobs in their order (for the test that keeps the order). */
     val ORDER = listOf(
         SOURCES_INDEX_DELAY_MS, SEARCH_INDEX_DELAY_MS, DevicePerfLogic.GENRE_DELAY_MS,
-        SPORT_ALERTS_DELAY_MS, TRAKT_DELAY_MS, UPDATE_CHECK_DELAY_MS, OTHER_PLAYLISTS_DELAY_MS
+        SPORT_ALERTS_DELAY_MS, TRAKT_DELAY_MS, OTHER_PLAYLISTS_DELAY_MS
     )
 
     /**
