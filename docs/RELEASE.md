@@ -1,6 +1,6 @@
 # Releasing a new version
 
-IPVIO Stream checks the latest GitHub release once a day and offers the update in the bell at the top right.
+IPVIO Stream never checks for updates by itself (since 1.5.7, T-151). The user checks in Settings > About with "Check for updates now" and then chooses "Download and install".
 It reads `update.json`, a small file you attach to every release (section 3). Without that file it falls back to the GitHub API.
 Android installs an update **over** the old app (and keeps playlists, favorites, history and settings) only if
 both APKs are signed with **the same key**. Lose the key and every user has to uninstall and start from scratch.
@@ -106,15 +106,15 @@ SHA-256 of the APK, so the app can reject a damaged download before the installe
 | `versionName` | Shown to the user; use the same as the tag without `v`. |
 | `apk` | Name of the APK asset in the same release (a full `https://` address also works). |
 | `sha256` | Hash from step 2. **Required** for the built-in source. |
-| `minSupportedCode` | Installed apps with a lower `versionCode` get a required update (no "Later" button). `0` = off. |
-| `mandatory` | `true` = this update is required for everybody. Back still closes the dialog, so nobody is locked out. |
-| `notes` | Optional text under the version in the update dialog (max 300 characters). |
+| `minSupportedCode` | Ignored since 1.5.7 (T-151): no update is required. Keep `0`; the field stays for older app versions. |
+| `mandatory` | Ignored since 1.5.7 (T-151). Keep `false`: versions before 1.5.7 still read it and would block the start dialog. |
+| `notes` | Optional text shown after "Check for updates now" in Settings > About (max 300 characters). |
 
 4. Attach `update.json` to the release together with the APK (step 5 of section 2).
 
 Rules:
 - **Every time you rebuild the APK, calculate the hash again** and update `versionCode` and `sha256`. A wrong hash makes every user see "Checksum mismatch".
-- Use `"mandatory": true` or `minSupportedCode` only for real emergencies (a broken release). Both are visible to all users.
+- Do not use `"mandatory": true` or `minSupportedCode`: version 1.5.7 and later ignore them, and older versions would force the update window on their users.
 - If `update.json` is missing or broken, the app falls back to the GitHub API. That path has **no hash**; the signature check still applies.
 - A custom update address (Settings > App update) may point to an `update.json` without `sha256`; if present it is checked.
 

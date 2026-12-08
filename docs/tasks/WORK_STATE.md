@@ -1,3 +1,19 @@
+## HANDOFF 2026-12-08 (3) - release 1.5.7: no forced update, playlists after restart, M3U titles
+
+**State:** branch `claude/affectionate-ritchie-hcmk22` (fork `xromero2000x/IPVIO-Stream`), based on `main` 70ff690 (1.5.6). Version 1.5.7 (versionCode 23).
+
+**Done:**
+- T-151 no forced update (B-144): update window, automatic check, bell entry, first-start card, auto switch and required updates removed; `UpdatePrompt.kt`, `UpdateCard.kt`, `UpdateCardLogic.kt` and its test deleted. Only "Check for updates now" in Settings > About.
+- T-152 playlists lost after a box restart (B-145): `PlaylistListLogic.kt` + 8 tests; retry at start, for about a minute and on every return; unreadable copies kept in `lists_enc_stash` and merged back; add/remove/clear committed at once.
+- T-153 M3U titles cut at a comma (B-146): `M3uNameLogic.kt` + 6 tests; ids unchanged.
+- CHANGELOG 1.5.7, `docs/release-notes/v1.5.7.md` (also covers 1.5.6, which was not published), FEATURES, RELEASE, TESTING, audit tracker `docs/audit/AUDIT-STATE.md` (stages 0 to 11 open).
+- Task IDs: T-133 to T-135 were already used in this repository, so the tasks are T-151 to T-153; register entries B-144 to B-146.
+
+**Checks run:** the three new/changed pure test classes (`PlaylistListLogicTest`, `M3uNameLogicTest`, `UpdateLogicTest`, 29 tests) passed in a separate JVM Gradle project. `behaviour-check.sh` 320 markers, 0 missing; `protected-check.sh HEAD` no change. **Not run:** the Android build and the full unit test suite (no Android SDK in the session; the SDK install was refused by the permission check). Not device tested.
+
+**Next:** maintainer builds in Android Studio and runs `testDebugUnitTest`; device tests per B-144 to B-146; PR into `dev`, then `dev` to `main` (merge commit); bring the work to `Emrodev/IPVIO-Stream` (the update source of the apps and the release workflow live there).
+
+
 ## HANDOFF 2026-12-08 (2) - translation errors of the pre-release check
 
 Update 2026-12-07 (release 1.5.6 prepared on `claude/gracious-goldberg-l3yqsi`): #235 and #236 merged into `dev`; version 1.5.6 (code 22), CHANGELOG section, `docs/release-notes/v1.5.6.md`. Fixed DictAudio/DictNlAudio/DictPlAudio registration (Lang.kt), B-106 entry. Open by maintainer decision: about 609 translation gaps (English/German text in other languages) reported by pre-release-check; translation comes later. Not device tested. Next: PR into `dev`, then `dev` to `main` merge commit.

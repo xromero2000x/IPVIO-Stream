@@ -458,8 +458,13 @@ object M3uParser {
             }
         }
 
-    /** An entry of the list: the #EXTINF line is only split further on demand (logo, tvg-id). */
-    private class Entry(val info: String, val name: String, val group: String, val url: String)
+    /**
+     * An entry of the list: the #EXTINF line is only split further on demand (logo, tvg-id).
+     * T-153: [name] = the text after the last comma (as before; kind, season/episode and series key come from it, so ids do
+     * not change). [title] = the whole title shown to the user ("Twilight, chapitre 2"); the same instance as [name] when
+     * the title has no comma.
+     */
+    private class Entry(val info: String, val name: String, val group: String, val url: String, val title: String = name)
 
     /** Counts titles and amount of data per language; series count once per language (not every episode). */
     private class Stats {
@@ -491,6 +496,7 @@ object M3uParser {
     private inline fun entries(lines: Sequence<String>, noinline check: (() -> Unit)?, onHeader: (String) -> Unit = {}, onEntry: (Entry) -> Unit) {
         var info: String? = null
         var name: String? = null
+        var title: String? = null
         var group = "Sonstige"
         var extGroup: String? = null   // #145: a "#EXTGRP:" line applies until the next one
         var titleGroup = false
@@ -501,7 +507,9 @@ object M3uParser {
             if (!header && l.startsWith("#EXTM3U")) { header = true; onHeader(l) }
             if (l.startsWith("#EXTINF")) {
                 info = l
-                name = l.substringAfterLast(',').trim()
+                val nm = M3uNameLogic.legacyName(l)
+                name = nm
+                title = M3uNameLogic.title(l, nm)   // T-153: the whole title, also when it has a comma
                 val g = attr(l, "group-title")?.ifBlank { null } ?: M3uGroupLogic.fromInfo(l)
                 titleGroup = g != null
                 group = g ?: extGroup ?: "Sonstige"
@@ -512,10 +520,10 @@ object M3uParser {
                 val n = name
                 val inf = info
                 if (n != null && inf != null) {
-                    onEntry(Entry(inf, n, group, l))
+                    onEntry(Entry(inf, n, group, l, title ?: n))
                     if (++k % 2000 == 0) check?.invoke()
                 }
-                name = null; info = null; extGroup = null
+                name = null; title = null; info = null; extGroup = null
             }
         }
     }
@@ -728,7 +736,11 @@ object M3uParser {
                     }
                     // T-108 (F28): the title is made only for a new series
                     val acc = series.getOrPut(part + key) {
-                        SeriesAcc(TitleText.title(cleaned), attr(e.info, "tvg-logo")?.ifBlank { null }, group, q, kd.lang, dist, ph, series.size)
+                        // T-153: the shown title keeps the part before a comma ("Show, Part"); the key above is unchanged
+                        val shown = if (e.title === e.name) cleaned else clean(M3uNameLogic.seriesTitle(e.title, e.name, rawName)).let { t ->
+                            if (seasonOf) SeasonMergeLogic.split(t)?.first ?: t else t
+                        }
+                        SeriesAcc(TitleText.title(shown), attr(e.info, "tvg-logo")?.ifBlank { null }, group, q, kd.lang, dist, ph, series.size)
                             .also { if (key != base) it.split = true }
                     }
                     if (acc.done) return@entries
@@ -740,14 +752,14 @@ object M3uParser {
                 }
                 Kind.MOVIE -> {
                     val year = YEAR.find(e.name)?.groupValues?.get(1)?.toIntOrNull()
-                    emit(Item(e.url.hashCode().toString(), Kind.MOVIE, TitleText.title(clean(e.name)), year, e.url,
+                    emit(Item(e.url.hashCode().toString(), Kind.MOVIE, TitleText.title(clean(e.title)), year, e.url,
                         attr(e.info, "tvg-logo")?.ifBlank { null }, group, quality = q, lang = kd.lang,
                         added = attr(e.info, "added")?.toLongOrNull() ?: 0L,
                         tmdb = attr(e.info, "tmdb")?.toIntOrNull()?.takeIf { it > 0 } ?: 0))
                 }
                 Kind.LIVE -> {
                     val id = e.url.hashCode().toString()
-                    emit(Item(id, Kind.LIVE, TitleText.decode(e.name), null, e.url,
+                    emit(Item(id, Kind.LIVE, TitleText.decode(e.title), null, e.url,
                         attr(e.info, "tvg-logo")?.ifBlank { null }, group, quality = q,
                         tvgId = attr(e.info, "tvg-id")?.ifBlank { null }, lang = kd.lang))
                     CatchupLogic.fromInfo(e.info, e.url, headCu)?.let { catchup[id] = it }

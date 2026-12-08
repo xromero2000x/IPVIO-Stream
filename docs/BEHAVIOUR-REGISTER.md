@@ -617,9 +617,8 @@ Numbered B-070 because B-046 to B-063 are used on the open playlist branches.
 
 ### B-077 Dialogs and language list with the new look (T-120)
 
-- Expected: update, what's new, phone edit, remote and slow-load windows have 22 dp corners and a thin line. In the language list the focused row is white with dark text; chosen languages keep the accent surface. Warnings are gold, errors red. Behaviour unchanged.
+- Expected: what's new, phone edit, remote and slow-load windows have 22 dp corners and a thin line (the update window was removed in 1.5.7, T-151). In the language list the focused row is white with dark text; chosen languages keep the accent surface. Warnings are gold, errors red. Behaviour unchanged.
 - Marker: `val bgC by animateColorAsState(if (f) DS.FocusFill else if (checked) lerp(Surf, Accent1, 0.18f) else Surf, focusTween(), label = "langBg")` in `app/src/main/java/com/ipvio/stream/LoadingOverlay.kt`
-- Marker: `.background(Tok.GlassStrong).border(DS.Line, DS.Hairline, RoundedCornerShape(DS.RadiusPanel)).padding(32.dp)` in `app/src/main/java/com/ipvio/stream/UpdatePrompt.kt`
 - Test steps: see `docs/tasks/T-120-design-stage-b-dialogs.md`.
 
 ### B-078 Search window, multi view, dual view and sidebar with the new look (T-121)
@@ -801,7 +800,7 @@ Numbered B-070 because B-046 to B-063 are used on the open playlist branches.
 - Marker: `private fun PhoneCardTv(` in `app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt`
 - Marker: `private fun ModeTab(` in `app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt`
 - Test steps (**not device tested**, Fire TV): 1. First start (no playlist): step 1 shows, focus on "Enter manually", QR on the right is readable from the sofa; the phone page opens from the QR and sends a login: loading starts. 2. OK on "Enter manually": step 2; M3U, Xtream and Stalker each show only their fields; the chosen mode has a dot. 3. Xtream: "Advanced" shows the user agent, "+ Backup-Server" and its hint; "Add" with a wrong login shows the error under the fields. 4. Back in step 2: step 1, not the home screen; Back in step 1 does nothing (no playlist yet). 5. Add a playlist, then Settings > Playlists > add another: step 1 shows "Cancel"; Back and Cancel return to the app. 6. Kill the app while a list loads, reopen: step 2 with the fields filled in, loading resumes. 7. "Restore a backup" and "Continue without playlist" work as before. 8. Compare the text size with the old build: hints and notice are larger.
-- Also (T-140, maintainer decision): the "Check for updates" card of the first start is gone, so nothing covers the QR code or the phone code on step 1. All buttons of the TV screen have one size and the phone card starts at the same height as the left column. Test step: first start without a playlist: no card appears over the phone code; Settings still has "Check for updates automatically".
+- Also (T-140, maintainer decision): the "Check for updates" card of the first start is gone, so nothing covers the QR code or the phone code on step 1. All buttons of the TV screen have one size and the phone card starts at the same height as the left column. Test step: first start without a playlist: no card appears over the phone code. (Since 1.5.7, T-151, the switch "Check for updates automatically" is gone too; Settings > About keeps "Check for updates now", see B-144.)
 - Also (T-140, maintainer request): step 2 keeps the phone card on the right and shows all fields in one column; the eye inside the password field toggles the password (focusable, white round fill); "Advanced" turns into "Simple" while the expert fields are open; Stalker serial number and device IDs sit behind "Advanced". On a device without a file picker, "Restore backup from another device" and "File from device" open a window with the QR code and address of the phone page; the phone main page then links to "Upload backup" (`/restore`, a page that only restores, with the code from the TV; no download of a backup on this screen).
 - Marker: `"GET /restore" -> if (restore != null)` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
 - Marker: `private fun EyeToggle(` in `app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt`
@@ -1142,3 +1141,32 @@ Numbered B-070 because B-046 to B-063 are used on the open playlist branches.
 - Marker: `loadUiTexts()` in `app/src/main/java/com/ipvio/stream/Lang.kt`
 - Test steps (**not device tested**): 1. Settings: switch the app language to English; search "trailer": the labels read in English, the page name too. 2. Switch to Turkish or Arabic: the same search shows the translated labels. 3. German: unchanged.
 - Status: not device tested. The translations were written by the assistant and need a native speaker's review (queue D3). Remaining German in the app is outside this change.
+
+### B-144 No forced update: the app only checks when asked (T-151)
+
+- Expected: the app never checks GitHub by itself. No "Update available" window at start or during playback, no update line and no red dot for an update in the bell, no update card on the first start, no switch "Check for updates automatically", and no update that cannot be postponed (`mandatory` and `minSupportedCode` in update.json are ignored). Settings > About > "App update" keeps "Check for updates now"; after a find, "Download and install" downloads, checks the SHA-256 and the signer, and opens the Android installer. "What's new" after an update shows as before.
+- Marker: `// T-151: no automatic update check at the start.` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `// T-151: no automatic check and no switch for it; only this button checks` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Marker: `(T-151: no app update here)` in `app/src/main/java/com/ipvio/stream/Header.kt`
+- Test steps (**not device tested**, Fire TV): 1. Install an older build over which a newer release exists, start the app and wait two minutes, also while a channel plays: no update window. 2. Open the bell: no update line; no red dot unless a new episode is there. 3. First start without a playlist: no update card. 4. Settings > About: no switch "Check for updates automatically"; "Check for updates now" shows the new version; "Download and install" opens the Android installer. 5. Restart: still no window and no bell entry.
+- Status: not device tested.
+
+### B-145 Playlists come back after a box restart (T-152)
+
+- Expected: when the encrypted list of playlists cannot be read at the start (the Android keystore is sometimes not ready right after the box starts), the app tries again at once, then for about one minute (after 2, 6, 14, 29 and 59 s), and at every return to the app. The playlists come back by themselves and the active one loads; an add screen that the empty list opened closes by itself (not while a playlist is being added). An unreadable list is never overwritten: every unreadable copy is kept (`lists_enc_stash`, and the older `lists_enc_unreadable`) and merged back, in its old order, as soon as it can be read; a playlist added in the meantime stays. A damaged entry in the stored list no longer loses the other playlists. Adding, removing and clearing playlists is written to disk at once.
+- Marker: `object PlaylistListLogic` in `app/src/main/java/com/ipvio/stream/PlaylistListLogic.kt`
+- Marker: `suspend fun recoverLists(c: Context): Boolean` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `private const val LISTS_STASH = "lists_enc_stash"` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `PlaylistStore.onAppResume()` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `for (d in PlaylistListLogic.RETRY_DELAYS_MS)` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Test steps (**not device tested**, box that lost its playlists after a restart): 1. With two playlists, restart the box (power off and on) and open the app right away, several times: the playlists are there, or come back within a minute without any action. 2. If the empty screen shows, add one playlist again: after the list can be read, the old playlists come back next to the new one. 3. Home key, wait, open the app again: the list is tried again. 4. Remove a playlist and pull the power plug within two seconds: after the restart it stays removed. 5. Settings > Diagnostics: the line "Saved playlist list read again: N playlists" shows after a recovery.
+- Known limit: a playlist removed while an older unreadable copy is still kept comes back when that copy becomes readable.
+- Status: not device tested.
+
+### B-146 Whole M3U titles with a comma (T-153)
+
+- Expected: in an M3U playlist the title starts after the first comma that is not inside a quoted attribute, so "Twilight, chapitre 2 : Tentation" is shown whole for movies, series and channels (before: "chapitre 2 : Tentation"). Ids are unchanged (movies and channels from the address, series from the old name), so favorites, history, resume points and My list stay. A line that cannot be read safely (unclosed quote, attributes after the comma) keeps the old rule. Xtream and Stalker lists are unchanged.
+- Marker: `object M3uNameLogic` in `app/src/main/java/com/ipvio/stream/M3uNameLogic.kt`
+- Marker: `title = M3uNameLogic.title(l, nm)` in `app/src/main/java/com/ipvio/stream/Models.kt`
+- Test steps (**not device tested**): 1. M3U list with `#EXTINF:-1 group-title="Films",Twilight, chapitre 2 : Tentation`: Movies shows the whole title after the list is read again (Settings > Playlists > reload). 2. A series "Law & Order, SVU S01E01": the series shows "Law & Order, SVU". 3. A favorite and a resume point set before the update stay on the same title. 4. A channel name with a comma shows whole in Live TV.
+- Status: not device tested.

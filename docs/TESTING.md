@@ -61,6 +61,8 @@ Automatic checks:
 | T19 | Calm moment after the last key, longest waits, genre detection batch size and pause on weak devices, version step every 96 titles, fixed order of the start jobs (T-096) | exists (`CalmLogicTest`, `StartupLogicTest`) |
 | T24 | No new hard-coded colours or corner radii per file against a committed baseline (`.claude/scripts/ui-check.sh`, `docs/DESIGN.md` section 6, T-112) | exists as a script, run by hand and by the `/ui-system` skill; not in CI (CI change needs approval) |
 | T16 | What "Device performance" switches, card image sizes, translations of its texts (T-070) | exists (`DevicePerfLogicTest`, `DictT070Test`) |
+| T25 | Stored playlist list: damaged entries, unreadable copies kept and merged back in order (T-152) | exists (`PlaylistListLogicTest`, 8 tests) |
+| T26 | Whole M3U titles with commas, old rule kept for ids and unsafe lines (T-153) | exists (`M3uNameLogicTest`, 6 tests) |
 
 Manual checks on a device or Fire TV, for each release:
 

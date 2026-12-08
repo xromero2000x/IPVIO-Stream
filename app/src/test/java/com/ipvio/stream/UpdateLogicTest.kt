@@ -87,13 +87,6 @@ class UpdateLogicTest {
         assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", UpdateLogic.hex(d))
     }
 
-    @Test fun pflicht_update() {
-        assertTrue(UpdateLogic.isRequired(4, 0, true))
-        assertTrue(UpdateLogic.isRequired(2, 3, false))
-        assertFalse(UpdateLogic.isRequired(3, 3, false))
-        assertFalse(UpdateLogic.isRequired(2, 0, false))
-    }
-
     @Test fun apk_version() {
         assertNull(UpdateLogic.versionProblem(4, 5, 5))
         assertNull(UpdateLogic.versionProblem(4, 5, 0))

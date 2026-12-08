@@ -1,6 +1,6 @@
 # Features
 
-Feature register for version 1.5.6 (`versionName` in `app/build.gradle.kts`). Version and task references were updated on 2026-11-30 (T-091). The rows themselves were last checked against the code on 2026-11-23, so treat their notes as unverified for 1.5.x.
+Feature register for version 1.5.7 (`versionName` in `app/build.gradle.kts`). Version and task references were updated on 2026-11-30 (T-091). The rows themselves were last checked against the code on 2026-11-23, so treat their notes as unverified for 1.5.x.
 
 This file is the contract for what the app must keep doing. A feature is removed or hidden only after a decision by the maintainer, and the pull request must say so (see CLAUDE.md, section 6).
 
@@ -81,8 +81,9 @@ This file is the contract for what the app must keep doing. A feature is removed
 |---|---|---|---|---|
 | Backup and restore (`ipvio_backup.json`) | `Backup.kt` | yes | unknown | Backup JSON keys are protected (CLAUDE.md, section 5) |
 | Google Drive backup and sync | `DriveSync.kt` (329 lines), `DriveLogic.kt`, `DriveUi.kt` | yes | no | Back in the code since 1.4.2 according to CLAUDE.md. Scope `drive.file`. See [GOOGLE_DRIVE.md](GOOGLE_DRIVE.md) |
-| Updates via GitHub Releases | `AppUpdate.kt`, `Updater.kt`, `UpdateCard.kt`, `UpdateVerify.kt` | yes | unknown | Verified by Android signature. No hash check |
-| Update card on first start (no longer shown since T-140; code kept, not mounted) | `UpdateCard.kt`, `UpdateCardLogic.kt` | no | unknown | T-014, T-025, T-140 |
+| Updates via GitHub Releases, by hand only | `AppUpdate.kt`, `UpdateVerify.kt`, `SettingsHub.kt` (`UpdateSection`) | yes | no | Since 1.5.7 (T-151): only "Check for updates now" in Settings > About. No automatic check, no update window, no bell entry, no first-start card, no required update. SHA-256 (update.json) and signer are checked before the installer opens |
+| Stored playlist list survives an unready keystore | `PlaylistStore.kt`, `PlaylistListLogic.kt` | yes | no | T-152: retried at start, for about a minute and on every return to the app; unreadable copies are kept and merged back |
+| Whole M3U titles with commas | `Models.kt`, `M3uNameLogic.kt` | yes | no | T-153: "Twilight, chapitre 2 : Tentation" is kept whole; ids unchanged |
 
 ## Languages
 
