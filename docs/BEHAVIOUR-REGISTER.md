@@ -6531,3 +6531,21 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `fun shown(live: Boolean, catchup: Boolean, buffer: Boolean, simple: Boolean): Boolean` in `app/src/main/java/com/ipvio/stream/TimeshiftBarLogic.kt`
 - Test steps (**not device tested**, Fire TV or Android TV, Settings > Live TV rewind switched on): 1. Open a channel, wait a few minutes, press OK: the bar shows, the focus is on the first button. 2. Up: recent channels. Up: the bar. Down: recent channels. Down: the keys. Down: the controls close. With no recent channels, Up goes to the bar directly. 3. On the bar press Left several times: only the handle and the time move; after about a second the picture jumps once. 4. Hold Left: hours are passed in a few seconds; OK jumps at once. 5. Hold Right to the end, OK: live picture. Pressing Right while live does not reload. 6. Move on the bar, then press Down or Back before the jump: the picture does not jump. 7. Move on the bar and change the channel (channel keys): no jump on the new channel. 8. Pause, move back, OK: it plays from there. 9. Rewind switch off (no recording): no bar. Simple mode, a movie, a catch-up show: no bar. 10. Phone: tap the bar; drag it: one jump on release. 11. App language Arabic or Hebrew: time still runs from left to right.
 - Status: **not device tested**. JVM `TimeshiftBarLogicTest`, `DictT527cTest`.
+
+### B-953 Saved playlists are never written over or lost (T-633)
+
+- Expected: a saved list that could not be read at the start (secure key late, see B-166) is kept also when the key works again before a playlist is added, renamed or chosen; the older playlists come back by themselves. After every change the same stored text goes to a second copy (`ipvio_lists.copy` in the app's own files). It is used only when the preferences hold no list at all; a deleted playlist never comes back from it. A stored value that cannot be read back is handled as on a device without a keystore (B-166). Reading a value never creates a new key. Not covered: a secure key that is gone for good, uninstalling, "Clear data", and an APK with another signature.
+- Marker: `PlaylistListLogic.keepBeforeOverwrite(prev, missedToken)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `restoreFromCopy(c)   // T-633` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `Secrets.encryptChecked(a.toString())` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `key(mayCreate = false)` in `app/src/main/java/com/ipvio/stream/Secrets.kt`
+- Test steps (**not device tested**): 1. Update an installation with several playlists: all are there, the active one is unchanged. 2. Add, rename, delete and choose a playlist, pull the power plug at once each time, start again: the last state is there. 3. Test build only: close the app, `adb shell run-as com.ipvio.stream.test rm shared_prefs/ipvio.xml`, start: playlists and the active one are back. 4. Delete every playlist, restart: the list stays empty.
+- Status: **not device tested**. JVM `PlaylistListLogicTest`, `PlaylistStoreWorkTest`, `SecretsLogicTest`.
+
+### B-954 A Google Drive backup never replaces a good one while playlists cannot be read (T-633)
+
+- Expected: with a saved sync password, the daily backup is tried again (three tries in all) and then skipped, with the reason under the switch, while the sync password or the saved playlists cannot be read and no playlist is in the app. "Back up to Drive now" with playlists shows "Backup failed." then; without playlists it works as before. As soon as the playlists are readable or a playlist was added, backups run again. Without a sync password nothing changes.
+- Marker: `DriveLogic.autoMustWait(` in `app/src/main/java/com/ipvio/stream/DriveAutoBackup.kt`
+- Marker: `if (PlaylistStore.savedListMissing(c)) return null` in `app/src/main/java/com/ipvio/stream/Backup.kt`
+- Test steps (**not device tested**): 1. Sync password saved, "Back up to Drive now": the backup is made and holds the playlists (restore on another device). 2. Daily backup on: it still runs. The blocked case needs a device whose keystore fails.
+- Status: **not device tested**. JVM `DriveLogicTest`.

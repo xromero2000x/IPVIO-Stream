@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Playlists are kept more reliably (T-633): saved playlists that could not be read right after a start are no longer lost when a playlist is
+  added, renamed or chosen at that moment. The saved list has a second copy on the device, used when the settings file was damaged, for
+  example by a power cut. The list is read back before it replaces the old one. Not device tested.
+- Google Drive backup (T-633): while the saved playlists or the sync password cannot be read, the backup waits instead of replacing the last
+  good one with a backup without playlists. Not device tested.
 - Live TV rewind by time (T-527, issue #495): with "Rewind live TV" on, Settings > Live TV has "Rewind time": 30 minutes, 1, 2, 3 or 4 hours.
   The default stays "By buffer size", so nothing changes for anyone who does not choose a time. The free storage is watched while the channel
   plays: when it gets short, the buffer gets shorter and the picture goes on. One hour needs about 2 to 7 GB, so many devices cannot hold

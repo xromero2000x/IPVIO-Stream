@@ -30,6 +30,13 @@ object DriveLogic {
     const val AUTO_MAX_TRIES = 3
     fun autoRetry(networkFailure: Boolean, attempt: Int): Boolean = networkFailure && attempt + 1 < AUTO_MAX_TRIES
 
+    /**
+     * T-633: the automatic backup replaces the one before it. It waits while the saved sync password or the saved playlists cannot
+     * be read (keystore late or its key gone): the new backup would have no playlists, and the old one was the way to get them back.
+     */
+    fun autoMustWait(passwordSaved: Boolean, passwordReadable: Boolean, listMissing: Boolean): Boolean =
+        passwordSaved && (!passwordReadable || listMissing)
+
     /** One file per device in the app's folder, so no device overwrites another one. */
     const val PREFIX = "ipvio_sync_"
     const val SUFFIX = ".json"

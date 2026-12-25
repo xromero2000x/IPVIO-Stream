@@ -1,6 +1,7 @@
 package com.ipvio.stream
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -85,5 +86,37 @@ class PlaylistListLogicTest {
         assertEquals(12, generateSequence(1) { it + 1 }.first { !PlaylistListLogic.retryAgain(false, long = true, tries = it) })
         assertEquals(1, generateSequence(1) { it + 1 }.first { !PlaylistListLogic.retryAgain(false, long = false, tries = it) })
         assertEquals(1, generateSequence(1) { it + 1 }.first { !PlaylistListLogic.retryAgain(true, long = true, tries = it) })
+    }
+
+    // ---- T-633: a stored list is never lost ----
+
+    @Test fun aListMissedAtTheStartIsKeptAlsoWhenItIsReadableByNow() {
+        // keystore late at the start, ready when the viewer adds a playlist: the older list must go to the stash
+        assertTrue(PlaylistListLogic.keepBeforeOverwrite("old", missed = "old") { true })
+        assertTrue(PlaylistListLogic.keepBeforeOverwrite("old", missed = null) { false })
+    }
+    @Test fun aListThatWasReadIsReplacedAsBefore() {
+        assertFalse(PlaylistListLogic.keepBeforeOverwrite("new", missed = null) { true })
+        assertFalse(PlaylistListLogic.keepBeforeOverwrite("new", missed = "old") { true })   // the second write after a late start
+        assertFalse(PlaylistListLogic.keepBeforeOverwrite(null, missed = null) { false })
+    }
+    @Test fun theCopyRoundTrips() {
+        val enc = PlaylistListLogic.Copy(2, "v1:a:b", null)
+        val plain = PlaylistListLogic.Copy(0, null, PlaylistListLogic.toJson(e("a", "b")))
+        assertEquals(enc, PlaylistListLogic.decodeCopy(PlaylistListLogic.encodeCopy(enc)))
+        assertEquals(plain, PlaylistListLogic.decodeCopy(PlaylistListLogic.encodeCopy(plain)))
+    }
+    @Test fun aDamagedOrMissingCopyIsIgnored() {
+        for (t in listOf(null, "", "x", "{\"enc\":", "{\"active\":1}")) assertNull(PlaylistListLogic.decodeCopy(t))
+    }
+    @Test fun theCopyIsUsedOnlyWhenNothingIsStored() {
+        assertTrue(PlaylistListLogic.useCopy { false })
+        for (k in PlaylistListLogic.STORED_KEYS) assertFalse(k, PlaylistListLogic.useCopy { it == k })
+        assertTrue(PlaylistListLogic.useCopy { it == "active" })
+    }
+    @Test fun onlyAnUnreadableEmptyListCountsAsMissing() {
+        assertTrue(PlaylistListLogic.savedListMissing(unreadable = true, inMemory = 0))
+        assertFalse(PlaylistListLogic.savedListMissing(unreadable = true, inMemory = 1))
+        assertFalse(PlaylistListLogic.savedListMissing(unreadable = false, inMemory = 0))
     }
 }

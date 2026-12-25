@@ -114,7 +114,12 @@ class PlaylistStoreWorkTest {
         PlaylistStore.lists.clear()
         PlaylistStore.active = 0
         for (f in listOf("inited", "initing")) PlaylistStore.javaClass.getDeclaredField(f).apply { isAccessible = true }.setBoolean(null, false)
+        PlaylistStore.unreadable = false
+        retrying(false)
     }
+
+    /** true = the repeated reading of the start is not started (it needs the Android main thread). */
+    private fun retrying(on: Boolean) = PlaylistStore.javaClass.getDeclaredField("retrying").apply { isAccessible = true }.setBoolean(null, on)
 
     @Before fun before() = reset()
     @After fun after() { server?.stop(); reset(); HostFailover.setGroups(emptyList()); dir.deleteRecursively() }
@@ -138,6 +143,39 @@ class PlaylistStoreWorkTest {
         PlaylistStore.rename(ctx, 1, "Last")
         assertTrue(waitFor { stored() == listOf("Name 20", "Last") && main.getInt("active", -1) == 0 })
         assertFalse(Thread.currentThread() in main.listCommits)
+    }
+
+    private val copy get() = File(dir, "ipvio_lists.copy")
+
+    /** T-633: the preferences are empty at the next start (damaged by a power cut): playlists and the active one come back. */
+    @Test
+    fun theListComesBackWhenThePreferencesWereLost() {
+        start("http://a.example/1.m3u", "http://a.example/2.m3u")
+        PlaylistStore.activate(ctx, 1)
+        assertTrue(waitFor { copy.exists() && PlaylistListLogic.decodeCopy(copy.readText())?.active == 1 })
+        main.map.clear(); reset()
+        assertEquals("http://a.example/2.m3u", PlaylistStore.savedUrl(ctx))
+        assertEquals(listOf("http://a.example/1.m3u", "http://a.example/2.m3u"), PlaylistStore.allUrls(ctx))
+    }
+
+    /** T-633: an older copy never brings a deleted playlist back while the preferences are there. */
+    @Test
+    fun theCopyIsNotUsedWhileTheListIsStored() {
+        copy.writeText(PlaylistListLogic.encodeCopy(PlaylistListLogic.Copy(0, null, PlaylistListLogic.toJson(listOf(PlaylistListLogic.Entry("Old", "http://a.example/old.m3u"))))))
+        main.map["lists"] = "[]"
+        assertEquals(emptyList<String>(), PlaylistStore.allUrls(ctx))
+    }
+
+    /** T-633: a stored list that cannot be read is kept when another playlist is added, and counts as missing until then. */
+    @Test
+    fun anUnreadableListIsKeptWhenAPlaylistIsAdded() {
+        main.map["lists_enc"] = "v1:unreadable"
+        retrying(true)
+        assertTrue(PlaylistStore.savedListMissing(ctx))
+        PlaylistStore.importLists(ctx, org.json.JSONArray(PlaylistListLogic.toJson(listOf(PlaylistListLogic.Entry("New", "http://a.example/new.m3u")))))
+        assertFalse(PlaylistStore.savedListMissing(ctx))
+        assertEquals(listOf("v1:unreadable"), PlaylistListLogic.stashTokens(main.getString("lists_enc_stash", null)))
+        assertEquals(listOf("New"), stored())
     }
 
     /** S4-13: the category order is asked for with the identifier of the playlist. */

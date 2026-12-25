@@ -1,3 +1,10 @@
+## UPDATE 2026-12-25 - T-633 Playlists are always kept, branch `claude/vigilant-sagan-xy0u0z` (from `dev`)
+
+- Done: stored list never written over when it was missed at the start, second copy, read-back check, Drive backup guard. Details, findings
+  and test results in `T-633-keep-playlists.md`. Behaviour B-953, B-954, TESTING T508.
+- **Not device tested.** Open maintainer decision: a copy that survives a lost secure key (task file, "Open").
+- Next free: T-634, B-955, TESTING T509.
+
 ## UPDATE 2026-12-25 - T-527 Live TV rewind up to 4 hours (issue #495), branch `claude/t527-live-rewind-4h`
 
 - The old branch `claude/admiring-brahmagupta-m0avih` merged into `dev` and reviewed again; details and decisions in the plan file. Behaviour B-948 to B-952, TESTING T503 to T507.

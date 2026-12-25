@@ -80,6 +80,35 @@ object PlaylistListLogic {
     /** Tries at the start, 5 s apart. */
     const val RETRIES = 12
 
+    /**
+     * T-633: must the stored list [prev] be kept before a new one is written over it? Yes when it cannot be read now, and also when
+     * it could not be read at the start ([missed]): its playlists are not in memory then, even if the keystore works by now.
+     */
+    fun keepBeforeOverwrite(prev: String?, missed: String?, readable: (String) -> Boolean): Boolean =
+        prev != null && (prev == missed || !readable(prev))
+
+    /** T-633: the playlists in memory are none, but only because the stored ones could not be read. A backup of this would hold none. */
+    fun savedListMissing(unreadable: Boolean, inMemory: Int): Boolean = unreadable && inMemory == 0
+
+    /** T-633: the second copy of the stored list: exactly what the preferences hold ([enc] encrypted, or [plain] without a keystore). */
+    data class Copy(val active: Int, val enc: String?, val plain: String?)
+
+    fun encodeCopy(c: Copy): String = JSONObject().put("active", c.active).putOpt("enc", c.enc).putOpt("plain", c.plain).toString()
+
+    /** Null for a missing or damaged copy. */
+    fun decodeCopy(text: String?): Copy? = try {
+        val o = JSONObject(text ?: "")
+        val enc = o.optString("enc", "").ifEmpty { null }
+        val plain = o.optString("plain", "").ifEmpty { null }
+        if (enc == null && plain == null) null else Copy(o.optInt("active", 0), enc, plain)
+    } catch (e: Exception) { null }
+
+    /** T-633: preference keys that show that a playlist list was stored (also an empty one, after the last playlist was deleted). */
+    val STORED_KEYS = listOf("lists_enc", "lists", "url", "lists_enc_stash", "lists_enc_unreadable")
+
+    /** The copy is used only when the preferences lost the list. A deleted playlist never comes back from it. */
+    fun useCopy(stored: (String) -> Boolean): Boolean = STORED_KEYS.none(stored)
+
     /** Serialised list, as stored before encryption. */
     fun toJson(entries: List<Entry>): String {
         val a = JSONArray()

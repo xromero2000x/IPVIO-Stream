@@ -65,6 +65,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-623 | `rewind-record` | The live buffer is released after 5 minutes in the background; recordings go on |
 | T-624 | `google-drive` | A notification shows while a recording is copied; Android 15 limits the time for long copies |
 | T-625 | `backup-transfer` | TV guide switches are backed up; the own guide address only in the encrypted Drive backup |
+| T-633 | `backup-transfer` | The Drive backup waits while the saved playlists or the sync password cannot be read; the last good backup stays |
 | T-632 | home page, `playback` guides about Live TV | New category "New" in Live TV: the channels the provider added in the last 7 days |
 | T-631 | `categories-languages` or home page (maintainer picks) | New button on the series page: "Hide episode pictures" / "Show episode pictures", per series and profile |
 | T-630 | guide pages about the TV guide / EPG | The TV guide without data now shows one panel with "Set up guide"; a missing EPG address is a warning in Settings > Live TV & guide |
