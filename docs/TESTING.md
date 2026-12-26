@@ -515,3 +515,4 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T515 | Rescue copy of the playlists (T-639): `PlaylistListLogicTest`, `PlaylistStoreWorkTest`. Device steps: B-961 | exists; run with Gradle; not device tested |
 | T516 | Title under the poster (T-640): `PosterCaptionLogicTest`. Device steps: B-962 | exists; run with Gradle; not device tested |
 | T517 | TMDB search of marked names (T-641): `MatchLogicTest`. Device steps: B-963 | exists; run with Gradle; not device tested |
+| T518 | Big picture from the latest additions (T-642): `HomeSnapshotLogicTest`. Device steps: B-964 | exists; run with Gradle; not device tested |

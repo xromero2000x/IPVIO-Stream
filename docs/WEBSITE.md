@@ -75,5 +75,6 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-638 | guide pages about playlists | Remakes, VF and VOSTFR of a series have their own cards; series names with commas are whole |
 | T-639 | `add-playlist`, `privacy` | New message when saved playlists cannot be read: wait a minute or restart, then they come back. Privacy: the playlist addresses are also stored without encryption in the app's private files |
 | T-640 | home page, guide pages with pictures of Home, Movies or Series | The title stands under every poster |
+| T-642 | home page, guide pages about Home or trending titles | The big picture shows only the latest additions |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

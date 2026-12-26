@@ -1,3 +1,7 @@
+## UPDATE 2026-12-26 - T-642 big picture shows only the latest additions, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done, ordered by the repository owner: `T-642-hero-latest-additions.md` (B-964, TESTING T518). **Not device tested**. Next free: T-643, B-965, TESTING T519.
+
 ## UPDATE 2026-12-26 - T-640 titles under posters, T-641 poster search, branch `claude/vigilant-sagan-xy0u0z`
 
 - Done, both approved by the repository owner: `T-640-title-under-poster.md` (B-962, TESTING T516), `T-641-poster-search.md` (B-963, T517). From the audit
