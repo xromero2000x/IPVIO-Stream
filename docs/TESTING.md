@@ -512,3 +512,4 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T512 | No app updates (T-637): `AppUpdateOffTest`, `SettingsGroupsTest`. Device steps: B-958 | exists; run with Gradle; not device tested |
 | T513 | One card per show (T-638): `SeriesMixTest`, `SeriesSplitTest`, `ParserSameOutputTest`. Device steps: B-959 | exists; run with Gradle; not device tested |
 | T514 | Favourites and progress follow the series (T-638): `SeriesMoveLogicTest`. Device steps: B-960 | exists; run with Gradle; not device tested |
+| T515 | Rescue copy of the playlists (T-639): `PlaylistListLogicTest`, `PlaylistStoreWorkTest`. Device steps: B-961 | exists; run with Gradle; not device tested |

@@ -109,6 +109,34 @@ object PlaylistListLogic {
     /** The copy is used only when the preferences lost the list. A deleted playlist never comes back from it. */
     fun useCopy(stored: (String) -> Boolean): Boolean = STORED_KEYS.none(stored)
 
+    /**
+     * T-639: the rescue copy, readable without the secure key of the device. [mark] = fingerprint of the encrypted text stored with it
+     * (null = stored as plain text), so the start knows whether both hold the same list.
+     */
+    data class Rescue(val active: Int, val mark: String?, val entries: List<Entry>)
+
+    fun mark(token: String?): String? = token?.let { t ->
+        java.security.MessageDigest.getInstance("SHA-256").digest(t.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
+    }
+
+    fun encodeRescue(r: Rescue): String =
+        JSONObject().put("active", r.active).putOpt("mark", r.mark).put("lists", JSONArray(toJson(r.entries))).toString()
+
+    /** Null for a missing or damaged file. */
+    fun decodeRescue(text: String?): Rescue? = try {
+        val o = JSONObject(text ?: "")
+        Rescue(o.optInt("active", 0), o.optString("mark", "").ifEmpty { null }, parse(o.getJSONArray("lists").toString()))
+    } catch (e: Exception) { null }
+
+    /** T-639: the rescue copy holds exactly the list of the encrypted text [token]. */
+    fun sameList(r: Rescue?, token: String?): Boolean = r != null && token != null && r.mark == mark(token)
+
+    /** T-639: starts (each with a full minute of tries) without a readable list and without a rescue copy, then the key counts as lost. */
+    const val KEY_STARTS = 3
+
+    /** T-639: is a new secure key held back at this start? Not when the list was read, nor after [KEY_STARTS] starts in vain ([misses]). */
+    fun holdKey(listRead: Boolean, waiting: Boolean, misses: Int): Boolean = !listRead && waiting && misses < KEY_STARTS
+
     /** Serialised list, as stored before encryption. */
     fun toJson(entries: List<Entry>): String {
         val a = JSONArray()

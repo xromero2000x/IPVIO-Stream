@@ -1,8 +1,12 @@
+## UPDATE 2026-12-26 - T-639 Rescue copy of the playlists, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done, approved by the repository owner: `T-639-rescue-copy.md` (B-961, TESTING T515). Fixes PX-02 to PX-04 of the audit below.
+- **Not device tested.** Next free: T-640, B-962, TESTING T516.
+
 ## UPDATE 2026-12-26 - Audit: what can still lose a playlist, branch `claude/vigilant-sagan-xy0u0z`
 
-- Findings only, ordered by the repository owner, no code changed: `docs/audit/playlist-loss-2026-12-26.md` (PX-01 to PX-12). All wait for a decision;
+- Findings only, ordered by the repository owner, no code changed: `docs/audit/playlist-loss-2026-12-26.md` (PX-01 to PX-12). PX-02 to PX-04 done in T-639, the others wait for a decision;
   PX-01 (one permanent signing key for the fork) first.
-- Next free: T-639, B-961, TESTING T515.
 
 ## UPDATE 2026-12-26 - T-638 Mixed series, branch `claude/vigilant-sagan-xy0u0z`
 

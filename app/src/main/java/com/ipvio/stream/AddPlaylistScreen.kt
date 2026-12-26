@@ -248,6 +248,7 @@ fun AddPlaylistScreen(onDone: (firstPlaylistLoaded: Boolean) -> Unit) {
     val fieldFocus = remember { FocusRequester() }
     val error = PlaylistStore.error
     val help = error?.let { ImportFlowLogic.help(it) }
+    val savedMissing = remember(PlaylistStore.recovered, PlaylistStore.lists.size) { PlaylistStore.savedListMissing(ctx) }
     var landed by remember { mutableStateOf<AddStep?>(null) }
     LaunchedEffect(tv, step, error) {
         val toProblem = step == AddStep.MANUAL && help?.acts?.isNotEmpty() == true
@@ -279,6 +280,8 @@ fun AddPlaylistScreen(onDone: (firstPlaylistLoaded: Boolean) -> Unit) {
                             SetupTitle("Playlist hinzufügen", big = true)
                             // Many new users ask which link to enter: say at once what is needed and that the app brings no content of its own
                             Text(WHAT_YOU_NEED, color = Tok.TextMid, fontSize = DS.TextBody, lineHeight = 23.sp)
+                            // T-639: not as if nothing had been saved
+                            if (savedMissing) ProblemBox(ImportFlowLogic.SAVED_UNREADABLE, ImportFlowLogic.Help(ImportFlowLogic.SAVED_WAIT, emptyList(), calm = true)) {}
                             help?.let { ProblemBox(error, it.copy(acts = emptyList())) {} }
                             AddWaysButtons(
                                 canCancel, hubFocus,

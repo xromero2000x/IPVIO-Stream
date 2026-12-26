@@ -6611,3 +6611,13 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `private const val DONE = "series_moved"` in `app/src/main/java/com/ipvio/stream/SeriesMove.kt`
 - Test steps (**not device tested**): 1. With the version before: make a series with a comma a favourite, watch half an episode, finish another. 2. Install this version, open it, wait for the refresh: the favourite, "Continue watching" and the watched mark are there under the whole name. 3. Remove the favourite, restart: it stays removed. 4. The same in a second profile. 5. Large list (database mode): the same. 6. A watched episode of one of the "la série" shows: "Continue watching" goes on with the right show.
 - Status: **not device tested**. JVM `SeriesMoveLogicTest`; the stores and the database query are device only.
+
+### B-961 Playlists come back when the secure key is late or lost (T-639)
+
+- Expected: after every change the playlists are also in `ipvio_lists.rescue` (not encrypted, app's own files). When the encrypted list cannot be read at the start, they and the active one are there at once; a playlist deleted meanwhile stays deleted. No new key is made while the list waits (up to a minute with a rescue copy, three starts without). When nothing can be read, "Add playlist" shows "Your saved playlists are still there, but cannot be read right now."
+- Marker: `PlaylistListLogic.decodeRescue(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `PlaylistListLogic.encodeRescue(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `mayCreate && !holdKey` in `app/src/main/java/com/ipvio/stream/Secrets.kt`
+- Marker: `if (savedMissing) ProblemBox(` in `app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt`
+- Test steps (**not device tested**): 1. Update an installation with playlists: all are there, the active one is unchanged; restart the device: the same. 2. Add, rename and delete a playlist, restart: the last state is there. 3. Test build only: close the app, in `shared_prefs/ipvio.xml` change some characters of `lists_enc`, start: the playlists are there. 4. The same with `files/ipvio_lists.rescue` deleted: "Add playlist" with the message above, the cursor on the first button.
+- Status: **not device tested**. JVM `PlaylistListLogicTest`, `PlaylistStoreWorkTest`; a real keystore failure is device only.

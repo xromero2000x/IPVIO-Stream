@@ -53,7 +53,7 @@ object HelpLinkLogic {
      * (no error, or the user cancelled).
      */
     fun forPlaylist(error: String?): Target? {
-        if (error.isNullOrBlank() || error.startsWith("Laden abgebrochen")) return null
+        if (error.isNullOrBlank() || error.startsWith("Laden abgebrochen") || error == ImportFlowLogic.SAVED_UNREADABLE) return null
         if (error.startsWith("Angaben unvollständig") || error.startsWith("Das ist keine gültige M3U-Datei")) return Target(TOPIC_ADD)
         if (error.startsWith("Bitte eine gültige Adresse") || error.startsWith("Backup-Server ungültig")) return Target(TOPIC_ADD)
         if (error == BackupFlowLogic.NO_PICKER || error == "Keine gültige Sicherung gefunden.") return Target(TOPIC_BACKUP)

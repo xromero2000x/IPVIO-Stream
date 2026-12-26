@@ -1,7 +1,7 @@
 # Audit: what can still make a playlist disappear (2026-12-26)
 
 Read at commit `df2739a7`, after T-633 to T-638. **Findings only, no app code was changed.** Based on reading the code; nothing was tested on a
-device. Line numbers without a file name are in `PlaylistStore.kt`. "Entry" = the saved playlist (name and address), "titles" = its channels,
+device. **PX-02, PX-03 and PX-04 were fixed later in T-639.** Line numbers without a file name are in `PlaylistStore.kt`. "Entry" = the saved playlist (name and address), "titles" = its channels,
 movies and series.
 
 ## Findings

@@ -12,7 +12,7 @@ Find the ways in which the app can lose its saved playlists, and close them.
 | 4 | Reading a value could create a new key while the keystore reports the alias as missing, in the place of the real one | fixed: only writing creates a key |
 | 5 | The daily Drive backup could replace a good backup with one without playlists while the list or the sync password was unreadable | fixed |
 | 6 | A failed write (storage full) was not noticed | logged only |
-| 7 | The secure key is gone for good (seen on some boxes): every encrypted copy is unreadable | **open, needs a decision** |
+| 7 | The secure key is gone for good (seen on some boxes): every encrypted copy is unreadable | fixed in T-639 |
 | 8 | Uninstall, "Clear data" and an APK with another signature delete everything (`allowBackup="false"`). An APK built in a fork has another signature | not solvable in the app; Drive backup with sync password |
 | 9 | A playlist whose first load never showed a title is not in the list; the app only offers the interrupted add again | unchanged, as designed |
 

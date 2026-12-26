@@ -115,6 +115,8 @@ class PlaylistStoreWorkTest {
         PlaylistStore.active = 0
         for (f in listOf("inited", "initing")) PlaylistStore.javaClass.getDeclaredField(f).apply { isAccessible = true }.setBoolean(null, false)
         PlaylistStore.unreadable = false
+        for (f in listOf("missedToken", "rescuedToken")) PlaylistStore.javaClass.getDeclaredField(f).apply { isAccessible = true }.set(null, null)
+        Secrets.holdKey = false
         retrying(false)
     }
 
@@ -176,6 +178,80 @@ class PlaylistStoreWorkTest {
         assertFalse(PlaylistStore.savedListMissing(ctx))
         assertEquals(listOf("v1:unreadable"), PlaylistListLogic.stashTokens(main.getString("lists_enc_stash", null)))
         assertEquals(listOf("New"), stored())
+    }
+
+    private val rescue get() = File(dir, "ipvio_lists.rescue")
+    private fun rescueOf(token: String, active: Int, vararg names: String) = rescue.writeText(PlaylistListLogic.encodeRescue(
+        PlaylistListLogic.Rescue(active, PlaylistListLogic.mark(token), names.map { PlaylistListLogic.Entry(it, "http://a.example/$it.m3u") })))
+    private fun names() = PlaylistStore.lists.map { it.name }
+    private fun rescuedNames() = PlaylistListLogic.decodeRescue(rescue.takeIf { it.exists() }?.readText())?.entries?.map { it.name }
+
+    /** T-639: the secure key is gone: the playlists and the active one are there at once, and no new key is made yet. */
+    @Test
+    fun theRescueCopyShowsThePlaylistsWithoutTheKey() {
+        main.map["lists_enc"] = "v1:unreadable"; main.map["active"] = 1
+        rescueOf("v1:unreadable", 1, "A", "B")
+        assertEquals("http://a.example/B.m3u", PlaylistStore.savedUrl(ctx))
+        assertEquals(listOf("A", "B"), names())
+        assertFalse(PlaylistStore.savedListMissing(ctx))
+        assertFalse(PlaylistStore.hasUnreadable(ctx))
+        assertTrue(Secrets.holdKey)
+    }
+
+    /** T-639: a playlist deleted while the key is missing stays deleted: the unreadable list is not kept for later. */
+    @Test
+    fun aPlaylistDeletedAfterTheRescueStaysDeleted() {
+        main.map["lists_enc"] = "v1:unreadable"
+        rescueOf("v1:unreadable", 0, "A", "B")
+        PlaylistStore.savedUrl(ctx)
+        PlaylistStore.remove(ctx, 0)
+        assertTrue(waitFor { stored() == listOf("B") && rescuedNames() == listOf("B") })
+        assertFalse(main.contains("lists_enc_stash"))
+        reset()
+        PlaylistStore.savedUrl(ctx)
+        assertEquals(listOf("B"), names())
+    }
+
+    /** T-639: an older rescue copy (its last write failed) is shown, and the newer unreadable list is still waited for and kept. */
+    @Test
+    fun anOlderRescueCopyDoesNotReplaceTheUnreadableList() {
+        main.map["lists_enc"] = "v1:newer"
+        rescueOf("v1:older", 0, "A")
+        retrying(true)
+        PlaylistStore.savedUrl(ctx)
+        assertEquals(listOf("A"), names())
+        assertTrue(PlaylistStore.hasUnreadable(ctx))
+        PlaylistStore.rename(ctx, 0, "A2")
+        assertTrue(waitFor { stored() == listOf("A2") })
+        assertEquals(listOf("v1:newer"), PlaylistListLogic.stashTokens(main.getString("lists_enc_stash", null)))
+    }
+
+    /** T-639: preferences and second copy are both gone. */
+    @Test
+    fun theRescueCopyIsTheLastWayBack() {
+        start("http://a.example/1.m3u", "http://a.example/2.m3u")
+        PlaylistStore.activate(ctx, 1)
+        assertTrue(waitFor { PlaylistListLogic.decodeRescue(rescue.takeIf { it.exists() }?.readText())?.active == 1 })
+        main.map.clear(); copy.delete(); reset()
+        assertEquals("http://a.example/2.m3u", PlaylistStore.savedUrl(ctx))
+        assertEquals(2, PlaylistStore.lists.size)
+    }
+
+    /** T-639: without any rescue copy the key is held back for three starts, then it counts as lost. */
+    @Test
+    fun theKeyIsHeldBackForThreeStarts() {
+        main.map["lists_enc"] = "v1:unreadable"
+        val end = PlaylistStore.javaClass.getDeclaredMethod("keyWaitEnded", Context::class.java).apply { isAccessible = true }
+        repeat(PlaylistListLogic.KEY_STARTS) {
+            reset(); retrying(true)
+            assertTrue(PlaylistStore.savedListMissing(ctx))
+            assertTrue(Secrets.holdKey)
+            end.invoke(PlaylistStore, ctx)
+        }
+        assertFalse(Secrets.holdKey)
+        reset(); retrying(true); PlaylistStore.savedUrl(ctx)
+        assertFalse(Secrets.holdKey)
+        assertEquals("v1:unreadable", main.getString("lists_enc", null))
     }
 
     /** S4-13: the category order is asked for with the identifier of the playlist. */

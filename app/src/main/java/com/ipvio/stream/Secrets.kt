@@ -18,6 +18,12 @@ object Secrets {
     /** True once a value had to be stored as plain text because the keystore is unavailable. */
     @Volatile var plainFallback = false
 
+    /**
+     * T-639: no new key is created while true, also not for writing: the saved playlists could not be read at this start, and the real
+     * key may only be late. A new key would take its place for good. Set and released by [PlaylistStore].
+     */
+    @Volatile var holdKey = false
+
     private const val ALIAS = "ipvio_secrets_v1"
     private const val PREFIX = "v1:"
 
@@ -25,7 +31,7 @@ object Secrets {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val existing = ks.getKey(ALIAS, null) as? SecretKey
         // #112: never create a new key over an alias that still exists, see SecretsLogic
-        when (SecretsLogic.keyAction(existing != null, ks.containsAlias(ALIAS), mayCreate)) {
+        when (SecretsLogic.keyAction(existing != null, ks.containsAlias(ALIAS), mayCreate && !holdKey)) {
             SecretsLogic.KeyAction.USE -> existing
             SecretsLogic.KeyAction.UNAVAILABLE -> null
             SecretsLogic.KeyAction.GENERATE -> KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {

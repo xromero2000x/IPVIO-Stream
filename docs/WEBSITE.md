@@ -73,5 +73,6 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-636 | guide pages about playlists | Playlists are refreshed at every start by default |
 | T-637 | `update-fails`, `privacy`, home page | The app no longer looks for updates and has no "Updates" page; new versions are installed by hand |
 | T-638 | guide pages about playlists | Remakes, VF and VOSTFR of a series have their own cards; series names with commas are whole |
+| T-639 | `add-playlist`, `privacy` | New message when saved playlists cannot be read: wait a minute or restart, then they come back. Privacy: the playlist addresses are also stored without encryption in the app's private files |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

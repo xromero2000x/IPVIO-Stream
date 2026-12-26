@@ -119,4 +119,30 @@ class PlaylistListLogicTest {
         assertFalse(PlaylistListLogic.savedListMissing(unreadable = true, inMemory = 1))
         assertFalse(PlaylistListLogic.savedListMissing(unreadable = false, inMemory = 0))
     }
+
+    // ---- T-639: the rescue copy and the key that is held back ----
+
+    @Test fun theRescueCopyRoundTrips() {
+        for (r in listOf(
+            PlaylistListLogic.Rescue(1, PlaylistListLogic.mark("v1:a:b"), e("a", "b")),
+            PlaylistListLogic.Rescue(0, null, e("a")),
+            PlaylistListLogic.Rescue(0, PlaylistListLogic.mark("v1:c:d"), emptyList())
+        )) assertEquals(r, PlaylistListLogic.decodeRescue(PlaylistListLogic.encodeRescue(r)))
+        for (t in listOf(null, "", "x", "{\"lists\":", "{\"active\":1}")) assertNull(PlaylistListLogic.decodeRescue(t))
+    }
+    @Test fun theMarkTellsWhichStoredListTheRescueCopyBelongsTo() {
+        val r = PlaylistListLogic.Rescue(0, PlaylistListLogic.mark("v1:a:b"), e("a"))
+        assertTrue(PlaylistListLogic.sameList(r, "v1:a:b"))
+        assertFalse(PlaylistListLogic.sameList(r, "v1:a:c"))
+        assertFalse(PlaylistListLogic.sameList(r, null))
+        assertFalse(PlaylistListLogic.sameList(r.copy(mark = null), null))
+        assertFalse(PlaylistListLogic.sameList(null, "v1:a:b"))
+    }
+    @Test fun aNewKeyIsHeldBackWhileAListWaitsButNotForever() {
+        assertTrue(PlaylistListLogic.holdKey(listRead = false, waiting = true, misses = 0))
+        assertTrue(PlaylistListLogic.holdKey(listRead = false, waiting = true, misses = PlaylistListLogic.KEY_STARTS - 1))
+        assertFalse(PlaylistListLogic.holdKey(listRead = false, waiting = true, misses = PlaylistListLogic.KEY_STARTS))
+        assertFalse(PlaylistListLogic.holdKey(listRead = true, waiting = true, misses = 0))
+        assertFalse(PlaylistListLogic.holdKey(listRead = false, waiting = false, misses = 0))
+    }
 }

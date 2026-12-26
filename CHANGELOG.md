@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Playlists survive a lost secure key of the device (T-639). They are also kept in a rescue copy in the app's private files that is not
+  encrypted, and come back from it at the start. A key that is only late after a restart is no longer replaced by a new one. While saved
+  playlists cannot be read, "Add playlist" says so instead of looking like a new installation. Not device tested.
 - Series are no longer mixed (T-638). M3U lists: a series with a comma in its name shows the whole name, and shows that only share the end of
   it have their own cards. A remake has its own card next to the original, and an anime in VF and VOSTFR has one card for each, also with an
   Xtream login. Favourites, resume points and watched marks of series with a comma are copied to the new name once; the old entries stay.

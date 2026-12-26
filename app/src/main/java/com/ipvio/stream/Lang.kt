@@ -100,6 +100,7 @@ object Lang {
         loadT534Texts()  // T-534: kept places under one minute
         loadT533Texts()  // T-533: original language first
         loadT632Texts()  // T-632: new channels category
+        loadT639Texts()  // T-639: saved playlists that cannot be read
         loadT631Texts()  // T-631: hide the episode pictures of a series
         loadT630Texts()  // T-630: TV guide without data
         loadT628Texts()  // T-628: own identifier per playlist
