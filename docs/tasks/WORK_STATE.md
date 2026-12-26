@@ -1,3 +1,9 @@
+## UPDATE 2026-12-26 - Audit: what can still lose a playlist, branch `claude/vigilant-sagan-xy0u0z`
+
+- Findings only, ordered by the repository owner, no code changed: `docs/audit/playlist-loss-2026-12-26.md` (PX-01 to PX-12). All wait for a decision;
+  PX-01 (one permanent signing key for the fork) first.
+- Next free: T-639, B-961, TESTING T515.
+
 ## UPDATE 2026-12-26 - T-638 Mixed series, branch `claude/vigilant-sagan-xy0u0z`
 
 - Done, option 4 approved by the repository owner: `T-638-mixed-series.md` (B-959, B-960, TESTING T513, T514).
