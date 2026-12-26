@@ -156,7 +156,7 @@ data class Item(
     val lang: String = LangTagLogic.UNKNOWN,
     /** Source with several playlists shown at once: 0 = main playlist, 1 … = further ones (see [MultiLogic]). */
     val src: Int = 0,
-    /** #22: date the provider added the title (Unix seconds, 0 = unknown, e.g. older caches or M3U). */
+    /** #22: date the provider added the title (Unix seconds; without a date the stream number, see [AddedOrderLogic]; 0 = unknown). Only for sorting. */
     val added: Long = 0L,
     /** T-076: TMDB id the provider sends with the title (Xtream "tmdb"); 0 = unknown, e.g. older caches or M3U. */
     val tmdb: Int = 0
@@ -817,7 +817,7 @@ object M3uParser {
                     }
                     if (acc.done) return@entries
                     if (acc.tmdb == 0) acc.tmdb = attr(e.info, "tmdb")?.toIntOrNull()?.takeIf { it > 0 } ?: 0
-                    attr(e.info, "added")?.toLongOrNull()?.let { if (it > acc.added) acc.added = it }
+                    AddedOrderLogic.of(attr(e.info, "added"), e.url).let { if (it > acc.added) acc.added = it }   // T-635
                     val num = m?.groupValues?.get(3)?.toIntOrNull() ?: (acc.total + 1)
                     val vl = pool.ofOrNull(langPrefix(e.name))
                     val label = if (vl === memoVl && q === memoQ && group === memoGroup) memoLabel
@@ -829,7 +829,7 @@ object M3uParser {
                     val year = (yearIn(e.name) ?: if (title == e.name) null else yearIn(title))?.groupValues?.get(1)?.toIntOrNull()
                     emit(Item(IdAlias.idOf(e.url), Kind.MOVIE, TitleText.title(clean(title)), year, e.playUrl(),
                         attr(e.info, "tvg-logo")?.ifBlank { null }, group, quality = q, lang = kd.lang,
-                        added = attr(e.info, "added")?.toLongOrNull() ?: 0L,
+                        added = AddedOrderLogic.of(attr(e.info, "added"), e.url),   // T-635
                         tmdb = attr(e.info, "tmdb")?.toIntOrNull()?.takeIf { it > 0 } ?: 0))
                 }
                 Kind.LIVE -> {

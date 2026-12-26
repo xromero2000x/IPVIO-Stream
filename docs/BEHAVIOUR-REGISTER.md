@@ -6558,3 +6558,11 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `val genRowsM = genM?.let` in `app/src/main/java/com/ipvio/stream/HomeDb.kt`
 - Test steps (**not device tested**): 1. Xtream playlist, reload it. Movies: the first cards of a category row are the first titles of "Show all" of that row. The same for Series and for the category rows on Home. 2. Switch the source between provider categories and auto genres: the same. 3. A playlist without dates (M3U): row and page start with the same title. 4. Large playlist (database mode): the same. 5. Scroll down through the rows: as smooth as before; open a title and press Back: the same card has the focus.
 - Status: **not device tested**. JVM `RecentSortLogicTest`.
+
+### B-956 "Recently added" for Xtream lists without dates (T-635)
+
+- Expected: when a movie or episode has no added date and its address is that of an Xtream panel (`/movie/` or `/series/`, user, password, number), the number stands in for the date in every "Recently added" order: Home, the pages, the categories and their rows. A higher number is newer; a series counts by its newest episode. Titles with a date stay in front. Other M3U lists keep the order of the file (B-264). The number is never shown. A list stored by an earlier version changes when it is read again.
+- Marker: `added = AddedOrderLogic.of(attr(e.info, "added"), e.url)` in `app/src/main/java/com/ipvio/stream/Models.kt`
+- Marker: `AddedOrderLogic.of(attr(e.info, "added"), e.url).let { if (it > acc.added) acc.added = it }` in `app/src/main/java/com/ipvio/stream/Models.kt`
+- Test steps (**not device tested**): 1. Add an Xtream list as an M3U file. Movies: "Recently added" and the category rows start with the latest titles. 2. Series: a series with a new episode is in front. 3. The same login added by its address: the order by the provider's date as before. 4. An M3U list of another kind: unchanged.
+- Status: **not device tested**. JVM `AddedOrderLogicTest`.

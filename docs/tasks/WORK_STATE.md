@@ -1,3 +1,9 @@
+## UPDATE 2026-12-26 - T-635 "Recently added" without dates, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done: the stream number of an Xtream address stands in for a missing added date (`T-635-added-order-without-dates.md`, B-956, TESTING T510).
+- Audit of a real list: `docs/audit/playlist-latest-titles-2026-12-26.md`. PL-04 to PL-06 wait for a decision.
+- **Not device tested.** Next free: T-636, B-957, TESTING T511.
+
 ## UPDATE 2026-12-26 - T-634 Category rows newest first, branch `claude/vigilant-sagan-xy0u0z`
 
 - Done: category rows on Home, Movies and Series show the newest titles first (`T-634-category-rows-newest-first.md`, B-955, TESTING T509).

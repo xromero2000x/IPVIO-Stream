@@ -507,3 +507,4 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T507 | Rewind settings (T-527): `SettingsResetCoverageTest`, `BackupCheckLogicTest`, `SettingsSearchIndexTest` (reset, backup types, settings search). Device steps: B-949 | exists; run with Gradle |
 | T508 | Playlists are kept (T-633): `PlaylistListLogicTest`, `PlaylistStoreWorkTest`, `SecretsLogicTest`, `DriveLogicTest`. The keystore itself is device only: B-953, B-954 | exists; run with Gradle; not device tested |
 | T509 | Category rows newest first (T-634): `RecentSortLogicTest`. Focus and scrolling are device only: B-955 | exists; run with Gradle; not device tested |
+| T510 | "Recently added" without dates (T-635): `AddedOrderLogicTest`. Device steps: B-956 | exists; run with Gradle; not device tested |

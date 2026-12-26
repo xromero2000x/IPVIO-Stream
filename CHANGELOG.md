@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- "Recently added" also works for Xtream lists without dates, for example a list saved as an M3U file: the provider's running number of each
+  movie and episode is used instead. Before, the order of the file counted. A series moves up when it gets a new episode. The playlist must
+  be loaded again once (T-635). Not device tested.
 - The category rows on Home, Movies and Series show the newest titles of each category first, like the page of the category. Before, they
   showed the first 60 titles in the order of the playlist, often the oldest (T-634). Not device tested.
 - Playlists are kept more reliably (T-633): saved playlists that could not be read right after a start are no longer lost when a playlist is
