@@ -1,3 +1,8 @@
+## UPDATE 2026-12-26 - T-638 Mixed series: audit done, plan waits, branch `claude/vigilant-sagan-xy0u0z`
+
+- Audit and plan: `T-638-mixed-series.md` (finding PL-06). No app code changed. **Next step: the owner's approval of option 4.**
+- Next free: T-639, B-959, TESTING T513.
+
 ## UPDATE 2026-12-26 - T-636 refresh at every start, T-637 no app updates, branch `claude/vigilant-sagan-xy0u0z`
 
 - Done, both ordered by the repository owner: `T-636-refresh-at-every-start.md` (B-957, TESTING T511), `T-637-no-app-updates.md` (B-958, T512).
