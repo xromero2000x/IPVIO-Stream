@@ -1,3 +1,8 @@
+## UPDATE 2026-12-26 - T-646: long jumps in movies, branch `claude/vigilant-sagan-xy0u0z`
+
+- VS-01 and VS-02 of `docs/audit/vod-seek-2026-12-26.md` corrected, approved by the repository owner; task file `docs/tasks/T-646-long-jump.md`.
+  VS-03 to VS-07 are open (pause before a reconnect, limit of connections, black picture). Next free: T-647, B-969, TESTING T523.
+
 ## UPDATE 2026-12-26 - Audit: movies stop after a jump forward, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/audit/vod-seek-2026-12-26.md`: VS-01 to VS-08. VS-01 and VS-02 reproduced in the JVM (`docs/testing/SeekLab.kt.txt`), solution measured there. **No app code changed.** The proposal (T-646) touches the player core and waits for

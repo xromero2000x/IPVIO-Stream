@@ -72,6 +72,9 @@ the list, host only as an 8-digit tag). `LiveTap` (OkHttp) and downloads do not 
   `reconnectStalled` (T-235): Media3 ignores `prepare()` unless the player is IDLE, so a buffering player is stopped and
   prepared again at its position (`StallReconnectLogic`). A hard stall (no data at all) is caught earlier by the 15 s read
   timeout and Media3's own load retry, which continues with a Range request.
+- Data still arrives (T-646, `StallDataLogic`): for movies, episodes and catch-up the 30 seconds start anew at every tick that brought 32 KB
+  or more. `PlayerTransfer` (a `TransferListener` on the HTTP source of the main player) counts them in `BuiltPlayer.traffic`, also the bytes
+  Media3 drops when a server answers a request for a later place with 200 and the whole file. That case shows its percentage.
 - Nothing more happens by itself (T-489, `PlayerRecoveryLogic`): after the last reconnect of a movie or episode, after a final
   error and when a portal gives no address, `stuck` is set and the message box shows its buttons ("Try again", "Other source",
   "Previous channel", "Back"). "Try again" opens the title anew at the place reached (`openTick`). READY clears `stuck`.

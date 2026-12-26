@@ -6674,3 +6674,13 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `if (AppNav.pendingVodCats == tab) { AppNav.pendingVodCats = -1; onCategories(req) }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Test steps (**not device tested**, Fire TV): 1. Close the app completely, open it and choose Movies at once: the categories open by themselves. 2. The same with Series. 3. Again, Movies and right away Live TV: Live TV stays. 4. After the load, Movies: the categories open as before; Back shows the start page of the area and does not open them again.
 - Status: **not device tested**. JVM `HomeSnapshotLogicTest`.
+
+### B-968 A long jump goes on as long as data arrives (T-646)
+
+- Expected: a movie, an episode or a catch-up show that loads after a jump (or after "Resume") is not reconnected while data still arrives, however long it takes. Without data (less than 32 KB in 5 seconds) it reconnects after 30 seconds as before, twice, then the buttons of B-637 appear. When the server ignores the wanted place and sends the file from its start, the player shows "The server cannot jump and loads the title from the start ... n %" until the place is reached; Back and another jump work meanwhile. Settings > Diagnostics gets a line "Jump: HTTP ..." with the answer, the amount and the time, without an address. Live TV is unchanged.
+- Marker: `if (stallWatch[0] == 0L || flowing) stallWatch[0] = nowT` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `msg = skip; stuck = false` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `.setTransferListener(PlayerTransfer(traffic))` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `Diag.note(StallDataLogic.jumpLine(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Fire TV): 1. Movie, jump 10 minutes forward: it goes on, at once or after a wait with the percentage; "Connection stalled" does not appear while data arrives. 2. The same with an episode, and one jump back. 3. While the percentage counts, Back: the player closes. 4. Settings > Diagnostics: a line "Jump: HTTP 200" or "206". 5. Unplug the network cable of the router during a movie: after the buffer is used up the messages and buttons appear as before. 6. Live TV: zap ten channels, as before.
+- Status: **not device tested**. JVM `StallDataLogicTest`, `DictT646Test`; Media3 engine with a local server (`docs/testing/SeekLab.kt.txt`).

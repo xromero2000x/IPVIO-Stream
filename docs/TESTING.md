@@ -519,3 +519,4 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T519 | Defaults grid, categories, menu text (T-643): `ViewDefaultsLogicTest`, `StyleLogicTest`. Device steps: B-965 | exists; run with Gradle; not device tested |
 | T520 | Live TV without genre categories by default (T-644): `ViewDefaultsLogicTest`. Device steps: B-966 | exists; run with Gradle; not device tested |
 | T521 | Categories asked for during the load (T-645): `HomeSnapshotLogicTest`. Device steps: B-967 | exists; run with Gradle; not device tested |
+| T522 | Long jump in a movie (T-646): `StallDataLogicTest` (slow data, no data, a trickle, server that sends from the start), `DictT646Test`; Media3 engine with a local server: `docs/testing/SeekLab.kt.txt` (by hand). Device steps: B-968 | exists; run with Gradle; not device tested |

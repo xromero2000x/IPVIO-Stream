@@ -210,6 +210,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     var openTick by remember { mutableIntStateOf(0) }
     /** Stall watchdog: buffering since (ms, 0 = no), reconnects so far. */
     val stallWatch = remember { longArrayOf(0L, 0L) }
+    /** T-646: whether data still arrives, and the text about a server that cannot jump while it is shown. */
+    val dataWatch = remember(built) { DataWatch() }
+    val skipShown = remember { arrayOfNulls<String>(1) }
+    /** T-646: a jump that waits for its picture: since (ms, 0 = none), bytes and connections before it. */
+    val jump = remember { longArrayOf(0L, 0L, 0L) }
     // T-543 (#504): an automatic reconnect of a portal item asks for a new address first (PortalRetryLogic)
     val renewal = remember { PortalRenewal(scope) { StalkerApi.resolve(ctx, it) } }
     /** The portal is asked for the address of the title that opens: no reconnect starts meanwhile, the player still holds the stream before. */
@@ -872,14 +877,21 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 val nowT = System.currentTimeMillis()
                 // T-543: a portal that does not answer a reconnect is a stall as well; the player itself is stopped then
                 val asking = renewal.running
+                // T-646: a movie, episode or catch-up show whose data still arrives is not stuck, however long it takes
+                val flowing = dataWatch.arrived(built.traffic.total) && (!cur.live || cur.archive != null)
                 if (player.playWhenReady && (asking || (player.playbackState == Player.STATE_BUFFERING && !pError))) {
                     // Live: reconnect without limit (like a receiver), movie/series: twice (T-222: from "Automatic retries")
                     val wdMax = PlaybackTuningLogic.watchdogTries(PlaybackPrefs.retryLevel)
-                    if (stallWatch[0] == 0L) stallWatch[0] = nowT
+                    if (flowing) {
+                        val skip = built.traffic.skipPercent()?.let { playerSkipText(it) }
+                        if (skip != null) { msg = skip; stuck = false } else if (msg != null && msg == skipShown[0]) msg = null
+                        skipShown[0] = skip
+                    }
+                    if (stallWatch[0] == 0L || flowing) stallWatch[0] = nowT
                     else when (PlayerRecoveryLogic.onStall(cur.live, nowT - stallWatch[0], stallWatch[1].toInt(), wdMax)) {
                         PlayerRecoveryLogic.Stall.WAIT -> {}
                         PlayerRecoveryLogic.Stall.GIVE_UP -> if (!stuck) {
-                            Diag.note("Playback stalled: no data after " + stallWatch[1] + " reconnects")
+                            Diag.note("Playback stalled: no data after " + stallWatch[1] + " reconnects (last jump: HTTP " + built.traffic.code + ")")
                             msg = PLAYER_STALLED; stuck = true
                         }
                         PlayerRecoveryLogic.Stall.RECONNECT -> {
@@ -903,7 +915,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     }
                 } else {
                     stallWatch[0] = 0L
-                    if (player.playbackState == Player.STATE_READY) stallWatch[1] = 0L
+                    if (player.playbackState == Player.STATE_READY) { stallWatch[1] = 0L; jump[0] = 0L }
                 }
                 h.postDelayed(this, 5000)
             }
@@ -1016,6 +1028,10 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 buffering = state == Player.STATE_BUFFERING
                 if (state == Player.STATE_READY) {
                     msg = null; retries = 0; boomerFail = false; stuck = false; limitWait = false
+                    val net = built.traffic
+                    if (jump[0] != 0L && net.opens.toLong() != jump[2])
+                        Diag.note(StallDataLogic.jumpLine(net.code, net.fromStart, net.total - jump[1], System.currentTimeMillis() - jump[0]))
+                    jump[0] = 0L
                     if (readySince == 0L) readySince = System.currentTimeMillis()
                     if (player.duration > 0 && player.currentPosition < player.duration - 3000) endGuard = ""
                     if (!readyOnce) { readyOnce = true; DeadLinks.ok(ctx, cur.url) }
@@ -1060,7 +1076,13 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 }
             }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-                if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) lastSeekT = System.currentTimeMillis()
+                if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
+                    lastSeekT = System.currentTimeMillis()
+                    // T-646: a reconnect on the way belongs to the same jump
+                    if (jump[0] == 0L && readyOnce && (!cur.live || cur.archive != null)) {
+                        jump[0] = lastSeekT; jump[1] = built.traffic.total; jump[2] = built.traffic.opens.toLong()
+                    }
+                }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { pWhenReady = playWhenReady; if (playWhenReady) sleepExpired = false }
@@ -1238,7 +1260,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         loadControl.setOnDemand(!cur.live || cur.archive != null)
         tsSplice.on = cur.live && cur.archive == null
         readyOnce = false; stalls = emptyList()
-        stuck = false; stallWatch.fill(0L)
+        stuck = false; stallWatch.fill(0L); jump[0] = 0L
         limitWait = false
         retries = 0; msg = null; boomerFail = false; buffering = true; segs = emptyList(); pos = 0; dur = 0; buffered = 0
         infoFor = ""; info = null; badges = emptyList(); nextDismissed = false

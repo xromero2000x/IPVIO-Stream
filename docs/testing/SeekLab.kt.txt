@@ -13,7 +13,6 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.net.*
 import java.time.Duration
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,13 +65,8 @@ class Server(val f: File, val range: Boolean) {
 abstract class SeekLab {
     /** [mode]: today = the watchdog of the app; data = a round starts anew while bytes arrive. */
     fun run(name: String, range: Boolean, rate: Long, mode: String, dead: Boolean = false, limitS: Int = 125) {
-        val c = RuntimeEnvironment.getApplication(); val srv = Server(File(System.getenv("SEEK_V")), range); val bytes = AtomicLong()
-        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000).setTransferListener(object : TransferListener {
-            override fun onTransferInitializing(s: DataSource, d: DataSpec, n: Boolean) {}
-            override fun onTransferStart(s: DataSource, d: DataSpec, n: Boolean) {}
-            override fun onBytesTransferred(s: DataSource, d: DataSpec, n: Boolean, k: Int) { bytes.addAndGet(k.toLong()) }
-            override fun onTransferEnd(s: DataSource, d: DataSpec, n: Boolean) {}
-        })
+        val c = RuntimeEnvironment.getApplication(); val srv = Server(File(System.getenv("SEEK_V")), range); val count = TransferCount(); val watch = DataWatch(); var shown: Int? = null
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000).setTransferListener(PlayerTransfer(count))
         val lc = Mem.loadControl(c); lc.setOnDemand(true)
         val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(EatRenderer()) }).setLoadControl(lc)
             .setMediaSourceFactory(DefaultMediaSourceFactory(c).setDataSourceFactory(http).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
@@ -83,17 +77,18 @@ abstract class SeekLab {
         var i = 0; while (p.playbackState != Player.STATE_READY && i++ < 1000) step()
         repeat(100) { step() }
         out.append("started: state ${p.playbackState} at ${p.currentPosition} ms of ${p.duration}, buffer to ${p.bufferedPosition}\n")
-        srv.rate = rate; srv.dead = dead; val b0 = bytes.get(); val t0 = System.currentTimeMillis(); fun t() = (System.currentTimeMillis() - t0) / 1000.0
+        srv.rate = rate; srv.dead = dead; val b0 = count.total; val t0 = System.currentTimeMillis(); fun t() = (System.currentTimeMillis() - t0) / 1000.0
         srv.log.add("-- jump"); p.seekTo(540_000)
-        val w = longArrayOf(0, 0); var lastTick = 0.0; var seen = b0; var res = "still loading after $limitS s"; var tracksGone = false; var over = false
+        val w = longArrayOf(0, 0); var lastTick = 0.0; var res = "still loading after $limitS s"; var tracksGone = false; var over = false
         val max = PlaybackTuningLogic.watchdogTries(PlaybackTuningLogic.NORMAL)
         while (t() < limitS) {
             step(); if (p.currentTracks.isEmpty) tracksGone = true
             if (p.playbackState == Player.STATE_READY) { res = "PLAYS after %.0f s".format(t()); break }
             if (err != null) { res = "ERROR $err after %.0f s".format(t()); break }
             if (t() - lastTick < 5) continue
-            lastTick = t(); val now = System.currentTimeMillis(); val b = bytes.get(); val moved = b - seen; seen = b
-            if (w[0] == 0L || (mode == "data" && moved >= 32_000)) { w[0] = now; continue }
+            count.skipPercent()?.let { shown = it }
+            lastTick = t(); val now = System.currentTimeMillis(); val b = count.total; val flowing = watch.arrived(b)
+            if (w[0] == 0L || (mode == "data" && flowing)) { w[0] = now; continue }
             when (PlayerRecoveryLogic.onStall(false, now - w[0], w[1].toInt(), max)) {
                 PlayerRecoveryLogic.Stall.WAIT -> {}
                 PlayerRecoveryLogic.Stall.GIVE_UP -> { if (!over) out.append("  %.0f s: the app gives up\n".format(t())); over = true; res = "GAVE UP"; if (t() > limitS - 10) break }
@@ -101,7 +96,7 @@ abstract class SeekLab {
                     val at = StallReconnectLogic.resumeAt(p.currentPosition); p.stop(); p.seekTo(at); p.prepare() }
             }
         }
-        out.append("result: $res; received ${(bytes.get() - b0) / 1000} KB; picture taken away: $tracksGone\n  " + srv.log.joinToString("\n  ") + "\n")
+        out.append("result: $res; received ${(count.total - b0) / 1000} KB; tracks gone: $tracksGone; last percentage: $shown; ${StallDataLogic.jumpLine(count.code, count.fromStart, count.total - b0, (t() * 1000).toLong())}\n  " + srv.log.joinToString("\n  ") + "\n")
         File(System.getenv("SEEK_OUT"), "$name.txt").writeText(out.toString()); p.release(); srv.ss.close()
     }
 }

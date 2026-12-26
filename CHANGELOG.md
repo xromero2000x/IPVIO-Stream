@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Movies and episodes no longer stop after a long jump forward while data still arrives (T-646). Before, the player dropped the connection every
+  30 seconds and began again, and gave up after two rounds. It now reconnects only when nothing arrives. When the server cannot jump and
+  sends the title from its start, the player says so with the percentage reached. Settings > Diagnostics gets one line per jump. Not device
+  tested.
 - Movies or Series chosen while the playlist is still loading open their categories as soon as they are ready (T-645). Before, the page
   only said that the playlist was loading and stayed on the start page of the area. The categories also no longer open after another menu
   entry was chosen meanwhile. Not device tested.
