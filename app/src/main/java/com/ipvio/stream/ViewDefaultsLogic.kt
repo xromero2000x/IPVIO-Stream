@@ -10,6 +10,9 @@ object ViewDefaultsLogic {
     /** "Movies and series straight to categories". */
     const val STRAIGHT_TO_CATEGORIES = true
 
+    /** "Genre categories in Live TV" (T-644): false = only the provider's categories. */
+    const val LIVE_GENRES = false
+
     /** Menu "Always with text". Not on a phone or tablet ([mobile]): its closed menu has the names below the icons already. */
     fun menuLabels(mobile: Boolean): Boolean = !mobile
 }

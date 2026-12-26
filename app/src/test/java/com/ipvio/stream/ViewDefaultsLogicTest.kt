@@ -12,6 +12,10 @@ class ViewDefaultsLogicTest {
         assertTrue(ViewDefaultsLogic.STRAIGHT_TO_CATEGORIES)
     }
 
+    @Test fun liveTvStartsWithTheProvidersCategoriesOnly() {
+        assertFalse(ViewDefaultsLogic.LIVE_GENRES)
+    }
+
     @Test fun theMenuHasItsTextOnTvAndStaysNarrowOnPhones() {
         assertTrue(ViewDefaultsLogic.menuLabels(mobile = false))
         assertFalse(ViewDefaultsLogic.menuLabels(mobile = true))
