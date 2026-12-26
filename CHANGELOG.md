@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The title stands under every movie and series poster (T-640): Home, Movies, Series, categories, "All Movies" and "All Series", the cinema
+  view, Favorites, My list and the history. Up to two lines, below them the language mark and the year ("FR · 2023") instead of "FR ★" and
+  "- 2023" in the name. On Home the selected row stands a little higher, so the
+  title has room; in the category preview the second row is seen whole once the cursor is on it. Not device tested.
+- Posters from TMDB (T-641): a name like "FR ★ Title - 2023" is searched as "Title" of 2023. Before, the mark was part of the search and the
+  first hit was taken, which can be another title. Titles of that kind found or not found before are searched once more. Needs a TMDB key.
+  Not device tested.
 - Playlists survive a lost secure key of the device (T-639). They are also kept in a rescue copy in the app's private files that is not
   encrypted, and come back from it at the start. A key that is only late after a restart is no longer replaced by a new one. While saved
   playlists cannot be read, "Add playlist" says so instead of looking like a new installation. Not device tested.

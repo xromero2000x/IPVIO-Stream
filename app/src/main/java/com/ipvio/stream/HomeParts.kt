@@ -521,23 +521,49 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
         st.done -> item.logo
         else -> null
     }
-    Box(
-        modifier.then(reorderMod).aspectRatio(2f / 3f).focusZoom { s }.focusGlow(f, shape).clip(shape)
-            .cardUnderlay(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) { tileOk && item.kind != Kind.LIVE && m?.poster != null }   // T-296
-            .border(DS.Line, CardLine, shape)
-            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
+    // T-640: the cursor sits on poster and text together, so both scroll into view; frame and growth stay on the poster
+    Column(
+        modifier.then(reorderMod)
             .billboardFocus(item) { f = it }
             .trackFocus()
             // T-224a: in favourites a long press on touch opens the move menu, like the menu key / long OK
-            .tapOrHold(onLong = if (reorder != null) ({ favMenu = true }) else null, onClick = onClick),
+            .tapOrHold(onLong = if (reorder != null) ({ favMenu = true }) else null, onClick = onClick)
+    ) {
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(2f / 3f).focusZoom { s }.focusGlow(f, shape).clip(shape)
+            .cardUnderlay(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) { tileOk && item.kind != Kind.LIVE && m?.poster != null }   // T-296
+            .border(DS.Line, CardLine, shape)
+            .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value },
         contentAlignment = Alignment.Center
     ) {
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
-        if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize())
+        if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize(), showTitle = false)
         if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop, onSuccess = { tileOk = true })
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Warning, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
         Box(Modifier.fillMaxSize().drawBehind { val d = 1f - dimA; if (d > 0.01f) drawRect(Color.Black.copy(alpha = d)) })
+    }
+    PosterCaption(item, m, f) { dimA }
+    }
+}
+
+/** T-640: height of [PosterCaption], the same for every title so the rows stay level. For pages that work out their own card heights. */
+@Composable
+fun posterCaptionHeight(): Dp = with(androidx.compose.ui.platform.LocalDensity.current) { (CAPTION_TITLE_LINE * 2).toDp() + CAPTION_SUB_LINE.toDp() } + CAPTION_GAP
+
+private val CAPTION_TITLE_LINE = 17.sp
+private val CAPTION_SUB_LINE = 15.sp
+/** Room for the poster that grows with the cursor. */
+private val CAPTION_GAP = 9.dp
+
+/** T-640: the text under a poster: name on up to two lines, then language mark and year ([PosterCaptionLogic]). [dim] = as the picture above. */
+@Composable
+fun PosterCaption(item: Item, m: Meta?, focused: Boolean, modifier: Modifier = Modifier, dim: () -> Float = { 1f }) {
+    val c = remember(item.title, item.year, m?.year) { PosterCaptionLogic.of(item.title, m?.year ?: item.year?.toString()) }
+    Column(modifier.fillMaxWidth().height(posterCaptionHeight()).padding(top = CAPTION_GAP)
+        .graphicsLayer { alpha = dim(); compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }) {
+        Text(raw = true, text = c.title, color = if (focused) Tok.TextHi else Tok.TextMid, fontSize = DS.TextSmall, lineHeight = CAPTION_TITLE_LINE, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (c.line.isNotEmpty()) Text(raw = true, text = c.line, color = SoftInk, fontSize = DS.TextCaption, lineHeight = CAPTION_SUB_LINE, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -767,7 +793,7 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
             else -> null
         }
         // Placeholder lies under the image: if the image is missing or does not load, it stays visible
-        if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize())
+        if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize(), showTitle = false)
         if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onSuccess = { posterOk = true })
         if (wide && p > 0.01f && m?.backdrop != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }) {
@@ -801,17 +827,23 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
         .then(if (quick) Modifier.menuKeys({ quickMenu = true }, { quickMenu = true }) else Modifier)
         .tapOrHold(onLong = onLong ?: if (quick) ({ quickMenu = true }) else null, onClick = onClick)
     if (quickMenu && quick) HomeQuickMenu(item) { quickMenu = false }
-    if (overlay == 0) Box(modifier.width(w).height(h).then(focusMod)) { visual(Modifier.fillMaxSize()) }
+    // T-640: the text belongs to the card (it scrolls into view with it); a wide preview lies over the poster's own space only
+    val captionH = posterCaptionHeight()
+    if (overlay == 0) Column(modifier.width(w).height(h + captionH).then(focusMod)) {
+        visual(Modifier.fillMaxWidth().height(h))
+        PosterCaption(item, m, f, Modifier.width(baseW)) { dimA }
+    }
     else {
         // In the layout the card always takes only its own space (nothing shifts) and expands over it: middle to both
         // sides, left columns to the right, right ones to the left. (requiredWidth always centers, hence wrapContentSize.)
         val eff = if (overlay == 3) mode else overlay
         Box(
-            modifier.width(baseW).height(h).zIndex(if (fx || p > 0.01f) 1f else 0f)
+            modifier.width(baseW).height(h + captionH).zIndex(if (fx || p > 0.01f) 1f else 0f)
                 .onGloballyPositioned { c -> place[0] = c }
                 .then(focusMod)
         ) {
-            Box(Modifier.wrapContentSize(align = if (eff == 2) Alignment.CenterEnd else if (eff == 1) Alignment.CenterStart else Alignment.Center, unbounded = true)) {
+            PosterCaption(item, m, f, Modifier.align(Alignment.BottomStart)) { dimA }
+            Box(Modifier.height(h).wrapContentSize(align = if (eff == 2) Alignment.CenterEnd else if (eff == 1) Alignment.CenterStart else Alignment.Center, unbounded = true)) {
                 visual(Modifier.width(w).height(h))
             }
         }
