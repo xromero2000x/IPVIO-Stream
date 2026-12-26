@@ -1,3 +1,9 @@
+## UPDATE 2026-12-26 - T-640 titles under posters, T-641 poster search, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done, both approved by the repository owner: `T-640-title-under-poster.md` (B-962, TESTING T516), `T-641-poster-search.md` (B-963, T517). From the audit
+  `docs/audit/posters-2026-12-26.md`; PO-04, PO-07 to PO-10 are open and wait for a decision.
+- **Not device tested**, and no real TMDB answer was checked. Next free: T-642, B-964, TESTING T518.
+
 ## UPDATE 2026-12-26 - T-639 Rescue copy of the playlists, branch `claude/vigilant-sagan-xy0u0z`
 
 - Done, approved by the repository owner: `T-639-rescue-copy.md` (B-961, TESTING T515). Fixes PX-02 to PX-04 of the audit below.

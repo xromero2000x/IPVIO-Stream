@@ -109,6 +109,10 @@ object BillboardLogic {
     fun rowPivot(classic: Boolean): Float = if (classic) 0.5f else CINEMA_PIVOT
     const val CINEMA_PIVOT = 0.66f
 
+    /** T-640: top edge of the selected element: at [pivot], or higher when the element would end below the screen. */
+    fun rowTop(size: Float, screen: Float, pivot: Float): Float = minOf(screen * pivot, screen * (1f - ROW_BOTTOM_GAP) - size).coerceAtLeast(0f)
+    private const val ROW_BOTTOM_GAP = 0.02f
+
     const val LIVE_ROW_DP = 230
     const val MAX_HERO_DP = 640
 

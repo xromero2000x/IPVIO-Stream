@@ -94,8 +94,9 @@ class PivotSpec(private val pivot: Float, private val list: () -> androidx.compo
     override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float>
         get() = if (BbSwitch.off(BillboardPerfLogic.SCROLL_CUT)) androidx.compose.animation.core.snap() else tween<Float>(ThemeMath.pivotScrollMs(Look.motion), easing = FastOutSlowInEasing)
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        if (size >= containerSize * 0.45f) return SmoothSpec.calculateScrollDistance(offset, size, containerSize)
-        val d = offset - containerSize * pivot
+        if (size >= containerSize * 0.5f) return SmoothSpec.calculateScrollDistance(offset, size, containerSize)
+        // T-640: a card with its text below is higher: it stands as much further up as it needs to be seen whole
+        val d = offset - BillboardLogic.rowTop(size, containerSize, pivot)
         // 17c: At the start/end of the list it cannot go further – then ask for nothing more (otherwise the list keeps trying endlessly,
         // which keeps the Fire TV busy permanently). Ignore small remainders.
         val st = list()

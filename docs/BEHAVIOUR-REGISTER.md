@@ -6621,3 +6621,22 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `if (savedMissing) ProblemBox(` in `app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt`
 - Test steps (**not device tested**): 1. Update an installation with playlists: all are there, the active one is unchanged; restart the device: the same. 2. Add, rename and delete a playlist, restart: the last state is there. 3. Test build only: close the app, in `shared_prefs/ipvio.xml` change some characters of `lists_enc`, start: the playlists are there. 4. The same with `files/ipvio_lists.rescue` deleted: "Add playlist" with the message above, the cursor on the first button.
 - Status: **not device tested**. JVM `PlaylistListLogicTest`, `PlaylistStoreWorkTest`; a real keystore failure is device only.
+
+### B-962 The title stands under every movie and series poster (T-640)
+
+- Expected: under each poster on Home, Movies, Series, in categories, "All Movies", "All Series" (grid and cinema view), Favorites, My list and the history stands the name on up to two lines, then language mark and year ("FR · 2023"). The provider's "FR ★" and "- 2023" are not in the name shown. Rows stay level; frame and growth are on the poster only. The text is there without a TMDB key. The highlighted card is seen whole with its text, also with "Card size" on "Large". Landscape cards keep their title on the picture. Stored titles, search and favourites are unchanged.
+- Marker: `PosterCaption(item, m, f, Modifier.width(baseW)) { dimA }` in `app/src/main/java/com/ipvio/stream/HomeParts.kt`
+- Marker: `PosterCaption(item, m, f, Modifier.align(Alignment.BottomStart)) { dimA }` in `app/src/main/java/com/ipvio/stream/HomeParts.kt`
+- Marker: `PosterCaption(item, m, f) { dimA }` in `app/src/main/java/com/ipvio/stream/HomeParts.kt`
+- Marker: `BillboardLogic.rowTop(size, containerSize, pivot)` in `app/src/main/java/com/ipvio/stream/Billboard.kt`
+- Test steps (**not device tested**, Fire TV): 1. Home: go down through the poster rows, the title of the selected row is seen whole. 2. Movies > a category: posters as large as before with titles, the selected row is seen whole; hold an arrow, nothing jumps. 3. "All Movies" in grid and cinema view, up and down. 4. Favorites, My list. 5. Card size small and large. 6. Long OK on a poster: the menu opens. 7. Phone upright.
+- Status: **not device tested**. JVM `PosterCaptionLogicTest`; pictures with the real app code (Robolectric).
+
+### B-963 TMDB search without the provider's mark and with the year after a dash (T-641)
+
+- Expected: "FR ★ Title - 2023" is asked at TMDB as "Title" of 2023, then without the year; a hit of the same name and year wins, else one of that year, else the first. "WALL★E", "Wonder Woman 1984" and "2012" stay whole. Stored hits and "not found" entries of such names are searched once more after the update, all others stay.
+- Marker: `private suspend fun searchFirst(` in `app/src/main/java/com/ipvio/stream/Meta.kt`
+- Marker: `MatchLogic.hitStands(k, r.version, MATCH_V)` in `app/src/main/java/com/ipvio/stream/Meta.kt`
+- Marker: `symbolMark(t)?.let` in `app/src/main/java/com/ipvio/stream/MatchLogic.kt`
+- Test steps (**not device tested**, needs a TMDB key): 1. Movies with "FR ★" names: posters and descriptions fit the titles, also for remakes. 2. Restart: the posters are there at once and are not all searched again (Diagnostics, "Genre detection start").
+- Status: **not device tested**. JVM `MatchLogicTest`; no real TMDB answer was checked.
