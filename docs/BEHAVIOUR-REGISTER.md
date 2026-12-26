@@ -6648,3 +6648,21 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `HomeSnapshotLogic.heroCandidates(newMovies, newSeries) { it.id }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Test steps (**not device tested**, Fire TV): 1. Home: every title of the slideshow is among the first titles of "Recently added · Movies" or "Recently added · Series". 2. Movies, then Series: only titles of that kind. 3. Restart: the picture is there with the first rows and does not switch to another title at once.
 - Status: **not device tested**. JVM `HomeSnapshotLogicTest`.
+
+### B-965 Defaults: grid, straight to the categories, menu with text (T-643)
+
+- Expected: a new install, a new profile and "Reset" start with "Default view" on "Grid", "Movies and series straight to categories" on and the menu "Always with text" on. On phone and tablet the menu stays narrow. A choice the user stored wins, also after an update. Back from the categories goes to their filter row, then to the start page of the area. The style "IPVIO" keeps the menu text, the other styles set it as before.
+- Marker: `const val STRAIGHT_TO_CATEGORIES = true` in `app/src/main/java/com/ipvio/stream/ViewDefaultsLogic.kt`
+- Marker: `getBoolean("labels", ViewDefaultsLogic.menuLabels(MobilePrefs.isMobile(c)))` in `app/src/main/java/com/ipvio/stream/Sidebar.kt`
+- Marker: `getBoolean("detail2", ViewDefaultsLogic.CINEMA)` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
+- Marker: `getBoolean("vod_cats", ViewDefaultsLogic.STRAIGHT_TO_CATEGORIES)` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Test steps (**not device tested**, Fire TV): 1. Fresh install, add a playlist: the menu shows icons and names. 2. Menu > Movies, then Series: the categories open; Back twice shows the start page of the area. 3. "All Movies": a grid. 4. Switch each of the three off and restart: the choice stays. 5. "Reset" on the pages Menu, View and General: the defaults are back.
+- Status: **not device tested**. JVM `ViewDefaultsLogicTest`, `StyleLogicTest`; pictures with the real app code (Robolectric).
+
+### B-966 Live TV without genre categories by default (T-644)
+
+- Expected: a new install and "Reset" start with "Genre categories in Live TV" off: after "All channels" come the provider's categories in the provider's order, without Sports, Movies, Documentaries, Kids, News and Music in front. The switch in Settings and in the quick settings of Live TV turns them on. A stored choice wins.
+- Marker: `ViewDefaultsLogic.LIVE_GENRES)` in `app/src/main/java/com/ipvio/stream/LiveTimeshift.kt`
+- Marker: `const val LIVE_GENRES = false` in `app/src/main/java/com/ipvio/stream/ViewDefaultsLogic.kt`
+- Test steps (**not device tested**, Fire TV): 1. Fresh install, Live TV: only the provider's categories. 2. Quick settings of Live TV: switch the genre categories on, they appear; restart: they stay.
+- Status: **not device tested**. JVM `ViewDefaultsLogicTest`.

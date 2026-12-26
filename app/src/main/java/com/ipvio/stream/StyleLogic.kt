@@ -46,8 +46,8 @@ object StyleLogic {
         val bg: Int = BG_DEEP_BLUE,
         /** `pos` (`ipvio_side`, per profile). */
         val menuPos: Int = MENU_LEFT,
-        /** `labels` (`ipvio_side`, per profile): menu "Always with text". */
-        val menuLabels: Boolean = false,
+        /** `labels` (`ipvio_side`, per profile): menu "Always with text". On by default since T-643 (TV). */
+        val menuLabels: Boolean = true,
         /** `home_classic` (`ipvio_general`, device-wide): false = "Big preview", true = "Classic". */
         val homeClassic: Boolean = false,
         /** `hero_sec` (`ipvio_general`, device-wide): "Banner changes" every n seconds, 0 = never. */
@@ -87,19 +87,19 @@ object StyleLogic {
     val STYLES: List<Style> = listOf(
         Style(IPVIO, Values(), neutralTiles = false),
         Style(
-            MINIMAL, Values(bg = BG_GRAPHITE, homeClassic = true, heroSec = 0, trailerHome = false), neutralTiles = true,
+            MINIMAL, Values(bg = BG_GRAPHITE, menuLabels = false, homeClassic = true, heroSec = 0, trailerHome = false), neutralTiles = true,
             shape = Shape(card = 2, key = 3, field = 4, capsule = 6, badge = 2), compactSearch = true
         ),
         Style(
-            MODERN_DARK, Values(bg = BG_OLED_BLACK, menuPos = MENU_TOP, cardArt = 1, previewStyle = 1), neutralTiles = true,
+            MODERN_DARK, Values(bg = BG_OLED_BLACK, menuPos = MENU_TOP, menuLabels = false, cardArt = 1, previewStyle = 1), neutralTiles = true,
             shape = Shape(card = 12, key = 14, field = 14, capsule = 18, badge = 8)
         ),
         Style(
-            CINEMA, Values(bg = BG_EMBERS, heroSec = 15, cardArt = 1, previewStyle = 1, cardSize = CardSizeLogic.LARGE), neutralTiles = true,
+            CINEMA, Values(bg = BG_EMBERS, menuLabels = false, heroSec = 15, cardArt = 1, previewStyle = 1, cardSize = CardSizeLogic.LARGE), neutralTiles = true,
             shape = Shape(card = 4, key = 24, field = 24, capsule = 16, badge = 4), compactSearch = true
         ),
         Style(
-            COMPACT, Values(bg = BG_SLATE, menuPos = MENU_TOP, homeClassic = true, heroSec = 6, trailerHome = false, cardSize = CardSizeLogic.SMALL),
+            COMPACT, Values(bg = BG_SLATE, menuPos = MENU_TOP, menuLabels = false, homeClassic = true, heroSec = 6, trailerHome = false, cardSize = CardSizeLogic.SMALL),
             neutralTiles = false, shape = Shape(card = 3, key = 5, field = 6, capsule = 8, badge = 3), compactSearch = true
         ),
         Style(
@@ -107,7 +107,7 @@ object StyleLogic {
             shape = Shape(card = 18, key = 24, field = 22, capsule = 24, badge = 10)
         ),
         Style(
-            WEAK, Values(bg = BG_OLED_BLACK, homeClassic = true, heroSec = 0, trailerHome = false, cardSize = CardSizeLogic.LARGE),
+            WEAK, Values(bg = BG_OLED_BLACK, menuLabels = false, homeClassic = true, heroSec = 0, trailerHome = false, cardSize = CardSizeLogic.LARGE),
             neutralTiles = true, shape = Shape(card = 0, key = 0, field = 0, capsule = 0, badge = 0), flat = true
         )
     )

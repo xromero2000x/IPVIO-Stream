@@ -42,7 +42,7 @@ object General {
     /** T-163: the tile row (Live TV, Movies, Series, ...) on the new home screen; default off, as the new home never showed it. */
     var homeTiles by mutableStateOf(false)
     /** W-002: "Movies" / "Series" in the sidebar open the categories screen right away instead of their home page. */
-    var vodCats by mutableStateOf(false)
+    var vodCats by mutableStateOf(ViewDefaultsLogic.STRAIGHT_TO_CATEGORIES)
     /** Live TV: show the quality variants of one channel (8K/4K/FHD/HD/SD) as a single row. */
     var bundleLive by mutableStateOf(true)
     /** Live TV channel row size: 0 = small, 1 = normal (default), 2 = large. */
@@ -154,7 +154,7 @@ object General {
         trailerHome = p.getBoolean("trailer_home", true)
         homeClassic = p.getBoolean("home_classic", false)
         homeTiles = p.getBoolean("home_tiles", false)
-        vodCats = p.getBoolean("vod_cats", false)
+        vodCats = p.getBoolean("vod_cats", ViewDefaultsLogic.STRAIGHT_TO_CATEGORIES)
         bundleLive = p.getBoolean("bundle_live", true)
         channelRowSize = p.getInt("channel_row_size", ChannelRowLogic.DEFAULT_SIZE).coerceIn(0, 2)
         // T-636: "at every start" is the default (owner's decision). One-time switch per profile: a stored "daily", the default since

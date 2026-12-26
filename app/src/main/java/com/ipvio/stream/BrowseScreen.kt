@@ -115,14 +115,14 @@ internal class KeptFacets(val ver: Int, val made: FacetsMade, val facets: Facets
 internal class Facets(val genres: List<String>, val countries: List<Pair<String, String>>, val years: List<String>)
 
 object BrowsePrefs {
-    var detail by mutableStateOf(true)
+    var detail by mutableStateOf(ViewDefaultsLogic.CINEMA)
     val cinema: Boolean get() = detail
     private var inited = false
     fun init(c: Context) {
         if (inited) return
         inited = true
-        // Round 18: cinema is the default view (new key "detail2" so the old preset "Grid" does not stick)
-        detail = Profiles.sp(c, "ipvio_browse").getBoolean("detail2", true)
+        // T-643: the grid is the default view (before, since round 18: cinema)
+        detail = Profiles.sp(c, "ipvio_browse").getBoolean("detail2", ViewDefaultsLogic.CINEMA)
     }
     fun set(c: Context, v: Boolean) {
         detail = v

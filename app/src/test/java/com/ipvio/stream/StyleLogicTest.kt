@@ -33,7 +33,7 @@ class StyleLogicTest {
         val v = StyleLogic.of(StyleLogic.IPVIO).values
         assertEquals(LookDefaultsLogic.NEW_DEFAULT_BG, v.bg)
         assertEquals(StyleLogic.MENU_LEFT, v.menuPos)
-        assertFalse(v.menuLabels)
+        assertEquals("T-643: the TV default", ViewDefaultsLogic.menuLabels(mobile = false), v.menuLabels)
         assertFalse(v.homeClassic)
         assertEquals(9, v.heroSec)
         assertTrue(v.trailerHome)
@@ -78,18 +78,18 @@ class StyleLogicTest {
     @Test fun changes_listOnlyTheDifferingSettingsInDisplayOrder() {
         val current = StyleLogic.Values()
         assertEquals(
-            listOf(StyleLogic.Setting.BACKGROUND, StyleLogic.Setting.HOME, StyleLogic.Setting.BANNER, StyleLogic.Setting.TRAILER),
+            listOf(StyleLogic.Setting.BACKGROUND, StyleLogic.Setting.MENU_LABELS, StyleLogic.Setting.HOME, StyleLogic.Setting.BANNER, StyleLogic.Setting.TRAILER),
             StyleLogic.changes(current, StyleLogic.MINIMAL)
         )
         assertEquals(
-            listOf(StyleLogic.Setting.BACKGROUND, StyleLogic.Setting.MENU_POSITION, StyleLogic.Setting.CARD_PICTURE, StyleLogic.Setting.PREVIEW),
+            listOf(StyleLogic.Setting.BACKGROUND, StyleLogic.Setting.MENU_POSITION, StyleLogic.Setting.MENU_LABELS, StyleLogic.Setting.CARD_PICTURE, StyleLogic.Setting.PREVIEW),
             StyleLogic.changes(current, StyleLogic.MODERN_DARK)
         )
     }
 
     @Test fun handTunedSettings_showUpWhenGoingBackToIpvio() {
-        // menu on the right, labels on, classic home: picking IPVIO resets them and says so
-        val current = StyleLogic.Values(bg = 0, menuPos = 1, menuLabels = true, homeClassic = true)
+        // menu on the right, icons only, classic home: picking IPVIO resets them and says so
+        val current = StyleLogic.Values(bg = 0, menuPos = 1, menuLabels = false, homeClassic = true)
         assertEquals(
             listOf(StyleLogic.Setting.BACKGROUND, StyleLogic.Setting.MENU_POSITION, StyleLogic.Setting.MENU_LABELS, StyleLogic.Setting.HOME),
             StyleLogic.changes(current, StyleLogic.IPVIO)

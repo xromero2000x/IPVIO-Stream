@@ -36,10 +36,10 @@ object SettingsReset {
             }
             SettingsResetLogic.AUDIO -> AudioLevel.reset(ctx)
             SettingsResetLogic.VIEW -> {
-                BrowsePrefs.set(ctx, true)
+                BrowsePrefs.set(ctx, ViewDefaultsLogic.CINEMA)
                 CatPrefs.set(ctx, true)
             }
-            SettingsResetLogic.MENU -> SidebarPrefs.set(ctx, SidebarPrefs.LEFT, false)
+            SettingsResetLogic.MENU -> SidebarPrefs.set(ctx, SidebarPrefs.LEFT, ViewDefaultsLogic.menuLabels(MobilePrefs.isMobile(ctx)))
             SettingsResetLogic.HOME -> HomeLayout.reset(ctx)
             SettingsResetLogic.PLAYER -> {
                 DualPrefs.init(ctx)
@@ -78,7 +78,7 @@ object SettingsReset {
                 LiveSettings.setRecDir(ctx, 0)
                 LiveSettings.setRecPad(ctx, 3)
                 LiveSettings.setUpIsNext(ctx, false)
-                LiveSettings.setGenres(ctx, true)
+                LiveSettings.setGenres(ctx, ViewDefaultsLogic.LIVE_GENRES)
                 LiveSettings.setGuidePreview(ctx, false)
                 Reminders.setLead(ctx, DEFAULT_REMINDER_LEAD_MIN)
                 PlayerButtonPrefs.reset(ctx)
