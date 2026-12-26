@@ -40,8 +40,8 @@ object LiveSettings {
     /** Up = next channel and Down = previous channel in Live TV (T-052). false = default: Up = previous. */
     var upIsNext by mutableStateOf(false)
         private set
-    /** #96: automatic genre categories (Sport, Movies, ...) before the provider's categories in Live TV. Default on, as before. */
-    var genres by mutableStateOf(true)
+    /** #96: automatic genre categories (Sport, Movies, ...) before the provider's categories in Live TV. Off by default since T-644. */
+    var genres by mutableStateOf(ViewDefaultsLogic.LIVE_GENRES)
         private set
     /** T-168 (#221): OK on a channel in the TV guide first shows it in a muted preview window. Default off. */
     var guidePreview by mutableStateOf(false)
@@ -59,7 +59,7 @@ object LiveSettings {
         recDir = p.getInt("dir", 0).coerceAtLeast(0)
         recPad = p.getInt("pad", 3).coerceIn(0, 30)
         upIsNext = p.getBoolean("up_next", false)
-        genres = p.getBoolean("genres", true)
+        genres = p.getBoolean("genres", ViewDefaultsLogic.LIVE_GENRES)
         guidePreview = p.getBoolean("guide_preview", false)
         LiveTaps.clearLeftovers(c)
     }

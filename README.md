@@ -142,7 +142,7 @@ Ukrainian is almost complete: a few texts still show English. Some newer texts a
 
 ### Sidebar and menu
 
-- **Settings > View > Sidebar**: left, right or top, with icons only or with labels.
+- **Settings > View > Sidebar**: left, right or top, with icons only or with labels (default on TV).
 - **Settings > Menu**: change the order of the entries and hide the ones you do not use.
 - **Favourites** (heart) are channels, movies and series you starred. **My list** (bookmark) is for movies and series you want to watch later; it is not used for live channels. **History** (clock) is what you watched recently.
 - **Search** and the **TV guide (EPG)** are hidden in the sidebar by default. Search is in the header. You can show the TV guide again under *Settings > Menu*.
