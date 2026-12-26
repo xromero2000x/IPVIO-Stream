@@ -510,3 +510,5 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T510 | "Recently added" without dates (T-635): `AddedOrderLogicTest`. Device steps: B-956 | exists; run with Gradle; not device tested |
 | T511 | Refresh at every start (T-636): `RefreshCalmLogicTest`, `PlaylistRefreshLogicTest`. Device steps: B-957 | exists; run with Gradle; not device tested |
 | T512 | No app updates (T-637): `AppUpdateOffTest`, `SettingsGroupsTest`. Device steps: B-958 | exists; run with Gradle; not device tested |
+| T513 | One card per show (T-638): `SeriesMixTest`, `SeriesSplitTest`, `ParserSameOutputTest`. Device steps: B-959 | exists; run with Gradle; not device tested |
+| T514 | Favourites and progress follow the series (T-638): `SeriesMoveLogicTest`. Device steps: B-960 | exists; run with Gradle; not device tested |

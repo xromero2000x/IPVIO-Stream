@@ -129,8 +129,9 @@ object LangTagLogic {
     /**
      * T-531: number of the detection rules. The language is stored with every title, so raise it when [CODES], [WORDS] or the
      * rules change: each playlist is then read again once at its next refresh, also when its text is unchanged.
+     * 3 (T-638): the series keys changed, not the languages.
      */
-    const val RULES = 2
+    const val RULES = 3
 
     /** T-531: languages the detection did not have before; their categories used to be "untagged". */
     val NEW_LANGUAGES = setOf("ml", "bn", "si", "or", "as", "ne")

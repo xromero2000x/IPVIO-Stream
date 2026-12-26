@@ -180,6 +180,9 @@ class Catalog private constructor(
         return out
     }
 
+    /** T-638: ids of all series with a comma in their name, in every language. Background thread only. */
+    fun commaSeries(): List<String> = query(CatalogLogic.COMMA_SERIES_SQL, null) { it.getString(0) }
+
     /** Titles for [ids] in the order asked (favorites, history, My list); missing ids are left out. Without episodes. */
     fun byIds(ids: List<String>): List<Item> {
         val rows = ArrayList<CatalogLogic.Row>()

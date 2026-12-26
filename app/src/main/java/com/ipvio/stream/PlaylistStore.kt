@@ -262,6 +262,25 @@ object PlaylistStore {
         }
     }
 
+    /**
+     * T-638: favourites and progress of series whose id changed are copied to the id of today, once the list is shown; then the
+     * database mode reads these series into memory like every other reference.
+     */
+    private fun moveSeries(c: Context) {
+        val app = c.applicationContext
+        refScope.launch {
+            try {
+                if (!SeriesMove.run(app, unfilteredChannels(), if (dbKey == null) null else catalog(app), hiddenNow)) return@launch
+                refJob?.join()
+                syncRefs(app)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Diag.report("Series ids not copied (" + e.javaClass.simpleName + ")")
+            }
+        }
+    }
+
     /** T-108e: [catalog] where no Context is at hand (detail sources). Background thread only. */
     fun catalogNow(): Catalog? = appCtx?.let { catalog(it) }
 
@@ -2739,6 +2758,7 @@ object PlaylistStore {
         CatCounts.prefetch(c)   // T-108 (E16): card counts of the categories page in the background (database mode only)
         restoreFound(c, u)   // T-511
         syncRefs(c)   // T-108 (R3): references not in the stored window (adopted since it was written) back into memory
+        moveSeries(c)   // T-638
         CatalogIndex.start(c, u)   // T-385: slow title index of a Stalker portal (no-op for other playlists, or when it runs)
     }
 

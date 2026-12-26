@@ -72,5 +72,6 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-628 | `add-playlist`, `channel-not-playing`, `backup-transfer` | A playlist can have its own identifier (User-Agent): "Advanced" when adding, or "Edit playlist"; for providers that accept only a certain one |
 | T-636 | guide pages about playlists | Playlists are refreshed at every start by default |
 | T-637 | `update-fails`, `privacy`, home page | The app no longer looks for updates and has no "Updates" page; new versions are installed by hand |
+| T-638 | guide pages about playlists | Remakes, VF and VOSTFR of a series have their own cards; series names with commas are whole |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

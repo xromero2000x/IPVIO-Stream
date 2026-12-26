@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Series are no longer mixed (T-638). M3U lists: a series with a comma in its name shows the whole name, and shows that only share the end of
+  it have their own cards. A remake has its own card next to the original, and an anime in VF and VOSTFR has one card for each, also with an
+  Xtream login. Favourites, resume points and watched marks of series with a comma are copied to the new name once; the old entries stay.
+  When several shows shared one card, only the resume point can be assigned. A card split off starts without progress. Works after the next
+  refresh of the playlist. Not device tested.
 - Playlists are refreshed at every start by default. "Daily", the old default, changes to it once; other choices stay. The refresh begins
   soon after the first screens, and also when the app was still in memory and is opened again after 30 minutes or more (T-636). Not device
   tested.

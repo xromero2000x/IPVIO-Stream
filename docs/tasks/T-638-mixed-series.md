@@ -1,6 +1,6 @@
 # T-638 – Mixed series (finding PL-06)
 
-**Status:** audit done 2026-12-26, plan waits for the owner's approval. No app code changed.
+**Status:** option 4 approved by the repository owner and implemented on 2026-12-26 (B-959, B-960, TESTING T513, T514). Not device tested.
 
 ## Goal
 
@@ -84,6 +84,33 @@ No renamed preference file or key, no new cache format.
 - A device with an older version keeps using the old ID in the live sync until it is updated.
 - Remakes and VF cards that are split off start without progress; the card with the old ID keeps it.
 
+## Result
+
+`SeriesKeyLogic.split` decides at the end of the parse, `SeriesMoveLogic` / `SeriesMove` copy the stored data after a list is shown.
+Different from the plan:
+
+- The old id is worked out from the new one (the text after the last comma), so the parser reports nothing.
+- An unmarked series that shares episodes with a VOSTFR or VF one is a card of its own too. The list has such cases: "One Piece" is the film
+  series in 4K and the anime in VF, "Cowboy Bebop" the film series and the anime in VOSTFR.
+- `LangTagLogic.RULES` is 3, so an unchanged list is read again once.
+- The new-episode counter is not copied: it starts again with the current number, without a notice.
+- Downloads keep the id they were made with.
+
+Measured on the owner's list with all languages (376,171 entries, JVM, nothing of it is stored here):
+
+| | Before | Now |
+|---|---|---|
+| Series cards | 12,994 | 13,048 |
+| Episode addresses in them | 327,103 | 327,103 |
+| Movies and channels | | the same |
+| Ids that are gone | | 217: 196 lead to one series, the rest to several |
+| Parse time, six runs | 915 to 1,260 ms | 917 to 1,874 ms, no clear difference |
+
+One id of the list ("Explained") belonged to a real series and to two others: it stays with the real one.
+
+A playlist added as a file is only read again when it is added again.
+
 ## Checks
 
-Audit only: a temporary JVM test on both lists (removed). Not device tested.
+JVM tests `SeriesMixTest`, `SeriesMoveLogicTest`, `SeriesSplitTest`, `ParserSameOutputTest`; a temporary test on the owner's list (removed).
+Not checked: the copy in the stores and the database query on a device. The query ran in SQLite outside Android and uses the index.
