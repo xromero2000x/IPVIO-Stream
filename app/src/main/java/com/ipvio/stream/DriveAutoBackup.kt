@@ -23,6 +23,12 @@ class DriveBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorke
         DriveSync.init(c)
         if (!DriveSync.available() || !DriveSync.connected || !DriveSync.autoBackup(c)) return Result.success()
         val pass = DriveSync.passphrase(c)?.takeIf { SyncLogic.validPassphrase(it) }
+        val wait = withContext(Dispatchers.IO) { DriveLogic.autoMustWait(DriveSync.passphraseSaved(c), pass != null, PlaylistStore.savedListMissing(c)) }
+        if (wait) {   // T-633
+            if (DriveLogic.autoRetry(true, runAttemptCount)) return Result.retry()
+            DriveSync.setAutoError(c, "Saved playlists or sync password not readable, the last backup was kept")
+            return Result.success()
+        }
         val text = withContext(Dispatchers.IO) { Backup.exportSync(c, pass) }
         if (text == null) { DriveSync.setAutoError(c, "Backup could not be created"); return Result.success() }
         return DriveSync.upload(c, text).fold({

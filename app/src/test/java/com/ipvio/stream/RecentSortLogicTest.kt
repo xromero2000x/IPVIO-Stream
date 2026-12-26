@@ -95,4 +95,17 @@ class RecentSortLogicTest {
         assertEquals(emptyList<String>(), RecentSortLogic.roundRobin(emptyList<G>(), 40) { it.group })
         assertEquals(emptyList<String>(), RecentSortLogic.roundRobin(list, 0) { it.group }.map { it.name })
     }
+
+    /** T-634: a category row starts with the titles its page lists first, with and without dates, and leaves the groups alone. */
+    @Test
+    fun categoryRows_showTheNewestOfEachCategoryLikeItsPage() {
+        val dated = (1..100).map { G("d$it", "x", (it * 37L) % 101) }
+        val undated = (1..100).map { G("u$it", "y", 0) }
+        val groups = linkedMapOf("x" to dated, "y" to undated)
+        val rows = RecentSortLogic.categoryRows(groups) { it.added }
+        assertEquals(listOf("x", "y"), rows.keys.toList())
+        for ((k, l) in groups) assertEquals(RecentSortLogic.newestFirst(l) { it.added }.take(RecentSortLogic.CATEGORY_ROW), rows[k])
+        assertEquals("u100", rows.getValue("y").first().name)
+        assertEquals("u1", undated.first().name)
+    }
 }

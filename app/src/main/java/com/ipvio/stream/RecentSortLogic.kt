@@ -29,6 +29,16 @@ object RecentSortLogic {
         }.map { items[it] }
     }
 
+    /** Titles a category row shows at most (`CardRow`). */
+    const val CATEGORY_ROW = 60
+
+    /**
+     * T-634: what the row of each category shows: its [CATEGORY_ROW] newest titles, in the order its page opens with
+     * ([newestFirst]). The groups themselves keep the playlist order; the pages and the undated order build on it.
+     */
+    fun <T> categoryRows(groups: Map<String, List<T>>, added: (T) -> Long): Map<String, List<T>> =
+        groups.mapValues { newestN(it.value, CATEGORY_ROW, added) }
+
     // T-246 (#219): undated lists spread over the provider categories (round robin)
     /**
      * The home row "Recently added" (#219). Same as [newestN] when the list has dates. Without any date the list is
