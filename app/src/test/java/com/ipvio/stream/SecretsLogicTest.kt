@@ -18,6 +18,12 @@ class SecretsLogicTest {
     }
 
     @Test
+    fun reading_neverCreatesAKey() {
+        assertEquals(KeyAction.UNAVAILABLE, SecretsLogic.keyAction(keyReadable = false, aliasExists = false, mayCreate = false))
+        assertEquals(KeyAction.USE, SecretsLogic.keyAction(keyReadable = true, aliasExists = true, mayCreate = false))
+    }
+
+    @Test
     fun existingAliasWithUnreadableKey_isNeverReplaced() {
         assertEquals(KeyAction.UNAVAILABLE, SecretsLogic.keyAction(keyReadable = false, aliasExists = true))
     }

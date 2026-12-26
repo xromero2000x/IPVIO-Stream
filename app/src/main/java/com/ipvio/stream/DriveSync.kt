@@ -329,6 +329,9 @@ object DriveSync {
     /** Sync passphrase, remembered on this device (encrypted with the device key; not stored without a keystore). */
     fun passphrase(c: Context): String? = prefs(c).getString("pp", null)?.let { Secrets.decrypt(it) }
 
+    /** T-633: a passphrase is stored, whether it can be read right now or not. */
+    fun passphraseSaved(c: Context): Boolean = prefs(c).contains("pp")
+
     fun savePassphrase(c: Context, p: String) {
         if (!SyncLogic.validPassphrase(p)) return
         val enc = Secrets.encrypt(p) ?: return

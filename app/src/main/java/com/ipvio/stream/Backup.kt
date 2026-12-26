@@ -159,6 +159,7 @@ object Backup {
     /**
      * Sync text (format 2) for Google Drive. Device-only data is left out. With a valid [passphrase] the playlists
      * (with backup servers) and the own API keys are added in encrypted form; without one they stay on the device.
+     * Null on error, and with a passphrase while the stored playlists cannot be read (T-633).
      * Slow on weak devices (key derivation): call off the main thread.
      */
     fun exportSync(c: Context, passphrase: String?, chosen: Set<SyncLogic.Category> = BackupSelectLogic.ALL): String? = runCatching {
@@ -174,6 +175,8 @@ object Backup {
         }
         root.put("files", files)
         if (passphrase != null && SyncLogic.validPassphrase(passphrase)) {
+            // T-633: it would replace a good backup with one without playlists
+            if (PlaylistStore.savedListMissing(c)) return null
             val keys = c.applicationContext.getSharedPreferences(KEYS, Context.MODE_PRIVATE).all
             val guide = c.applicationContext.getSharedPreferences(GUIDE, Context.MODE_PRIVATE).getString("custom", null)
             val plain = JSONObject().put("playlists", PlaylistStore.exportLists(c)).put("keys", prefsToJson(keys))

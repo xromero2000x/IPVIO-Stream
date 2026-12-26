@@ -33,7 +33,8 @@ class ParserSameOutputTest {
     private fun playlist(seed: Int, n: Int, eol: String, placeholders: Boolean): String {
         val r = Random(seed)
         fun <T> pick(l: List<T>): T = l[r.nextInt(l.size)]
-        val names = List(n / 10) { pick(prefixes) + pick(words) + " " + r.nextInt(n / 20) + pick(brackets) }
+        // T-638: one name always has the same year or country here; different ones are split now, see SeriesMixTest
+        val names = List(n / 10) { val w = pick(words) + " " + r.nextInt(n / 20); pick(prefixes) + w + brackets[Math.floorMod(w.hashCode(), brackets.size)] }
         val sb = StringBuilder(n * 130).append(headers[seed % headers.size]).append(eol)
         repeat(n) { i ->
             if (r.nextInt(25) == 0) sb.append(pick(oddLines)).append(eol)

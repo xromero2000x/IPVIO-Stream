@@ -1,3 +1,44 @@
+## UPDATE 2026-12-26 - T-639 Rescue copy of the playlists, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done, approved by the repository owner: `T-639-rescue-copy.md` (B-961, TESTING T515). Fixes PX-02 to PX-04 of the audit below.
+- **Not device tested.** Next free: T-640, B-962, TESTING T516.
+
+## UPDATE 2026-12-26 - Audit: what can still lose a playlist, branch `claude/vigilant-sagan-xy0u0z`
+
+- Findings only, ordered by the repository owner, no code changed: `docs/audit/playlist-loss-2026-12-26.md` (PX-01 to PX-12). PX-02 to PX-04 done in T-639, the others wait for a decision;
+  PX-01 (one permanent signing key for the fork) first.
+
+## UPDATE 2026-12-26 - T-638 Mixed series, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done, option 4 approved by the repository owner: `T-638-mixed-series.md` (B-959, B-960, TESTING T513, T514).
+- **Not device tested.** Most important: B-960 (favourites and progress after the update).
+- Next free: T-639, B-961, TESTING T515.
+
+## UPDATE 2026-12-26 - T-636 refresh at every start, T-637 no app updates, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done, both ordered by the repository owner: `T-636-refresh-at-every-start.md` (B-957, TESTING T511), `T-637-no-app-updates.md` (B-958, T512).
+- `protected-check.sh` names the removed permission `REQUEST_INSTALL_PACKAGES`; that is wanted.
+- **Not device tested.** Next free: T-638, B-959, TESTING T513.
+
+## UPDATE 2026-12-26 - T-635 "Recently added" without dates, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done: the stream number of an Xtream address stands in for a missing added date (`T-635-added-order-without-dates.md`, B-956, TESTING T510).
+- Audit of a real list: `docs/audit/playlist-latest-titles-2026-12-26.md`. PL-04 to PL-06 wait for a decision.
+- **Not device tested.** Next free: T-636, B-957, TESTING T511.
+
+## UPDATE 2026-12-26 - T-634 Category rows newest first, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done: category rows on Home, Movies and Series show the newest titles first (`T-634-category-rows-newest-first.md`, B-955, TESTING T509).
+- **Not device tested.** T-633 still waits for the decision on a copy that survives a lost secure key.
+- Next free: T-635, B-956, TESTING T510.
+
+## UPDATE 2026-12-25 - T-633 Playlists are always kept, branch `claude/vigilant-sagan-xy0u0z` (from `dev`)
+
+- Done: stored list never written over when it was missed at the start, second copy, read-back check, Drive backup guard. Details, findings
+  and test results in `T-633-keep-playlists.md`. Behaviour B-953, B-954, TESTING T508.
+- **Not device tested.** Open maintainer decision: a copy that survives a lost secure key (task file, "Open").
+- Next free: T-634, B-955, TESTING T509.
+
 ## UPDATE 2026-12-25 - T-527 Live TV rewind up to 4 hours (issue #495), branch `claude/t527-live-rewind-4h`
 
 - The old branch `claude/admiring-brahmagupta-m0avih` merged into `dev` and reviewed again; details and decisions in the plan file. Behaviour B-948 to B-952, TESTING T503 to T507.

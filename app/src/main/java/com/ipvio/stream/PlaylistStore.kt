@@ -262,6 +262,25 @@ object PlaylistStore {
         }
     }
 
+    /**
+     * T-638: favourites and progress of series whose id changed are copied to the id of today, once the list is shown; then the
+     * database mode reads these series into memory like every other reference.
+     */
+    private fun moveSeries(c: Context) {
+        val app = c.applicationContext
+        refScope.launch {
+            try {
+                if (!SeriesMove.run(app, unfilteredChannels(), if (dbKey == null) null else catalog(app), hiddenNow)) return@launch
+                refJob?.join()
+                syncRefs(app)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Diag.report("Series ids not copied (" + e.javaClass.simpleName + ")")
+            }
+        }
+    }
+
     /** T-108e: [catalog] where no Context is at hand (detail sources). Background thread only. */
     fun catalogNow(): Catalog? = appCtx?.let { catalog(it) }
 
@@ -558,6 +577,7 @@ object PlaylistStore {
 
     /** T-318d: the silent refresh is downloading or parsing: [pauseForKeys] sleeps while keys are pressed. */
     @Volatile private var silentRun = false
+    @Volatile private var silentSoon = false   // T-636: the plan of the loading list is "at every start"
     private var pausedMs = 0L
     private var pauses = 0
 
@@ -597,7 +617,7 @@ object PlaylistStore {
 
     /**
      * T-318d: waits for a calm moment before the silent refresh: Home showed its first rows 60 s ago, no key for 20 s, nothing
-     * plays, at most 10 minutes (not while playing). While it waits the list counts as not loading (background jobs, the
+     * plays, at most 10 minutes (not while playing; with "at every start" much shorter, T-636). While it waits the list counts as not loading (background jobs, the
      * spinner and the screen keep-awake follow that). Returns false when a viewer's action took the lock.
      */
     private suspend fun awaitCalmRefresh(): Boolean {
@@ -610,7 +630,7 @@ object PlaylistStore {
             while (true) {
                 if (silentAbort) return false
                 val now = android.os.SystemClock.uptimeMillis()
-                if (RefreshCalmLogic.mayStart(now, StartGate.homeShownAtMs, Calm.lastKeyUptime(), now - t0, AppNav.playing)) break
+                if (RefreshCalmLogic.mayStart(now, StartGate.homeShownAtMs, Calm.lastKeyUptime(), now - t0, AppNav.playing, silentSoon)) break
                 delay(1_000)
             }
         } finally {
@@ -760,23 +780,86 @@ object PlaylistStore {
         cleanupStale(c)
         IdAlias.load(c)   // T-170 (#227)
         val p = prefs(c)
+        restoreFromCopy(c)   // T-633: before the first read
         // Prefers the encrypted version; the old plain-text version is adopted and replaced on first start.
         val enc = p.getString("lists_enc", null)
         val dec = if (enc != null) Secrets.decrypt(enc) else null
         // #112: the saved list exists but cannot be decrypted (e.g. the key was lost). It is kept, see persist()
-        if (enc != null && dec == null) { unreadable = true; Diag.report("The saved playlist list could not be decrypted") }
-        val json = dec ?: p.getString("lists", "[]")
+        if (enc != null && dec == null) { unreadable = true; missedToken = enc; Diag.report("The saved playlist list could not be decrypted") }
+        // T-639: the rescue copy needs no key. The same list as the unreadable one: nothing is missing. Another one (its last write
+        // failed): shown, and the unreadable list is still waited for
+        val rescue = PlaylistListLogic.decodeRescue(runCatching { rescueFile(c).takeIf { it.exists() }?.readText() }.getOrNull())
+        val rescued = if (enc != null && dec == null) rescue?.takeIf { it.entries.isNotEmpty() || PlaylistListLogic.sameList(it, enc) } else null
+        // Before anything is written: writing would create a new key in the place of one that is only late
+        Secrets.holdKey = PlaylistListLogic.holdKey(dec != null, hasUnreadable(c), p.getInt(KEY_MISSES, 0))
+        if (PlaylistListLogic.sameList(rescued, enc)) {
+            unreadable = false; missedToken = null; rescuedToken = enc
+            Secrets.holdKey = true
+            waitForKey(c, enc!!)
+        }
+        if (dec != null && p.contains(KEY_MISSES)) p.edit().remove(KEY_MISSES).apply()
+        if (rescued != null) Diag.note("The saved playlists were read from the rescue copy (secure key late or missing)")
+        val json = dec ?: rescued?.let { PlaylistListLogic.toJson(it.entries) } ?: p.getString("lists", "[]")
         // T-175 (#255): a damaged entry is skipped, the entries after it are kept
         PlaylistListLogic.parse(json).forEach { lists.add(PL(it.name, it.url)) }
         val old = p.getString("url", null)
         if (lists.isEmpty() && old != null) lists.add(PL(hostOf(old), old))
-        active = p.getInt("active", 0).coerceIn(0, maxOf(lists.size - 1, 0))
+        active = (if (rescued != null && rescuedToken == null) rescued.active else p.getInt("active", 0)).coerceIn(0, maxOf(lists.size - 1, 0))
         multi = MultiLogic.decodeKeys(p.getString("multi", null))
         initHealth(c)
         syncFailover(c)
         if (enc == null && lists.isNotEmpty()) persist(c)   // taking over the old plaintext list (after "active" is set)
+        else if (dec != null && (!copyFile(c).exists() || !PlaylistListLogic.sameList(rescue, enc))) persistSoon(c)   // T-633, T-639: first start with the copies
         // T-175 (#255): right after a box start the keystore may not be ready yet: try again for about a minute
         if (hasUnreadable(c)) retryUnreadable(c, delayFirst = true)
+    }
+
+    /**
+     * T-633: the stored list that could not be read at the start; its playlists are not in memory. It must not be written over, also
+     * when the keystore works by then: a playlist added in the meantime took its place and the older ones were gone for good.
+     */
+    @Volatile private var missedToken: String? = null
+
+    /** T-639: the unreadable stored list whose playlists are all in memory from the rescue copy: it need not be kept. */
+    @Volatile private var rescuedToken: String? = null
+
+    /** T-639: starts in vain, see [PlaylistListLogic.KEY_STARTS]. */
+    private const val KEY_MISSES = "lists_key_misses"
+
+    /**
+     * T-639: the playlists came from the rescue copy. The key gets the same minute as in [retryUnreadable]; the list is then stored
+     * encrypted again, with the old key or, when that one is gone, with a new one.
+     */
+    private fun waitForKey(c: Context, token: String) {
+        val app = c.applicationContext
+        switchScope.launch(Dispatchers.IO) {
+            var tries = 0
+            do { delay(5_000); tries++ } while (Secrets.decrypt(token) == null && tries < PlaylistListLogic.RETRIES)
+            if (!hasUnreadable(app)) Secrets.holdKey = false
+            if (!Secrets.holdKey && prefs(app).getString("lists_enc", null) == token) persistSoon(app)
+        }
+    }
+
+    /** T-633: no playlists in memory, only because the stored ones cannot be read (yet). */
+    fun savedListMissing(c: Context): Boolean { ensure(c); return PlaylistListLogic.savedListMissing(hasUnreadable(c), lists.size) }
+
+    /** T-633: second copy of the stored list, next to the preferences, protected the same way (the encrypted text itself). */
+    private fun copyFile(c: Context) = File(c.filesDir, "ipvio_lists.copy")
+
+    /** T-639: the playlists as plain text in the app's private files (approved by the repository owner). Never part of a report or backup. */
+    private fun rescueFile(c: Context) = File(c.filesDir, "ipvio_lists.rescue")
+
+    /** T-633: a preference file damaged by a power cut is read as empty by Android. The stored list then comes back from its copy. */
+    private fun restoreFromCopy(c: Context) {
+        val p = prefs(c)
+        if (!PlaylistListLogic.useCopy(p::contains)) return
+        val copy = PlaylistListLogic.decodeCopy(runCatching { copyFile(c).takeIf { it.exists() }?.readText() }.getOrNull())
+            ?: PlaylistListLogic.decodeRescue(runCatching { rescueFile(c).takeIf { it.exists() }?.readText() }.getOrNull())
+                ?.let { PlaylistListLogic.Copy(it.active, null, PlaylistListLogic.toJson(it.entries)) } ?: return   // T-639
+        val e = p.edit().putInt("active", copy.active)
+        if (copy.enc != null) e.putString("lists_enc", copy.enc) else e.putString("lists", copy.plain)
+        e.commit()
+        Diag.note("The saved playlists were missing and came back from their second copy")
     }
 
     /** T-175 (#255): true when a stored list copy is still waiting to be read (current list, stash or the older single copy). */
@@ -814,8 +897,18 @@ object PlaylistStore {
                 }
                 // #112: tells a late keystore (recovered above) from a key that stays missing, in the next report
                 if (hasUnreadable(app)) Diag.note("Saved playlists: still not readable after $tries tries (secure key late or missing)")
+                if (retryLong && Secrets.holdKey) keyWaitEnded(app)
             } finally { retrying = false; retryLong = false }
         }
+    }
+
+    /** T-639: the long retry of a start is over. The key is held back for the next starts too, but not forever: sign-ins need one. */
+    private fun keyWaitEnded(c: Context) {
+        val p = prefs(c)
+        if (!hasUnreadable(c)) { Secrets.holdKey = false; p.edit().remove(KEY_MISSES).apply(); return }
+        val n = p.getInt(KEY_MISSES, 0) + 1
+        p.edit().putInt(KEY_MISSES, n).commit()
+        if (n >= PlaylistListLogic.KEY_STARTS) Secrets.holdKey = false
     }
 
     /** One pass of [retryUnreadable]. True when no unreadable copy is left. */
@@ -848,6 +941,7 @@ object PlaylistStore {
             // Before the marks of the unreadable copies go: the start checks those first and then this count
             if (now.isEmpty() && merged.isNotEmpty()) recovered++
             if (readTokens.size == tokens.size) unreadable = false   // every waiting copy was read
+            if (missedToken in readTokens) missedToken = null   // T-633: its playlists are in memory now
             persist(c)
             // Only copies that were read are dropped; the others stay for the next try
             val e = prefs(c).edit()
@@ -883,17 +977,26 @@ object PlaylistStore {
         for (l in lists.toList()) a.put(JSONObject().put("name", l.name).put("url", l.url))
         for (l in lists.toList()) ImportFiles.becamePlaylist(l.url)   // S16-18
         val e = prefs(c).edit().putInt("active", active).putString("multi", MultiLogic.encodeKeys(multi)).remove("url")
-        val token = Secrets.encrypt(a.toString())
+        val token = Secrets.encryptChecked(a.toString())
         // #112: never replace an unreadable saved list without keeping it (the link and login may still be recoverable)
         val prev = prefs(c).getString("lists_enc", null)
-        if (prev != null && Secrets.decrypt(prev) == null) {
+        if (prev != null && prev != rescuedToken && PlaylistListLogic.keepBeforeOverwrite(prev, missedToken) { Secrets.decrypt(it) != null }) {
             if (!prefs(c).contains("lists_enc_unreadable")) e.putString("lists_enc_unreadable", prev)
             // T-175 (#255): every unreadable copy is kept (additive key), not only the first one
             e.putString("lists_enc_stash", PlaylistListLogic.stashAdd(prefs(c).getString("lists_enc_stash", null), prev))
         }
         if (token != null) e.putString("lists_enc", token).remove("lists")
         else e.putString("lists", a.toString()).remove("lists_enc")
-        e.commit()   // T-175 (#255): written at once, not later (a box that is switched off right after adding lost the list)
+        // T-175 (#255): written at once, not later (a box that is switched off right after adding lost the list)
+        if (!e.commit()) Diag.report("The playlist list could not be stored (storage full?)")
+        // T-633: after the preferences, so the copy is never ahead of them
+        val copy = PlaylistListLogic.encodeCopy(PlaylistListLogic.Copy(active, token, if (token == null) a.toString() else null))
+        val copied = runCatching { StoredFileLogic.write(copyFile(c)) { it.write(copy.toByteArray(Charsets.UTF_8)) } }.getOrDefault(false)
+        if (!copied) Diag.note("The second copy of the playlist list could not be stored")
+        // T-639: last, the mark names the encrypted text that is stored by now
+        val rescue = PlaylistListLogic.encodeRescue(PlaylistListLogic.Rescue(active, PlaylistListLogic.mark(token), PlaylistListLogic.parse(a.toString())))
+        val saved = runCatching { StoredFileLogic.write(rescueFile(c)) { it.write(rescue.toByteArray(Charsets.UTF_8)) } }.getOrDefault(false)
+        if (!saved) Diag.note("The rescue copy of the playlist list could not be stored")
     }
 
     // ------------------------------------------------------------------ remembered load job
@@ -2707,6 +2810,7 @@ object PlaylistStore {
         CatCounts.prefetch(c)   // T-108 (E16): card counts of the categories page in the background (database mode only)
         restoreFound(c, u)   // T-511
         syncRefs(c)   // T-108 (R3): references not in the stored window (adopted since it was written) back into memory
+        moveSeries(c)   // T-638
         CatalogIndex.start(c, u)   // T-385: slow title index of a Stalker portal (no-op for other playlists, or when it runs)
     }
 
@@ -3766,6 +3870,7 @@ object PlaylistStore {
         val silent = RefreshCalmLogic.isSilent(usedCache, startup)
         if (silent) {
             homeSnap = null   // the snapshot is only for an empty list; no need to keep it during a long wait
+            silentSoon = PlaylistRefresh.effective(c, u).mode == 0
             if (!awaitCalmRefresh()) return false
             pausedMs = 0L; pauses = 0
         }

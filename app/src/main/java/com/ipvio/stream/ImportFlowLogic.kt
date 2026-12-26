@@ -51,6 +51,10 @@ object ImportFlowLogic {
     const val EMPTY = "Entweder sind alle Inhalte abgewählt, oder hinter der Adresse steckt keine Playlist."
     const val FILE = "Wähle eine Datei mit der Endung .m3u oder .m3u8."
 
+    /** T-639: shown above the ways to add a playlist while the saved ones cannot be read ([PlaylistStore.savedListMissing]). */
+    const val SAVED_UNREADABLE = "Deine gespeicherten Playlists sind noch da, lassen sich aber gerade nicht lesen."
+    const val SAVED_WAIT = "Warte eine Minute oder starte das Gerät neu, bevor du sie neu hinzufügst."
+
     fun help(message: String): Help {
         fun has(vararg part: String) = part.any { message.contains(it) }
         return when {

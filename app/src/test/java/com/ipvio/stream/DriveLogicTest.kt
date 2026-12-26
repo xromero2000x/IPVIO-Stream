@@ -67,6 +67,14 @@ class DriveLogicTest {
         assertEquals(false, DriveLogic.autoRetry(false, 0))
     }
 
+    @Test fun autoBackupKeepsTheLastOneWhilePlaylistsCannotBeRead() {   // T-633
+        assertEquals(true, DriveLogic.autoMustWait(passwordSaved = true, passwordReadable = false, listMissing = false))
+        assertEquals(true, DriveLogic.autoMustWait(passwordSaved = true, passwordReadable = true, listMissing = true))
+        assertEquals(false, DriveLogic.autoMustWait(passwordSaved = true, passwordReadable = true, listMissing = false))
+        // without a sync password a backup never has playlists: nothing to protect
+        assertEquals(false, DriveLogic.autoMustWait(passwordSaved = false, passwordReadable = false, listMissing = true))
+    }
+
     @Test fun uploadPiecesAreAMultipleOf256KiB_andRangesAreWritten() {
         assertEquals(0, DriveLogic.CHUNK % (256 * 1024))
         assertEquals("bytes 0-4194303/10000000", DriveLogic.contentRange(0, 4_194_303, 10_000_000))

@@ -28,7 +28,7 @@ class SettingsResetCoverageTest {
             "start_channel",                   // a chosen channel with its own remove button
             "colour_keys", "sport_live",       // no page with a reset button; "Reset all" clears the file
             "refresh_mode", "refresh_interval", "refresh_hour", "refresh_minute", "refresh_dow",   // the same (playlist page)
-            "refresh_daily_v2", "last_refresh",   // marker and state, no settings
+            "refresh_start_v3", "last_refresh",   // marker and state, no settings
             "home_tiles"                       // HomeLayout.reset
         )
         val stored = storedKeys("General.kt", "General")

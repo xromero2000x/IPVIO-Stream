@@ -443,6 +443,9 @@ object CatalogLogic {
     /** Statement text for [n] ids: `WHERE id IN (?, …)`, first row per id in playlist order. */
     fun byIdsSql(n: Int): String = "SELECT $COLS FROM item WHERE id IN (${marks(n)}) ORDER BY rowid"
 
+    /** T-638: ids of the series with a comma in their name ([SeriesMoveLogic.COMMA]); reads only the index on the id. */
+    const val COMMA_SERIES_SQL = "SELECT DISTINCT id FROM item WHERE id >= 's_' AND id < 's`' AND instr(id, char(8218)) > 0"
+
     /** T-108 (R1): row number, id and language of the rows of [n] ids, in playlist order. */
     fun refRowsSql(n: Int): String = "SELECT rowid, id, lang FROM item WHERE id IN (${marks(n)}) ORDER BY rowid"
 

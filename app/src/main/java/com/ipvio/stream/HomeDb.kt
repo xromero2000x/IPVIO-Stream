@@ -77,7 +77,11 @@ internal object HomeDb {
     class Lists(
         val topM: List<Item>, val topS: List<Item>, val trend: List<Item>, val newM: List<Item>, val newS: List<Item>,
         val genM: Map<String, List<Item>>? = null, val genS: Map<String, List<Item>>? = null
-    )
+    ) {
+        /** T-634: the newest titles of each genre for its row; made with the lists, in the background. */
+        val genRowsM = genM?.let { g -> RecentSortLogic.categoryRows(g) { it.added } }
+        val genRowsS = genS?.let { g -> RecentSortLogic.categoryRows(g) { it.added } }
+    }
 
     /** Home row size of "Recently added" (HomeScreen). */
     const val NEW_ROW = 40

@@ -34,6 +34,16 @@ object ImportedLists {
         return out
     }
 
+    /** T-638: see [Library.copyIds]. */
+    fun copyIds(c: Context, moves: Map<String, String>) {
+        val keys = SOURCES.flatMap { s -> ListImportLogic.Status.values().map { "$s|${it.name}" } } + MdbListLists.refs(c).map { MdbListListsLogic.storeKey(it) }
+        for (k in keys) {
+            val l = listIds(c, k)
+            val n = SeriesMoveLogic.withNew(l, moves)
+            if (n.size != l.size) setList(c, k, n)
+        }
+    }
+
     // ---- T-211 phase B: MDBList lists, own keys "MDBList|<ref>" next to the existing ones (those stay as they are) ----
 
     private const val LIST_SYNC = "MDBList|@sync"

@@ -1,5 +1,7 @@
 # T-009 Default playlist refresh: daily
 
+_Replaced by T-636: the default is "At every start" again._
+
 - **Goal:** the app must not download the whole line on every start.
 - **Cause:** `General.refreshMode` defaulted to 0 ("at every start"); every start re-downloaded the playlist in the background (Stalker: thousands of requests).
 - **Change:** `General.kt`: `DEFAULT_REFRESH_MODE = 2` (daily, 04:00 by default) when `refresh_mode` was never stored. The first start still loads once (`last_refresh` = 0). Stored choices are unchanged; the options (every start, every X hours, daily, weekly, by hand) stay.

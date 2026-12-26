@@ -619,6 +619,8 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 
 ### B-059 A playlist that was just loaded is not loaded again at the next start (T-108, E32)
 
+_Holds for every plan but "At every start", which is the default since T-636 (B-957)._
+
 - Expected: after a playlist was added or reloaded by hand, closing and opening the app shows the stored list and does not download or read it again until its next planned update (Settings > Playlists > update plan; daily by default). The start's own update and the background job work as before.
 - Marker: `runCatching { PlaylistRefresh.markFor(c, u) }` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
 - Test steps: clear the test app's data, add a playlist and wait until it is loaded; close the app completely and open it again: no loading screen and, in Settings > Diagnostics > Log, no new "download: …" line after the start (only "Speed S1 …"). Then Settings > Playlists > reload: one download; close and open again: no download.
@@ -1503,7 +1505,7 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 - Test steps (**not device tested**, Fire TV and Google TV remote): 1. Watch channel X, then channel Y. Hold OK on Y, release: X plays. Hold OK again: Y plays. 2. Short press OK: the controls open as before. 3. First channel after the start (no previous): holding OK does nothing. 4. Channel list, menu or guide open: holding OK does nothing new. 5. Movie: holding OK does not change anything. 6. Check that the controls do not stay open after the jump and that no button of the controls fires on release.
 ### B-165 M3U: a title with commas stays whole (T-175, issue #255)
 
-- Expected: in an M3U list the title of a movie or a live channel is the text after the first comma outside quoted attributes, so "Twilight, chapitre 2 : Tentation" is no longer cut to "chapitre 2 : Tentation". Commas inside `tvg-name="..."` or `group-title="..."` do not start the title. Ids of movies and channels (from the address) are unchanged. Kind, season, episode and the series key of TV shows still come from the old name, so their Resume and My list data stay; the title of TV shows is not changed.
+- Expected: in an M3U list the title of a movie or a live channel is the text after the first comma outside quoted attributes, so "Twilight, chapitre 2 : Tentation" is no longer cut to "chapitre 2 : Tentation". Commas inside `tvg-name="..."` or `group-title="..."` do not start the title. Ids of movies and channels (from the address) are unchanged. The kind (movie or series) still comes from the old name. TV shows use the whole name since T-638 (B-959).
 - Marker: `M3uNameLogic.displayTitle(info, name)` in `app/src/main/java/com/ipvio/stream/Models.kt`
 - Marker: `fun titleOf(` in `app/src/main/java/com/ipvio/stream/M3uNameLogic.kt`
 - Test steps (**not device tested**): 1. Load an M3U list with an entry `#EXTINF:-1 tvg-id="x" group-title="Films",Twilight, chapitre 2 : Tentation`: the movie shows the whole title. 2. A channel with a comma in the name shows it whole. 3. Favourites, history and resume points of existing movies and channels are still there. 4. Lists without commas in titles look the same. 5. A list from an Xtream login is unchanged.
@@ -1521,6 +1523,8 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 
 
 ### B-167 Updates are optional: no update window during playback, no required updates (T-175, issue #255)
+
+_Switched off by T-637 (B-958); applies only while `AppUpdate.ENABLED` is true._
 
 - Expected: the start dialog "Update available" does not open while a channel, movie or episode is open in the player; it appears after the player is closed (unless "Later" was chosen). "Later" is always offered: the `mandatory` and `minSupportedCode` fields of update.json are still read but not honoured (`UpdateLogic.HONOUR_REQUIRED = false`), so no update is required. The bell entry, "Check for updates now" in Settings > Updates, SHA-256 and signer checks are unchanged.
 - Marker: `UpdateLogic.promptVisible(true, AppUpdate.promptDismissed, AppUpdate.playbackActive)` in `app/src/main/java/com/ipvio/stream/UpdatePrompt.kt`
@@ -1620,6 +1624,8 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 - Status: not device tested. Unverified: a short live picture may show before the archive show starts.
 
 ### B-185 Update install: the status text says what happened (T-180, issue #204)
+
+_Switched off by T-637 (B-958); applies only while `AppUpdate.ENABLED` is true._
 
 - Expected: after the download, the status line of the update (start dialog, bell, Settings > Updates) shows "Installation started" only when the system installer was opened; "Allow the app "Install apps" once, then try again." when the permission is missing (the unknown-sources settings page opens); "The installer could not be opened. Install the update by hand (see the FAQ on GitHub)." when neither the installer nor the settings page could be opened. The log (tag IPVIO-UPD) records `canRequestPackageInstalls`, the API level and the result. Download, SHA-256, signer checks and the installer intent are unchanged.
 - Marker: `fun installResult(canInstall: Boolean, launched: Boolean, settingsOpened: Boolean)` in `app/src/main/java/com/ipvio/stream/Round17Logic.kt`
@@ -2180,7 +2186,7 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 - Expected: an Xtream series whose `get_series` entry has `tmdb` or `tmdb_id` (digits only, above 0) gets that number in its series item (`Item.tmdb`), as movies do (B-012). Without a usable value (missing, not digits, 0, too large) `tmdb` stays 0. The series id (`"s_" + cleaned title`), the title, the episodes, the cache version (7) and the database schema are unchanged; the value travels in the series placeholder line (`tmdb="…"`), is stored by the existing playlist cache field and the existing database column, and is not lost when the episodes are loaded. When several entries make one series (seasons joined, #151), the first non-zero value wins. Nothing is merged yet: the merge by this id is T-227a. Unverified: whether every panel sends `tmdb` in `get_series`.
 - Marker: `fun tmdbOf(f: Map<String, String>): Int? =` in `app/src/main/java/com/ipvio/stream/XtreamLogic.kt`
 - Marker: `if (s.tmdb > 0) sb.append(" tmdb=\"").append(s.tmdb).append('"')` in `app/src/main/java/com/ipvio/stream/XtreamLogic.kt`
-- Marker: `if (acc.tmdb == 0) acc.tmdb = attr(e.info, "tmdb")` in `app/src/main/java/com/ipvio/stream/Models.kt`
+- Marker: `val tmdb = attr(e.info, "tmdb")` in `app/src/main/java/com/ipvio/stream/Models.kt`
 - Marker: `acc.q, lang = acc.lang, tmdb = acc.tmdb, added = acc.added))` in `app/src/main/java/com/ipvio/stream/Models.kt`
 - Test steps (**not device tested**): 1. Reload the Xtream playlist once (Settings > Playlists; the placeholder lines are rewritten). 2. Series and Movies still show the same cards as before, Continue watching and My list entries of series still resume (the series ids did not change). 3. Open a series, play an episode: works as before. 4. Restart the app: the series list loads from the cache without a reload. The id itself is not visible on screen until T-227a; a panel that sends no `tmdb` behaves exactly as before.
 - Status: not device tested. JVM tests `XtreamLogicTest` (5 new) and `SeriesTmdbParseTest` (5) run with kotlinc 2.0.21. Unverified: which panels send `tmdb` for series.
@@ -3006,6 +3012,8 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-331 The daily playlist refresh waits for a calm moment and pauses on keys (T-318d)
 
+_With the plan "At every start" (the default since T-636) the wait is 8 s after Home and 3 s without a key, at most 60 s (B-957). The times below are those of the other plans._
+
 - Expected: when the app starts with a stored list on screen and the playlist is due for its refresh, the silent update no longer starts 4 seconds later. It starts at the earliest 60 s after Home showed its first rows, only after 20 s without a key, and never while a film or channel plays (it waits for the end of the playback). If Home never shows, it starts after 10 minutes at the latest (not while playing). While the update downloads, parses and writes the database, it pauses as long as a key was pressed in the last 1.5 s (one pause at most 10 s, all pauses together at most 3 minutes, then it runs on). While it waits the list does not count as loading (no spinner; the background jobs of B-330 are not held back by it). Reload by hand, adding, switching and removing a playlist start at once and are not paused: a waiting silent update gives way to them (the daily refresh is then done by the next start). Nothing else changes: B-163 (a failed update does not count as the day's refresh) and T-303 (an unchanged list is not parsed or written again) hold. Diagnostics: "Refresh: silent update started after N s" and "Refresh: silent update paused N times for keys, N s in total". Test builds only: `am start ... --ez refresh_due true` marks the refresh as due.
 - Marker: `fun mayStart(nowMs: Long, homeShownAtMs: Long` in `app/src/main/java/com/ipvio/stream/RefreshCalmLogic.kt`
 - Marker: `fun pauseStepMs(` in `app/src/main/java/com/ipvio/stream/RefreshCalmLogic.kt`
@@ -3797,7 +3805,7 @@ _Look superseded by B-621 (T-387: shared panel, key look, 35 percent dim); rows,
 ### B-425 Settings overview: System first, Backup tile, Diagnostics in the footer (T-376a)
 
 - Expected: the Settings overview shows the groups left to right in this order: "System" (General, Language & region, Memory, Backup), "Account" (Profiles, API keys, Parental controls, Discover), "Content" (Genres & categories, Playlists, Import & Trakt, Sports Hub), "Playback" (Player, Audio & subtitles, Live TV & guide, Simple Mode), "Appearance" (View, Design and color, Customize home, Menu). The footer below holds About IPVIO Stream, Diagnostics and Reset all on the left and Donate alone at the bottom right. Everything fits on one screen without scrolling. The focus starts on "General". The Backup tile has the subtitle "Google Drive, phone, file" and opens the backup page (the same content as before, now its own page). Memory has the tabs Cache and History (no Backup tab). The settings search finds "Backup", "Restore backup" and "Google Drive" on the Backup page. Since T-492 (B-660) the groups and tiles differ, see there. Page numbers 0..22 are unchanged, Backup is page 23. Since T-475 "Diagnostics" is a tile of "System" and the small buttons at the bottom right are Reset all, Donate and About; since T-481 (B-628) "Help" (page 24) stands before them.
-- Marker: `"System" to listOf(0, 1, SettingsNav.BACKUP, SettingsNav.UPDATES, 14)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Marker: `"System" to listOf(0, 1, SettingsNav.BACKUP, 14)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Marker: `val FOOTER: List<Int> get() = listOf(SettingsNav.HELP, RESET, DONATE, 19)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Marker: `const val FIRST = 0` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Marker: `SettingsNav.BACKUP -> BackupPage(ctx)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
@@ -4932,9 +4940,11 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-660 Downloads and Updates have their own settings tiles (T-492)
 
+_Since T-637 there is no "Updates" tile, page or row in About (B-958). The rest holds._
+
 - Expected: the Settings overview has the tiles "Downloads" and "Updates". Groups: "System" (General, Language & region, Backup, Updates, Diagnostics), "Account" (Profiles, API keys, Parental controls, Import & Trakt, Discover), "Content" (Genres & categories, Playlists, Downloads, Memory, Sports Hub), "Playback" and "Appearance" with four tiles each; the small buttons Help, Reset all, Donate and About stand in a line of their own below the grid, at the right. "Downloads" holds download location, delete automatically, only on Wi-Fi and the list. "Updates" holds the installed version, check now, download and install, the automatic check and the own address; a failed check is shown in the warning colour. A found update replaces the text of the "Updates" tile with "New: version X" and a dot. Memory has no Downloads tab and About no update block; each has one row that leads to the new page. The Downloads page of the menu has a "Settings" button that opens Settings > Downloads. The settings search finds the download and update settings on their pages. The page numbers 0..24 are unchanged; Downloads is 25, Updates is 26.
 - Marker: `const val DOWNLOADS = 25` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
-- Marker: `SettingsNav.UPDATES -> UpdatePage(ctx)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Marker: `SettingsNav.UPDATES -> if (AppUpdate.ENABLED) UpdatePage(ctx)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Marker: `SettingsNav.openPage = SettingsNav.DOWNLOADS; onTab(MenuLogic.SETTINGS)` in `app/src/main/java/com/ipvio/stream/DownloadUi.kt`
 - Test steps (**not device tested**, TV and phone): 1. Open Settings: both tiles are there, all tiles have one size, the small buttons are below the grid. 2. Downloads: change "Delete automatically", press Back: the cursor is on the Downloads tile. 3. Menu > Downloads > "Settings": the same page opens. 4. Settings > Memory and Settings > About: the row leads to the new page, Back goes to the overview. 5. Updates > "Check for updates now": current version, a newer one (tile shows "New: version X") and without network.
 - Status: **not device tested**. Checked in pictures of the real code; JVM `SettingsGroupsTest`, `SettingsSearchIndexTest`, `DictT492Test`.
@@ -6531,3 +6541,83 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `fun shown(live: Boolean, catchup: Boolean, buffer: Boolean, simple: Boolean): Boolean` in `app/src/main/java/com/ipvio/stream/TimeshiftBarLogic.kt`
 - Test steps (**not device tested**, Fire TV or Android TV, Settings > Live TV rewind switched on): 1. Open a channel, wait a few minutes, press OK: the bar shows, the focus is on the first button. 2. Up: recent channels. Up: the bar. Down: recent channels. Down: the keys. Down: the controls close. With no recent channels, Up goes to the bar directly. 3. On the bar press Left several times: only the handle and the time move; after about a second the picture jumps once. 4. Hold Left: hours are passed in a few seconds; OK jumps at once. 5. Hold Right to the end, OK: live picture. Pressing Right while live does not reload. 6. Move on the bar, then press Down or Back before the jump: the picture does not jump. 7. Move on the bar and change the channel (channel keys): no jump on the new channel. 8. Pause, move back, OK: it plays from there. 9. Rewind switch off (no recording): no bar. Simple mode, a movie, a catch-up show: no bar. 10. Phone: tap the bar; drag it: one jump on release. 11. App language Arabic or Hebrew: time still runs from left to right.
 - Status: **not device tested**. JVM `TimeshiftBarLogicTest`, `DictT527cTest`.
+
+### B-953 Saved playlists are never written over or lost (T-633)
+
+- Expected: a saved list that could not be read at the start (secure key late, see B-166) is kept also when the key works again before a playlist is added, renamed or chosen; the older playlists come back by themselves. After every change the same stored text goes to a second copy (`ipvio_lists.copy` in the app's own files). It is used only when the preferences hold no list at all; a deleted playlist never comes back from it. A stored value that cannot be read back is handled as on a device without a keystore (B-166). Reading a value never creates a new key. Not covered: a secure key that is gone for good, uninstalling, "Clear data", and an APK with another signature.
+- Marker: `PlaylistListLogic.keepBeforeOverwrite(prev, missedToken)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `restoreFromCopy(c)   // T-633` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `Secrets.encryptChecked(a.toString())` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `key(mayCreate = false)` in `app/src/main/java/com/ipvio/stream/Secrets.kt`
+- Test steps (**not device tested**): 1. Update an installation with several playlists: all are there, the active one is unchanged. 2. Add, rename, delete and choose a playlist, pull the power plug at once each time, start again: the last state is there. 3. Test build only: close the app, `adb shell run-as com.ipvio.stream.test rm shared_prefs/ipvio.xml`, start: playlists and the active one are back. 4. Delete every playlist, restart: the list stays empty.
+- Status: **not device tested**. JVM `PlaylistListLogicTest`, `PlaylistStoreWorkTest`, `SecretsLogicTest`.
+
+### B-954 A Google Drive backup never replaces a good one while playlists cannot be read (T-633)
+
+- Expected: with a saved sync password, the daily backup is tried again (three tries in all) and then skipped, with the reason under the switch, while the sync password or the saved playlists cannot be read and no playlist is in the app. "Back up to Drive now" with playlists shows "Backup failed." then; without playlists it works as before. As soon as the playlists are readable or a playlist was added, backups run again. Without a sync password nothing changes.
+- Marker: `DriveLogic.autoMustWait(` in `app/src/main/java/com/ipvio/stream/DriveAutoBackup.kt`
+- Marker: `if (PlaylistStore.savedListMissing(c)) return null` in `app/src/main/java/com/ipvio/stream/Backup.kt`
+- Test steps (**not device tested**): 1. Sync password saved, "Back up to Drive now": the backup is made and holds the playlists (restore on another device). 2. Daily backup on: it still runs. The blocked case needs a device whose keystore fails.
+- Status: **not device tested**. JVM `DriveLogicTest`.
+
+### B-955 Category rows show the newest titles first (T-634)
+
+- Expected: every category row on Movies and Series and the category rows on Home (provider categories and auto genres) show the up to 60 newest titles of the category, newest first by the provider's added date (series: last change, see B-421). Without any date the last playlist entries come first. The number next to the row still counts the whole category. "Show all" and the pages under Categories open with "Recently added" unless another title sort or default sort was chosen (B-422). The order of the categories, "Popular", "Top rated", "My list", "Recently watched" and the smart collections do not change.
+- Marker: `val catRowsM = RecentSortLogic.categoryRows(movieG) { it.added }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `ItemsRow(g, p.catRows[g] ?: l, cardW` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `val genRowsM = genM?.let` in `app/src/main/java/com/ipvio/stream/HomeDb.kt`
+- Test steps (**not device tested**): 1. Xtream playlist, reload it. Movies: the first cards of a category row are the first titles of "Show all" of that row. The same for Series and for the category rows on Home. 2. Switch the source between provider categories and auto genres: the same. 3. A playlist without dates (M3U): row and page start with the same title. 4. Large playlist (database mode): the same. 5. Scroll down through the rows: as smooth as before; open a title and press Back: the same card has the focus.
+- Status: **not device tested**. JVM `RecentSortLogicTest`.
+
+### B-956 "Recently added" for Xtream lists without dates (T-635)
+
+- Expected: when a movie or episode has no added date and its address is that of an Xtream panel (`/movie/` or `/series/`, user, password, number), the number stands in for the date in every "Recently added" order: Home, the pages, the categories and their rows. A higher number is newer; a series counts by its newest episode. Titles with a date stay in front. Other M3U lists keep the order of the file (B-264). The number is never shown. A list stored by an earlier version changes when it is read again.
+- Marker: `added = AddedOrderLogic.of(attr(e.info, "added"), e.url)` in `app/src/main/java/com/ipvio/stream/Models.kt`
+- Marker: `val added = AddedOrderLogic.of(attr(e.info, "added"), e.url)` in `app/src/main/java/com/ipvio/stream/Models.kt`
+- Test steps (**not device tested**): 1. Add an Xtream list as an M3U file. Movies: "Recently added" and the category rows start with the latest titles. 2. Series: a series with a new episode is in front. 3. The same login added by its address: the order by the provider's date as before. 4. An M3U list of another kind: unchanged.
+- Status: **not device tested**. JVM `AddedOrderLogicTest`.
+
+### B-957 The playlist is refreshed at every start (T-636)
+
+- Expected: Settings > Playlists > "Refresh playlist" is "At every start" on a new installation. An existing "Daily" (the old default) changes to it once per profile; every other choice stays, and "Daily" chosen again later stays too. At the start the stored list shows at once; the refresh begins 8 s after Home showed its first rows and 3 s after the last key, at most 60 s later, never during playback, and pauses for keys (B-331). An unchanged list file is not read or written again (T-303). When the running app is opened again (Home key, app switch, standby), the list is refreshed 5 s later, or after the playback, if its last refresh is 30 minutes old. A playlist with its own plan keeps it. A playlist added as a file has no server to ask.
+- Marker: `const val DEFAULT_REFRESH_MODE = 0` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Marker: `if (!p.getBoolean("refresh_start_v3", false)) {` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Marker: `PlaylistRefreshLogic.dueOnReturn(` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `silentSoon = PlaylistRefresh.effective(c, u).mode == 0` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Test steps (**not device tested**): 1. Update over a version with "Daily": the setting shows "At every start". 2. Close the app completely and open it: the stored list shows at once, Diagnostics has "Refresh: silent update started after N s" with N well below 60. 3. Start a film at once: no refresh until it ends. 4. Home key, wait more than 30 minutes, open the app: Diagnostics has "Refresh: the app was opened again"; the same after standby. 5. Home key and back within 30 minutes: no download. 6. Choose "Daily", restart twice: it stays. 7. No network at the start: the stored list stays. 8. Fire TV stick, large list: moving through Home during the refresh.
+- Status: **not device tested**. JVM `RefreshCalmLogicTest`, `PlaylistRefreshLogicTest`.
+
+### B-958 The app does not update itself (T-637)
+
+- Expected: the app never asks for a new version of itself and never shows one: no window at the start, no entry or red dot in the bell for it, no "Updates" tile, search result or row in About, and no "What's new" window after installing another version. It has no permission to install apps. A downloaded update of an earlier version is removed at the start. New versions are installed by hand. The refresh of playlists is not affected (B-957).
+- Marker: `const val ENABLED = false` in `app/src/main/java/com/ipvio/stream/AppUpdate.kt`
+- Marker: `if (AppUpdate.ENABLED && BoomerLogic.allows(BoomerLogic.Notice.UPDATE, Boomer.enabled)) UpdatePromptHost()` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Test steps (**not device tested**): 1. Install over an older version, open the app, wait a minute: no window about an update or about news. 2. The bell shows only episodes and reminders. 3. Settings: no "Updates" tile; System has four tiles and the cursor moves through the grid as before; a search for "update" shows no app update setting. 4. About: no "Updates" row. 5. Android's app settings: "Install unknown apps" does not list the app.
+- Status: **not device tested**. JVM `AppUpdateOffTest`, `SettingsGroupsTest`.
+
+### B-959 One series card is one show (T-638)
+
+- Expected: the name of a series is its whole title, also with commas ("Diane, la reine"); an M3U list, a `get.php` address and an Xtream login give such a series the same name and id. Entries with a year or country in brackets are a card of their own when the list has the same episodes without it or with another one ("Charmed" and "Charmed", 2018); a year per season stays one series. Subtitled (VOSTFR) entries, marked in the name or the category, are never mixed with others; dubbed (VF) and unmarked ones only when no episode is in both. Two versions of one name say "(VF)" and "(VOSTFR)" in the title. The entry without a mark keeps the id; without one it is the lowest year and VOSTFR. Qualities, "[Multi-Sub]" and several categories stay sources of one card. A series that exists once keeps title and id. The stored list is read again at the next refresh.
+- Marker: `M3uNameLogic.seriesName(info, name)` in `app/src/main/java/com/ipvio/stream/Models.kt`
+- Marker: `SeriesKeyLogic.split(tags.mapIndexed` in `app/src/main/java/com/ipvio/stream/Models.kt`
+- Marker: `const val RULES = 3` in `app/src/main/java/com/ipvio/stream/LangTagLogic.kt`
+- Test steps (**not device tested**): 1. M3U address with shows "A, la série" and "B, la série", wait for the refresh: two cards with their whole names and their own episodes. 2. "Charmed": two cards, one with 2018; each plays its own episodes. 3. An anime in VF and VOSTFR: two cards, each plays its language. 4. A series in 4K and HD: one card, both sources in the player. 5. Posters and details load for series with a comma. 6. Large list (database mode) and small list: the same.
+- Status: **not device tested**. JVM `SeriesMixTest`, `SeriesSplitTest`.
+
+### B-960 Favourites and progress follow a series to its new id (T-638)
+
+- Expected: after the list was read again, favourites, My list, "Recently watched", the resume point, watched marks, source and track choices, imported lists and the Simple Mode selection of a series that was stored under the end of its name are copied to the series with the whole name, once per profile. The old entries stay. When several shows had the old id, only the resume point is copied, to the show that has the stored episode address. A favourite removed later does not come back at the next start.
+- Marker: `moveSeries(c)   // T-638` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `private const val DONE = "series_moved"` in `app/src/main/java/com/ipvio/stream/SeriesMove.kt`
+- Test steps (**not device tested**): 1. With the version before: make a series with a comma a favourite, watch half an episode, finish another. 2. Install this version, open it, wait for the refresh: the favourite, "Continue watching" and the watched mark are there under the whole name. 3. Remove the favourite, restart: it stays removed. 4. The same in a second profile. 5. Large list (database mode): the same. 6. A watched episode of one of the "la série" shows: "Continue watching" goes on with the right show.
+- Status: **not device tested**. JVM `SeriesMoveLogicTest`; the stores and the database query are device only.
+
+### B-961 Playlists come back when the secure key is late or lost (T-639)
+
+- Expected: after every change the playlists are also in `ipvio_lists.rescue` (not encrypted, app's own files). When the encrypted list cannot be read at the start, they and the active one are there at once; a playlist deleted meanwhile stays deleted. No new key is made while the list waits (up to a minute with a rescue copy, three starts without). When nothing can be read, "Add playlist" shows "Your saved playlists are still there, but cannot be read right now."
+- Marker: `PlaylistListLogic.decodeRescue(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `PlaylistListLogic.encodeRescue(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `mayCreate && !holdKey` in `app/src/main/java/com/ipvio/stream/Secrets.kt`
+- Marker: `if (savedMissing) ProblemBox(` in `app/src/main/java/com/ipvio/stream/AddPlaylistScreen.kt`
+- Test steps (**not device tested**): 1. Update an installation with playlists: all are there, the active one is unchanged; restart the device: the same. 2. Add, rename and delete a playlist, restart: the last state is there. 3. Test build only: close the app, in `shared_prefs/ipvio.xml` change some characters of `lists_enc`, start: the playlists are there. 4. The same with `files/ipvio_lists.rescue` deleted: "Add playlist" with the message above, the cursor on the first button.
+- Status: **not device tested**. JVM `PlaylistListLogicTest`, `PlaylistStoreWorkTest`; a real keystore failure is device only.

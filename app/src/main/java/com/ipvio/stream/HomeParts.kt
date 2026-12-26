@@ -627,7 +627,7 @@ fun CardRow(
     // Highlight stays in the middle (round 15/16): the row slides through under the highlight
     var cur by remember { mutableIntStateOf(-1) }
     CenterFollow(state, cur)
-    val shownList = remember(list) { list.take(60) }   // same list object across recompositions
+    val shownList = remember(list) { list.take(RecentSortLogic.CATEGORY_ROW) }   // same list object across recompositions
     Column {
         RowTitle(title, linkReq, firstCard, raw = raw, upReq = upReq, leftReq = leftReq, rowState = state, total = total, onAll = onAll)
         // Enough space above/below for the enlargement on highlight (otherwise the cover is cropped)

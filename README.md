@@ -43,7 +43,7 @@ Adding a playlist with the TV remote is slow? Scan the QR code under *Playlists 
 - **Profiles and parental controls.** "Who's watching?" with a separate history and favourites per person. Parental controls with a PIN.
 - **Live sync over your own Google Drive.** Favourites and history follow you between devices, with no button to press. Details below.
 - **Your phone as the remote.** Scan a QR code, then search titles, add playlists, control the player and manage categories from the phone. Details below.
-- **Backup, transfer and updates.** Back up and restore settings, move them to another device over Wi-Fi, and in-app updates from GitHub Releases.
+- **Backup and transfer.** Back up and restore settings, and move them to another device over Wi-Fi. The app does not update itself; new versions are installed by hand.
 - **Look and feel.** IPVIO green on navy, colour themes, backgrounds, custom colours, three font choices, adjustable text and display size. Sidebar left, right or top. 16 languages, see [Languages](#languages).
 
 ---

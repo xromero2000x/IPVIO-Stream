@@ -561,6 +561,15 @@ object Library {
         prefs(c).edit().putString("favs", favs.joinToString("\n")).apply()
     }
 
+    /** T-638: the favorites and My list also hold the id of today of a series stored under its old one. Main thread. */
+    fun copyIds(c: Context, moves: Map<String, String>) {
+        setFavs(c, SeriesMoveLogic.withNew(favs.toList(), moves))
+        val w = SeriesMoveLogic.withNew(watch.toList(), moves)
+        if (w.size == watch.size) return
+        watch.clear(); watch.addAll(w)
+        prefs(c).edit().putString("watch", watch.joinToString("\n")).apply()
+    }
+
     fun toggleWatch(c: Context, id: String) {
         if (!watch.remove(id)) { watch.add(0, id); PlaylistStore.adopt(c, id) }   // T-108f (F4)
         prefs(c).edit().putString("watch", watch.joinToString("\n")).apply()
@@ -611,6 +620,14 @@ object History {
         ids.remove(id)
         ids.add(0, id)
         while (ids.size > 80) ids.removeAt(ids.lastIndex)
+        prefs(c).edit().putString("ids", ids.joinToString("\n")).apply()
+    }
+
+    /** T-638: see [Library.copyIds]. */
+    fun copyIds(c: Context, moves: Map<String, String>) {
+        val l = SeriesMoveLogic.withNew(ids.toList(), moves)
+        if (l.size == ids.size) return
+        ids.clear(); ids.addAll(SeriesMoveLogic.fit(l, 80) { it in moves })
         prefs(c).edit().putString("ids", ids.joinToString("\n")).apply()
     }
 
@@ -751,6 +768,14 @@ object WatchStore {
     fun removeAll(c: Context, ids: Set<String>) {
         init(c)
         if (entries.removeAll { it.itemId in ids }) persist(c)
+    }
+
+    /** T-638: a resume point stored under the old id of a series is copied to its id of today ([moves]: id and title). */
+    fun copyIds(c: Context, moves: Map<String, Pair<String, String>>) {
+        val l = SeriesMoveLogic.withNewEntries(entries.toList(), moves)
+        if (l.size == entries.size) return
+        entries.clear(); entries.addAll(SeriesMoveLogic.fit(l, 30) { it.itemId in moves })
+        persist(c)
     }
 
     private fun persist(c: Context) {

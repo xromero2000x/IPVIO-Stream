@@ -65,9 +65,14 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-623 | `rewind-record` | The live buffer is released after 5 minutes in the background; recordings go on |
 | T-624 | `google-drive` | A notification shows while a recording is copied; Android 15 limits the time for long copies |
 | T-625 | `backup-transfer` | TV guide switches are backed up; the own guide address only in the encrypted Drive backup |
+| T-633 | `backup-transfer` | The Drive backup waits while the saved playlists or the sync password cannot be read; the last good backup stays |
 | T-632 | home page, `playback` guides about Live TV | New category "New" in Live TV: the channels the provider added in the last 7 days |
 | T-631 | `categories-languages` or home page (maintainer picks) | New button on the series page: "Hide episode pictures" / "Show episode pictures", per series and profile |
 | T-630 | guide pages about the TV guide / EPG | The TV guide without data now shows one panel with "Set up guide"; a missing EPG address is a warning in Settings > Live TV & guide |
 | T-628 | `add-playlist`, `channel-not-playing`, `backup-transfer` | A playlist can have its own identifier (User-Agent): "Advanced" when adding, or "Edit playlist"; for providers that accept only a certain one |
+| T-636 | guide pages about playlists | Playlists are refreshed at every start by default |
+| T-637 | `update-fails`, `privacy`, home page | The app no longer looks for updates and has no "Updates" page; new versions are installed by hand |
+| T-638 | guide pages about playlists | Remakes, VF and VOSTFR of a series have their own cards; series names with commas are whole |
+| T-639 | `add-playlist`, `privacy` | New message when saved playlists cannot be read: wait a minute or restart, then they come back. Privacy: the playlist addresses are also stored without encryption in the app's private files |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

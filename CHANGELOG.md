@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Playlists survive a lost secure key of the device (T-639). They are also kept in a rescue copy in the app's private files that is not
+  encrypted, and come back from it at the start. A key that is only late after a restart is no longer replaced by a new one. While saved
+  playlists cannot be read, "Add playlist" says so instead of looking like a new installation. Not device tested.
+- Series are no longer mixed (T-638). M3U lists: a series with a comma in its name shows the whole name, and shows that only share the end of
+  it have their own cards. A remake has its own card next to the original, and an anime in VF and VOSTFR has one card for each, also with an
+  Xtream login. Favourites, resume points and watched marks of series with a comma are copied to the new name once; the old entries stay.
+  When several shows shared one card, only the resume point can be assigned. A card split off starts without progress. Works after the next
+  refresh of the playlist. Not device tested.
+- Playlists are refreshed at every start by default. "Daily", the old default, changes to it once; other choices stay. The refresh begins
+  soon after the first screens, and also when the app was still in memory and is opened again after 30 minutes or more (T-636). Not device
+  tested.
+- Removed: the app no longer looks for updates of itself. No window, no bell entry, no "Updates" page and no "What's new" window. The
+  permission to install apps is gone. New versions are installed by hand (T-637). Not device tested.
+- "Recently added" also works for Xtream lists without dates, for example a list saved as an M3U file: the provider's running number of each
+  movie and episode is used instead. Before, the order of the file counted. A series moves up when it gets a new episode. The playlist must
+  be loaded again once (T-635). Not device tested.
+- The category rows on Home, Movies and Series show the newest titles of each category first, like the page of the category. Before, they
+  showed the first 60 titles in the order of the playlist, often the oldest (T-634). Not device tested.
+- Playlists are kept more reliably (T-633): saved playlists that could not be read right after a start are no longer lost when a playlist is
+  added, renamed or chosen at that moment. The saved list has a second copy on the device, used when the settings file was damaged, for
+  example by a power cut. The list is read back before it replaces the old one. Not device tested.
+- Google Drive backup (T-633): while the saved playlists or the sync password cannot be read, the backup waits instead of replacing the last
+  good one with a backup without playlists. Not device tested.
 - Live TV rewind by time (T-527, issue #495): with "Rewind live TV" on, Settings > Live TV has "Rewind time": 30 minutes, 1, 2, 3 or 4 hours.
   The default stays "By buffer size", so nothing changes for anyone who does not choose a time. The free storage is watched while the channel
   plays: when it gets short, the buffer gets shorter and the picture goes on. One hour needs about 2 to 7 GB, so many devices cannot hold

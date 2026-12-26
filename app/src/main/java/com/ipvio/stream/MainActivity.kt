@@ -320,6 +320,7 @@ class MainActivity : ComponentActivity() {
     override fun onRestart() {
         super.onRestart()
         if (AppNav.leftByUser) { AppNav.leftByUser = false; AppNav.homeSignal++ }
+        AppNav.returnSignal++   // T-636
     }
 
     override fun onResume() {
@@ -436,7 +437,7 @@ fun App(pick: Boolean = false) {
             }
         }
         // New version available: dialog with one button (above every screen)
-        if (BoomerLogic.allows(BoomerLogic.Notice.UPDATE, Boomer.enabled)) UpdatePromptHost()
+        if (AppUpdate.ENABLED && BoomerLogic.allows(BoomerLogic.Notice.UPDATE, Boomer.enabled)) UpdatePromptHost()
         // Provider certificate does not match its address: ask once per host before an unencrypted connection (#69)
         TlsConsentDialog()
         // #95: keep the screen awake while the app is open, if the user switched it on (default off)
@@ -652,7 +653,7 @@ private fun AppContent() {
             }
         }
     }
-    // New app version on GitHub? Check silently once a day; a find appears in the bell at the top right.
+    // New app version on GitHub? Off since T-637 ([AppUpdate.ENABLED]); then this only removes an old download.
     LaunchedEffect(Unit) {
         delay(StartupLogic.UPDATE_CHECK_DELAY_MS)   // only after the start, the playlist takes priority (T-096: 15 s, before 3 s)
         StartQueue.run(StartQueueLogic.RANK_UPDATE_CHECK) { runCatching { AppUpdate.startCheck(ctx) } }   // T-318c
@@ -699,6 +700,23 @@ private fun AppContent() {
             if (changed) AppNav.focusTab = 0
             else if (testHome) runCatching { ContentFocus.req.requestFocus() }   // already on Home: only the focus goes to the content
             if (tab != 0) { tab = 0; CatMemory.reset() }
+        }
+    }
+
+    // T-636: "At every start" also counts when the app was still in memory (Home key, standby): a TV box keeps it there for days, and
+    // without this the list would never be refreshed. In [scope], so a second return does not cancel a running download.
+    val returnJob = remember { arrayOfNulls<kotlinx.coroutines.Job>(1) }
+    LaunchedEffect(AppNav.returnSignal) {
+        if (AppNav.returnSignal == 0 || returnJob[0]?.isActive == true) return@LaunchedEffect
+        returnJob[0] = scope.launch {
+            delay(StartupLogic.RETURN_REFRESH_DELAY_MS)
+            while (AppNav.playing) delay(5_000)
+            val u = PlaylistStore.savedUrl(ctx) ?: return@launch
+            val now = System.currentTimeMillis()
+            if (adding || PlaylistStore.channels.isEmpty() || !PlaylistRefreshLogic.dueOnReturn(PlaylistRefresh.effective(ctx, u), PlaylistRefresh.lastFor(ctx, u), now)) return@launch
+            Diag.note("Refresh: the app was opened again")
+            PlaylistStore.load(ctx, u, false, ask = false, scheduled = true)   // like the hourly job: marks its own success
+            PlaylistStore.refreshOthersDue(ctx, launchStartedAt = now)
         }
     }
 
