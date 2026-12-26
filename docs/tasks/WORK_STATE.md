@@ -1,3 +1,9 @@
+## UPDATE 2026-12-26 - T-636 refresh at every start, T-637 no app updates, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done, both ordered by the repository owner: `T-636-refresh-at-every-start.md` (B-957, TESTING T511), `T-637-no-app-updates.md` (B-958, T512).
+- `protected-check.sh` names the removed permission `REQUEST_INSTALL_PACKAGES`; that is wanted.
+- **Not device tested.** Next free: T-638, B-959, TESTING T513.
+
 ## UPDATE 2026-12-26 - T-635 "Recently added" without dates, branch `claude/vigilant-sagan-xy0u0z`
 
 - Done: the stream number of an Xtream address stands in for a missing added date (`T-635-added-order-without-dates.md`, B-956, TESTING T510).

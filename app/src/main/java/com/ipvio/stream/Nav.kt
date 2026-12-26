@@ -133,6 +133,8 @@ object AppNav {
     /** Channel to be opened (tapping a reminder notification). */
     var openChannel by androidx.compose.runtime.mutableStateOf<String?>(null)
     @Volatile var leftByUser = false
+    /** T-636: counts up whenever the running app comes back to the front (Home key, app switch, standby). */
+    var returnSignal by androidx.compose.runtime.mutableIntStateOf(0)
     @Volatile var focusTab = -1
     /** T-319: test builds only. Set with a homeSignal by the key test's intent extra; the effect in App puts the focus on the content. */
     @Volatile var testHome = false

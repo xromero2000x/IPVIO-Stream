@@ -155,7 +155,7 @@ object WhatsNew {
         val p = prefs(c)
         val last = p.getLong("seen_code", 0L)
         val lastName = p.getString("seen_name", null)
-        show = WhatsNewLogic.shouldShow(last, lastName, code, full, fresh, NOTES[n].orEmpty().isNotEmpty())
+        show = AppUpdate.ENABLED && WhatsNewLogic.shouldShow(last, lastName, code, full, fresh, NOTES[n].orEmpty().isNotEmpty())
         name = n
         // Fresh install or no notes: nothing to show, remember the version so a later update compares against it
         if (!show && (last < code || lastName != full)) markSeen(c)

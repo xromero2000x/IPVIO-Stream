@@ -16,8 +16,8 @@ import java.io.File
 /** General app settings: start, quit, refresh. Own file so they are handled separately on reset. */
 object General {
     private const val PREFS = "ipvio_general"
-    /** Refresh mode when the user never picked one: 2 = daily (see [refreshMode]). */
-    const val DEFAULT_REFRESH_MODE = 2
+    /** Refresh mode when the user never picked one: 0 = at every start (T-636; before: 2 = daily, T-009). */
+    const val DEFAULT_REFRESH_MODE = 0
     var autoStart by mutableStateOf(false)
     var startTab by mutableIntStateOf(0)
     var resumeLive by mutableStateOf(false)
@@ -157,14 +157,11 @@ object General {
         vodCats = p.getBoolean("vod_cats", false)
         bundleLive = p.getBoolean("bundle_live", true)
         channelRowSize = p.getInt("channel_row_size", ChannelRowLogic.DEFAULT_SIZE).coerceIn(0, 2)
-        // Users who never chose a mode get "daily": the first start still loads the list once (lastRefresh = 0),
-        // later starts use the cache. Before 1.4 the default was "at every start", which re-downloaded the whole line each time.
-        // One-time switch for existing installs: "at every start" (0, the old default) becomes "daily" (maintainer decision,
-        // 12 Nov 2026). Runs once per profile; a later choice of "at every start" is kept.
-        if (!p.getBoolean("refresh_daily_v2", false)) {
-            val e = p.edit().putBoolean("refresh_daily_v2", true)
-            if (p.getInt("refresh_mode", DEFAULT_REFRESH_MODE) == 0) e.putInt("refresh_mode", DEFAULT_REFRESH_MODE)
-            e.apply()
+        // T-636: "at every start" is the default (owner's decision). One-time switch per profile: a stored "daily", the default since
+        // 1.4, becomes "at every start"; every other choice stays, and so does "daily" when it is chosen again later.
+        if (!p.getBoolean("refresh_start_v3", false)) {
+            p.edit().putBoolean("refresh_start_v3", true)
+                .putInt("refresh_mode", PlaylistRefreshLogic.newDefault(p.getInt("refresh_mode", DEFAULT_REFRESH_MODE))).apply()
         }
         refreshMode = p.getInt("refresh_mode", DEFAULT_REFRESH_MODE).coerceIn(0, 4)
         refreshInterval = p.getInt("refresh_interval", 12).coerceIn(1, 168)

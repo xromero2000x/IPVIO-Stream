@@ -508,3 +508,5 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T508 | Playlists are kept (T-633): `PlaylistListLogicTest`, `PlaylistStoreWorkTest`, `SecretsLogicTest`, `DriveLogicTest`. The keystore itself is device only: B-953, B-954 | exists; run with Gradle; not device tested |
 | T509 | Category rows newest first (T-634): `RecentSortLogicTest`. Focus and scrolling are device only: B-955 | exists; run with Gradle; not device tested |
 | T510 | "Recently added" without dates (T-635): `AddedOrderLogicTest`. Device steps: B-956 | exists; run with Gradle; not device tested |
+| T511 | Refresh at every start (T-636): `RefreshCalmLogicTest`, `PlaylistRefreshLogicTest`. Device steps: B-957 | exists; run with Gradle; not device tested |
+| T512 | No app updates (T-637): `AppUpdateOffTest`, `SettingsGroupsTest`. Device steps: B-958 | exists; run with Gradle; not device tested |

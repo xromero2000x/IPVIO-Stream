@@ -19,6 +19,11 @@ object RefreshCalmLogic {
     /** Longest wait counted from the end of the stored-list read; then the refresh starts anyway (not while something plays). */
     const val MAX_WAIT_MS = 600_000L
 
+    // T-636: with "at every start" the viewer wants the new titles now: a short wait, so only the first screens go first
+    const val SOON_AFTER_HOME_MS = 8_000L
+    const val SOON_QUIET_MS = 3_000L
+    const val SOON_MAX_WAIT_MS = 60_000L
+
     /** While the refresh runs, a key within this time pauses the next step (download chunk, 2,000-entry guard). */
     const val PAUSE_QUIET_MS = 1_500L
 
@@ -37,13 +42,13 @@ object RefreshCalmLogic {
     /**
      * Whether the waiting refresh may begin. [waitedMs] counts from the end of the stored-list read. Nothing starts while a film
      * or channel plays ([playing]), the cap does not change that: the refresh waits for the end of the playback (the daily
-     * background job and the next start still refresh the list).
+     * background job and the next start still refresh the list). [soon] = the plan is "at every start" (T-636).
      */
-    fun mayStart(nowMs: Long, homeShownAtMs: Long, lastKeyMs: Long, waitedMs: Long, playing: Boolean): Boolean {
+    fun mayStart(nowMs: Long, homeShownAtMs: Long, lastKeyMs: Long, waitedMs: Long, playing: Boolean, soon: Boolean = false): Boolean {
         if (playing) return false
-        if (waitedMs >= MAX_WAIT_MS) return true
-        if (homeShownAtMs <= 0L || nowMs - homeShownAtMs < AFTER_HOME_MS) return false
-        return CalmLogic.isCalm(nowMs, lastKeyMs, QUIET_MS)
+        if (waitedMs >= (if (soon) SOON_MAX_WAIT_MS else MAX_WAIT_MS)) return true
+        if (homeShownAtMs <= 0L || nowMs - homeShownAtMs < (if (soon) SOON_AFTER_HOME_MS else AFTER_HOME_MS)) return false
+        return CalmLogic.isCalm(nowMs, lastKeyMs, if (soon) SOON_QUIET_MS else QUIET_MS)
     }
 
     /**

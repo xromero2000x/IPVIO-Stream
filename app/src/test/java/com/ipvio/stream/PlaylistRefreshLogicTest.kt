@@ -74,4 +74,21 @@ class PlaylistRefreshLogicTest {
     @Test fun onlyScheduledModesNeedTheJob() {
         assertEquals(listOf(false, false, true, true, true, false), listOf(GENERAL, 0, 1, 2, 3, 4).map { PlaylistRefreshLogic.needsJob(Spec(it)) })
     }
+
+    /** T-636 */
+    @Test fun atEveryStartIsTheDefaultAndReplacesOnlyDaily() {
+        assertEquals(0, General.DEFAULT_REFRESH_MODE)
+        assertEquals(listOf(0, 1, 0, 3, 4), (0..4).map { PlaylistRefreshLogic.newDefault(it) })
+    }
+
+    /** T-636 */
+    @Test fun openingTheRunningAppRefreshesOnlyWithAtEveryStartAndAnOlderList() {
+        val now = 10_000_000_000L
+        val min = PlaylistRefreshLogic.RETURN_MIN_MS
+        assertTrue(PlaylistRefreshLogic.dueOnReturn(UpdatePlan(0), now - min, now))
+        assertTrue(PlaylistRefreshLogic.dueOnReturn(UpdatePlan(0), 0L, now))
+        assertTrue(PlaylistRefreshLogic.dueOnReturn(UpdatePlan(0), now + 5_000, now))   // the clock was set back
+        assertFalse(PlaylistRefreshLogic.dueOnReturn(UpdatePlan(0), now - min + 1, now))
+        for (m in 1..4) assertFalse(PlaylistRefreshLogic.dueOnReturn(UpdatePlan(m), 0L, now))
+    }
 }

@@ -70,5 +70,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-631 | `categories-languages` or home page (maintainer picks) | New button on the series page: "Hide episode pictures" / "Show episode pictures", per series and profile |
 | T-630 | guide pages about the TV guide / EPG | The TV guide without data now shows one panel with "Set up guide"; a missing EPG address is a warning in Settings > Live TV & guide |
 | T-628 | `add-playlist`, `channel-not-playing`, `backup-transfer` | A playlist can have its own identifier (User-Agent): "Advanced" when adding, or "Edit playlist"; for providers that accept only a certain one |
+| T-636 | guide pages about playlists | Playlists are refreshed at every start by default |
+| T-637 | `update-fails`, `privacy`, home page | The app no longer looks for updates and has no "Updates" page; new versions are installed by hand |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

@@ -558,6 +558,7 @@ object PlaylistStore {
 
     /** T-318d: the silent refresh is downloading or parsing: [pauseForKeys] sleeps while keys are pressed. */
     @Volatile private var silentRun = false
+    @Volatile private var silentSoon = false   // T-636: the plan of the loading list is "at every start"
     private var pausedMs = 0L
     private var pauses = 0
 
@@ -597,7 +598,7 @@ object PlaylistStore {
 
     /**
      * T-318d: waits for a calm moment before the silent refresh: Home showed its first rows 60 s ago, no key for 20 s, nothing
-     * plays, at most 10 minutes (not while playing). While it waits the list counts as not loading (background jobs, the
+     * plays, at most 10 minutes (not while playing; with "at every start" much shorter, T-636). While it waits the list counts as not loading (background jobs, the
      * spinner and the screen keep-awake follow that). Returns false when a viewer's action took the lock.
      */
     private suspend fun awaitCalmRefresh(): Boolean {
@@ -610,7 +611,7 @@ object PlaylistStore {
             while (true) {
                 if (silentAbort) return false
                 val now = android.os.SystemClock.uptimeMillis()
-                if (RefreshCalmLogic.mayStart(now, StartGate.homeShownAtMs, Calm.lastKeyUptime(), now - t0, AppNav.playing)) break
+                if (RefreshCalmLogic.mayStart(now, StartGate.homeShownAtMs, Calm.lastKeyUptime(), now - t0, AppNav.playing, silentSoon)) break
                 delay(1_000)
             }
         } finally {
@@ -3797,6 +3798,7 @@ object PlaylistStore {
         val silent = RefreshCalmLogic.isSilent(usedCache, startup)
         if (silent) {
             homeSnap = null   // the snapshot is only for an empty list; no need to keep it during a long wait
+            silentSoon = PlaylistRefresh.effective(c, u).mode == 0
             if (!awaitCalmRefresh()) return false
             pausedMs = 0L; pauses = 0
         }

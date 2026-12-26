@@ -57,4 +57,13 @@ class RefreshCalmLogicTest {
         assertEquals("Refresh: silent update started after 75 s", RefreshCalmLogic.startLine(75_400))
         assertEquals("Refresh: silent update paused 3 times for keys, 4.5 s in total", RefreshCalmLogic.endLine(4_500, 3))
     }
+
+    /** T-636: "at every start" waits only for the first screens, but never starts during playback. */
+    @Test fun atEveryStartTheRefreshComesSoon() {
+        assertFalse(RefreshCalmLogic.mayStart(home + 7_000, home, 0L, 7_000, false, soon = true))
+        assertTrue(RefreshCalmLogic.mayStart(home + 8_000, home, 0L, 8_000, false, soon = true))
+        assertFalse(RefreshCalmLogic.mayStart(home + 20_000, home, home + 18_000, 20_000, false, soon = true))
+        assertTrue(RefreshCalmLogic.mayStart(home + 60_000, home, home + 59_900, 60_000, false, soon = true))   // keys all the time
+        assertFalse(RefreshCalmLogic.mayStart(home + 90_000, home, 0L, 90_000, true, soon = true))
+    }
 }

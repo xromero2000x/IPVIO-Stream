@@ -36,6 +36,16 @@ object PlaylistRefreshLogic {
     fun plan(s: Spec, general: UpdatePlan): UpdatePlan =
         if (s.mode == GENERAL) general else UpdatePlan(s.mode, s.intervalH, s.hour, s.minute, s.dow)
 
+    /** T-636: the mode after the default changed: "daily" (2, the old default) becomes "at every start" (0), the rest stays. */
+    fun newDefault(stored: Int): Int = if (stored == 2) 0 else stored
+
+    /** T-636: a list younger than this is not loaded again when the viewer comes back to the running app. */
+    const val RETURN_MIN_MS = 30 * 60_000L
+
+    /** T-636: refresh when the running app is opened again? Only for "at every start"; the other plans have their own times. */
+    fun dueOnReturn(plan: UpdatePlan, lastMs: Long, nowMs: Long): Boolean =
+        plan.mode == 0 && (nowMs < lastMs || nowMs - lastMs >= RETURN_MIN_MS)
+
     /** Does the background job have to wake up for this list? (every X hours, daily, weekly) */
     fun needsJob(s: Spec) = s.mode in 1..3
 

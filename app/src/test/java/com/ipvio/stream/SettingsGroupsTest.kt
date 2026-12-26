@@ -9,13 +9,13 @@ class SettingsGroupsTest {
     private val all = SettingsGroups.GROUPS.flatMap { it.second } + SettingsGroups.FOOTER
 
     @Test fun everyPageAppearsExactlyOnce() {
-        assertEquals((0..26).toList(), all.sorted())
+        assertEquals((0..26).toList() - SettingsNav.UPDATES, all.sorted())   // T-637: no Updates
     }
 
     @Test fun groupsFitOneScreenGrid() {
         assertTrue(SettingsGroups.GROUPS.size <= 5)
-        // T-492: three columns of five and two of four, so the free places are beside each other at the bottom right
-        assertEquals(listOf(5, 5, 5, 4, 4), SettingsGroups.GROUPS.map { it.second.size })
+        // T-637: System has four since the Updates tile is gone
+        assertEquals(listOf(4, 5, 5, 4, 4), SettingsGroups.GROUPS.map { it.second.size })
     }
 
     @Test fun discoverPageIsInTheGrid() {
@@ -50,17 +50,15 @@ class SettingsGroupsTest {
     }
 
     // T-492
-    @Test fun downloadsAndUpdatesAreTilesAtTheEndOfTheList() {
+    @Test fun downloadsIsATileAndThePageNumbersStay() {
         assertEquals(listOf("Downloads", "Updates"), CATS.takeLast(2).map { it.title })
         assertEquals("Downloads", CATS[SettingsNav.DOWNLOADS].title)
         assertEquals("Updates", CATS[SettingsNav.UPDATES].title)
-        assertTrue(SettingsNav.UPDATES in SettingsGroups.GROUPS.first { it.first == "System" }.second)
         assertTrue(SettingsNav.DOWNLOADS in SettingsGroups.GROUPS.first { it.first == "Inhalte" }.second)
     }
 
-    @Test fun searchFindsDownloadAndUpdateSettingsOnTheirPages() {
+    @Test fun searchFindsDownloadSettingsOnTheirPage() {
         val page = SETTING_HITS.associate { it.label to it.page }
-        assertEquals(SettingsNav.UPDATES, page["Update-Prüfung"])
         assertEquals(SettingsNav.DOWNLOADS, page["Nur im WLAN laden"])
         assertEquals(SettingsNav.DOWNLOADS, page["Speicherort der Downloads"])
     }

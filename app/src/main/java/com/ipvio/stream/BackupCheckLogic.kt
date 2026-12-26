@@ -30,7 +30,7 @@ object BackupCheckLogic {
             flags(
                 "auto_start", "resume_live", "resume_vod", "watch_next", "recommend_row", "confirm_exit",
                 "keep_awake_browse_on_v1", "keep_awake_browse", "trailer_preview", "trailer_home", "home_classic",
-                "home_tiles", "vod_cats", "bundle_live", "refresh_daily_v2", "show_clock", "sport_live", "parental_hide",
+                "home_tiles", "vod_cats", "bundle_live", "refresh_daily_v2", "refresh_start_v3", "show_clock", "sport_live", "parental_hide",
                 "parental_home_hide",
             ) +
             ints(

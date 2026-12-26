@@ -2,6 +2,9 @@ package com.ipvio.stream
 
 /** Timing rules for the first seconds after a cold start (T-047). Pure logic, no Android imports, covered by JVM tests. */
 object StartupLogic {
+    /** T-636: the first screens come first when the running app is opened again; then the refresh. */
+    const val RETURN_REFRESH_DELAY_MS = 5_000L
+
     /** Wait before the archive details of an Xtream server are fetched (they are only needed for catch-up). */
     const val CATCHUP_DELAY_MS = 5_000L
 

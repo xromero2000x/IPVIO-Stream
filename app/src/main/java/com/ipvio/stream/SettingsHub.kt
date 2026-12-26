@@ -167,9 +167,6 @@ internal val SETTING_HITS = listOf(
     SettingHit("Einfacher Modus", StudioLogic.BOOMER, "boomer senioren eltern großeltern große kacheln"),
     SettingHit("Sports Hub", 18, "sport liga"),
     SettingHit("Sports Hub anpassen", 18, "sport reiter abschnitte dichte reihenfolge übersicht start-reiter anpassen", SPORT_STUDIO_ROW),
-    SettingHit("Update-Prüfung", SettingsNav.UPDATES, "update version"),
-    SettingHit("Automatisch nach Updates suchen", SettingsNav.UPDATES, "update glocke"),
-    SettingHit("Eigene Update-Adresse", SettingsNav.UPDATES, "update adresse github"),
     SettingHit("Speicherort der Downloads", SettingsNav.DOWNLOADS, "download sd karte usb speicher"),
     SettingHit("Automatisch löschen", SettingsNav.DOWNLOADS, "download aufräumen tage"),
     SettingHit("Nur im WLAN laden", SettingsNav.DOWNLOADS, "download wifi mobile daten"),
@@ -211,14 +208,14 @@ object SettingsNav {
 
 /**
  * Groups of the settings overview (B-125). Each entry is the index into [CATS], which is also the page number,
- * so moving a tile between groups never changes a page. Every index 0..26 appears exactly once.
+ * so moving a tile between groups never changes a page. Every index 0..26 appears exactly once, but for Updates (T-637: off).
  */
 internal object SettingsGroups {
     /** Heading and tile indices, in display order. */
     val GROUPS: List<Pair<String, List<Int>>> = listOf(
         // T-376: System first, Appearance last (maintainer decision)
         // T-492: Updates in System, Downloads beside Memory in Content; Import & Trakt moved to Account, so that the rows are even
-        "System" to listOf(0, 1, SettingsNav.BACKUP, SettingsNav.UPDATES, 14), // General, Language & Region, Backup, Updates, Diagnostics
+        "System" to listOf(0, 1, SettingsNav.BACKUP, 14), // General, Language & Region, Backup, Diagnostics (T-637: no Updates)
         "Konto" to listOf(10, 11, 12, 15, 22),          // Profiles, API keys, Parental control, Import & Trakt, Discover (T-275d)
         "Inhalte" to listOf(7, 9, SettingsNav.DOWNLOADS, 13, 18), // Genres & categories, Playlists, Downloads, Memory, Sports Hub
         "Wiedergabe" to listOf(5, 6, 8, 16),            // Player, Audio & subtitles, Live TV & guide, Boomer Mode
@@ -437,7 +434,7 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
                 SettingsNav.SPORT -> SportSettingsPage(ctx)
                 19 -> AboutPage(ctx) { go(SettingsNav.UPDATES) }
                 SettingsNav.DOWNLOADS -> DownloadsSettings(ctx)
-                SettingsNav.UPDATES -> UpdatePage(ctx)
+                SettingsNav.UPDATES -> if (AppUpdate.ENABLED) UpdatePage(ctx)
                 SettingsNav.RESET_ALL -> ResetAllPage(ctx)
                 SettingsNav.RESET_ALL + 1 -> DonateSection(ctx)
                 SettingsNav.DISCOVER -> DiscoverSettingsPage(ctx)
@@ -2205,7 +2202,7 @@ private fun AboutPage(ctx: Context, openUpdates: () -> Unit) {
         }
     }
     // T-492: updates have their own page; one row leads there and names a found update
-    ListButton(listOfNotNull(Lang.tr("Updates"), updateNote()).joinToString("  ·  "), Modifier.fillMaxWidth().widthIn(max = settingsMetrics().rowMaxWidth.dp), onClick = openUpdates)
+    if (AppUpdate.ENABLED) ListButton(listOfNotNull(Lang.tr("Updates"), updateNote()).joinToString("  ·  "), Modifier.fillMaxWidth().widthIn(max = settingsMetrics().rowMaxWidth.dp), onClick = openUpdates)
 }
 
 /** "New: version X" when an update was found (T-492, tile and About page), else null. */

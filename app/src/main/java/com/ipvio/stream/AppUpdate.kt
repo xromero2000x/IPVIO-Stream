@@ -42,6 +42,13 @@ data class UpdateInfo(
  * key (see docs/RELEASE.md). Otherwise Android rejects the installation.
  */
 object AppUpdate {
+    /**
+     * T-637: the app neither looks for new versions of itself nor offers them (decision of this repository's owner). One switch: off means no
+     * request, no window, no bell entry, no settings page. The install permission is gone from the manifest too; it has to come
+     * back (`REQUEST_INSTALL_PACKAGES`) when this is ever switched on again.
+     */
+    const val ENABLED = false
+
     /** Built-in fallback address: the GitHub API of the latest release of the project. */
     const val DEFAULT_URL = "https://api.github.com/repos/Emrodev/IPVIO-Stream/releases/latest"
 
@@ -77,7 +84,7 @@ object AppUpdate {
     fun currentName(c: Context): String = runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull() ?: ""
 
     /** Returns null if the installed version is current. */
-    suspend fun check(c: Context): Result<UpdateInfo?> = withContext(Dispatchers.IO) {
+    suspend fun check(c: Context): Result<UpdateInfo?> = if (!ENABLED) Result.success(null) else withContext(Dispatchers.IO) {
         runCatching {
             val u = url(c)
             if (u.isBlank()) error("Keine Update-Adresse eingetragen")
@@ -137,7 +144,7 @@ object AppUpdate {
 
     /** At start: check silently at most once a day. Errors (no network, GitHub unreachable) stay invisible. */
     suspend fun autoCheck(c: Context) {
-        if (!auto(c)) return
+        if (!ENABLED || !auto(c)) return
         if (!UpdateLogic.due(prefs(c).getLong("last", 0L), System.currentTimeMillis())) {
             // Remember a known update so the bell keeps showing it after a restart
             restore(c); return
@@ -150,6 +157,8 @@ object AppUpdate {
      * At most every 10 minutes, so quick restarts do not use up GitHub's request limit. Errors stay invisible.
      */
     suspend fun startCheck(c: Context) {
+        // T-637: an update downloaded by an earlier version is of no use any more
+        if (!ENABLED) { withContext(Dispatchers.IO) { runCatching { downloadFile(c).delete() } }; return }
         withContext(Dispatchers.IO) { runCatching { dropInstalledDownload(c) } }
         if (!auto(c)) return
         val now = System.currentTimeMillis()
@@ -199,6 +208,7 @@ object AppUpdate {
 
     /** Download and open the installer; [status] gets progress and result as text. */
     suspend fun downloadAndInstall(c: Context, u: UpdateInfo, status: (String) -> Unit) {
+        if (!ENABLED) return
         download(c, u) { p -> status(if (p >= 0) "Lade … $p %" else "Lade …") }
             .onSuccess { f ->
                 // T-015: the installer opens only for a file that passed the checks (package, version, signer).

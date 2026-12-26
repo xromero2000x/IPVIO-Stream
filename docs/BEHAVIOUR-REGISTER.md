@@ -619,6 +619,8 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 
 ### B-059 A playlist that was just loaded is not loaded again at the next start (T-108, E32)
 
+_Holds for every plan but "At every start", which is the default since T-636 (B-957)._
+
 - Expected: after a playlist was added or reloaded by hand, closing and opening the app shows the stored list and does not download or read it again until its next planned update (Settings > Playlists > update plan; daily by default). The start's own update and the background job work as before.
 - Marker: `runCatching { PlaylistRefresh.markFor(c, u) }` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
 - Test steps: clear the test app's data, add a playlist and wait until it is loaded; close the app completely and open it again: no loading screen and, in Settings > Diagnostics > Log, no new "download: …" line after the start (only "Speed S1 …"). Then Settings > Playlists > reload: one download; close and open again: no download.
@@ -1522,6 +1524,8 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 
 ### B-167 Updates are optional: no update window during playback, no required updates (T-175, issue #255)
 
+_Switched off by T-637 (B-958); applies only while `AppUpdate.ENABLED` is true._
+
 - Expected: the start dialog "Update available" does not open while a channel, movie or episode is open in the player; it appears after the player is closed (unless "Later" was chosen). "Later" is always offered: the `mandatory` and `minSupportedCode` fields of update.json are still read but not honoured (`UpdateLogic.HONOUR_REQUIRED = false`), so no update is required. The bell entry, "Check for updates now" in Settings > Updates, SHA-256 and signer checks are unchanged.
 - Marker: `UpdateLogic.promptVisible(true, AppUpdate.promptDismissed, AppUpdate.playbackActive)` in `app/src/main/java/com/ipvio/stream/UpdatePrompt.kt`
 - Marker: `AppUpdate.playbackActive = playing != null` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
@@ -1620,6 +1624,8 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 - Status: not device tested. Unverified: a short live picture may show before the archive show starts.
 
 ### B-185 Update install: the status text says what happened (T-180, issue #204)
+
+_Switched off by T-637 (B-958); applies only while `AppUpdate.ENABLED` is true._
 
 - Expected: after the download, the status line of the update (start dialog, bell, Settings > Updates) shows "Installation started" only when the system installer was opened; "Allow the app "Install apps" once, then try again." when the permission is missing (the unknown-sources settings page opens); "The installer could not be opened. Install the update by hand (see the FAQ on GitHub)." when neither the installer nor the settings page could be opened. The log (tag IPVIO-UPD) records `canRequestPackageInstalls`, the API level and the result. Download, SHA-256, signer checks and the installer intent are unchanged.
 - Marker: `fun installResult(canInstall: Boolean, launched: Boolean, settingsOpened: Boolean)` in `app/src/main/java/com/ipvio/stream/Round17Logic.kt`
@@ -3006,6 +3012,8 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-331 The daily playlist refresh waits for a calm moment and pauses on keys (T-318d)
 
+_With the plan "At every start" (the default since T-636) the wait is 8 s after Home and 3 s without a key, at most 60 s (B-957). The times below are those of the other plans._
+
 - Expected: when the app starts with a stored list on screen and the playlist is due for its refresh, the silent update no longer starts 4 seconds later. It starts at the earliest 60 s after Home showed its first rows, only after 20 s without a key, and never while a film or channel plays (it waits for the end of the playback). If Home never shows, it starts after 10 minutes at the latest (not while playing). While the update downloads, parses and writes the database, it pauses as long as a key was pressed in the last 1.5 s (one pause at most 10 s, all pauses together at most 3 minutes, then it runs on). While it waits the list does not count as loading (no spinner; the background jobs of B-330 are not held back by it). Reload by hand, adding, switching and removing a playlist start at once and are not paused: a waiting silent update gives way to them (the daily refresh is then done by the next start). Nothing else changes: B-163 (a failed update does not count as the day's refresh) and T-303 (an unchanged list is not parsed or written again) hold. Diagnostics: "Refresh: silent update started after N s" and "Refresh: silent update paused N times for keys, N s in total". Test builds only: `am start ... --ez refresh_due true` marks the refresh as due.
 - Marker: `fun mayStart(nowMs: Long, homeShownAtMs: Long` in `app/src/main/java/com/ipvio/stream/RefreshCalmLogic.kt`
 - Marker: `fun pauseStepMs(` in `app/src/main/java/com/ipvio/stream/RefreshCalmLogic.kt`
@@ -3797,7 +3805,7 @@ _Look superseded by B-621 (T-387: shared panel, key look, 35 percent dim); rows,
 ### B-425 Settings overview: System first, Backup tile, Diagnostics in the footer (T-376a)
 
 - Expected: the Settings overview shows the groups left to right in this order: "System" (General, Language & region, Memory, Backup), "Account" (Profiles, API keys, Parental controls, Discover), "Content" (Genres & categories, Playlists, Import & Trakt, Sports Hub), "Playback" (Player, Audio & subtitles, Live TV & guide, Simple Mode), "Appearance" (View, Design and color, Customize home, Menu). The footer below holds About IPVIO Stream, Diagnostics and Reset all on the left and Donate alone at the bottom right. Everything fits on one screen without scrolling. The focus starts on "General". The Backup tile has the subtitle "Google Drive, phone, file" and opens the backup page (the same content as before, now its own page). Memory has the tabs Cache and History (no Backup tab). The settings search finds "Backup", "Restore backup" and "Google Drive" on the Backup page. Since T-492 (B-660) the groups and tiles differ, see there. Page numbers 0..22 are unchanged, Backup is page 23. Since T-475 "Diagnostics" is a tile of "System" and the small buttons at the bottom right are Reset all, Donate and About; since T-481 (B-628) "Help" (page 24) stands before them.
-- Marker: `"System" to listOf(0, 1, SettingsNav.BACKUP, SettingsNav.UPDATES, 14)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Marker: `"System" to listOf(0, 1, SettingsNav.BACKUP, 14)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Marker: `val FOOTER: List<Int> get() = listOf(SettingsNav.HELP, RESET, DONATE, 19)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Marker: `const val FIRST = 0` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Marker: `SettingsNav.BACKUP -> BackupPage(ctx)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
@@ -4932,9 +4940,11 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-660 Downloads and Updates have their own settings tiles (T-492)
 
+_Since T-637 there is no "Updates" tile, page or row in About (B-958). The rest holds._
+
 - Expected: the Settings overview has the tiles "Downloads" and "Updates". Groups: "System" (General, Language & region, Backup, Updates, Diagnostics), "Account" (Profiles, API keys, Parental controls, Import & Trakt, Discover), "Content" (Genres & categories, Playlists, Downloads, Memory, Sports Hub), "Playback" and "Appearance" with four tiles each; the small buttons Help, Reset all, Donate and About stand in a line of their own below the grid, at the right. "Downloads" holds download location, delete automatically, only on Wi-Fi and the list. "Updates" holds the installed version, check now, download and install, the automatic check and the own address; a failed check is shown in the warning colour. A found update replaces the text of the "Updates" tile with "New: version X" and a dot. Memory has no Downloads tab and About no update block; each has one row that leads to the new page. The Downloads page of the menu has a "Settings" button that opens Settings > Downloads. The settings search finds the download and update settings on their pages. The page numbers 0..24 are unchanged; Downloads is 25, Updates is 26.
 - Marker: `const val DOWNLOADS = 25` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
-- Marker: `SettingsNav.UPDATES -> UpdatePage(ctx)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Marker: `SettingsNav.UPDATES -> if (AppUpdate.ENABLED) UpdatePage(ctx)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Marker: `SettingsNav.openPage = SettingsNav.DOWNLOADS; onTab(MenuLogic.SETTINGS)` in `app/src/main/java/com/ipvio/stream/DownloadUi.kt`
 - Test steps (**not device tested**, TV and phone): 1. Open Settings: both tiles are there, all tiles have one size, the small buttons are below the grid. 2. Downloads: change "Delete automatically", press Back: the cursor is on the Downloads tile. 3. Menu > Downloads > "Settings": the same page opens. 4. Settings > Memory and Settings > About: the row leads to the new page, Back goes to the overview. 5. Updates > "Check for updates now": current version, a newer one (tile shows "New: version X") and without network.
 - Status: **not device tested**. Checked in pictures of the real code; JVM `SettingsGroupsTest`, `SettingsSearchIndexTest`, `DictT492Test`.
@@ -6566,3 +6576,21 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `AddedOrderLogic.of(attr(e.info, "added"), e.url).let { if (it > acc.added) acc.added = it }` in `app/src/main/java/com/ipvio/stream/Models.kt`
 - Test steps (**not device tested**): 1. Add an Xtream list as an M3U file. Movies: "Recently added" and the category rows start with the latest titles. 2. Series: a series with a new episode is in front. 3. The same login added by its address: the order by the provider's date as before. 4. An M3U list of another kind: unchanged.
 - Status: **not device tested**. JVM `AddedOrderLogicTest`.
+
+### B-957 The playlist is refreshed at every start (T-636)
+
+- Expected: Settings > Playlists > "Refresh playlist" is "At every start" on a new installation. An existing "Daily" (the old default) changes to it once per profile; every other choice stays, and "Daily" chosen again later stays too. At the start the stored list shows at once; the refresh begins 8 s after Home showed its first rows and 3 s after the last key, at most 60 s later, never during playback, and pauses for keys (B-331). An unchanged list file is not read or written again (T-303). When the running app is opened again (Home key, app switch, standby), the list is refreshed 5 s later, or after the playback, if its last refresh is 30 minutes old. A playlist with its own plan keeps it. A playlist added as a file has no server to ask.
+- Marker: `const val DEFAULT_REFRESH_MODE = 0` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Marker: `if (!p.getBoolean("refresh_start_v3", false)) {` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Marker: `PlaylistRefreshLogic.dueOnReturn(` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `silentSoon = PlaylistRefresh.effective(c, u).mode == 0` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Test steps (**not device tested**): 1. Update over a version with "Daily": the setting shows "At every start". 2. Close the app completely and open it: the stored list shows at once, Diagnostics has "Refresh: silent update started after N s" with N well below 60. 3. Start a film at once: no refresh until it ends. 4. Home key, wait more than 30 minutes, open the app: Diagnostics has "Refresh: the app was opened again"; the same after standby. 5. Home key and back within 30 minutes: no download. 6. Choose "Daily", restart twice: it stays. 7. No network at the start: the stored list stays. 8. Fire TV stick, large list: moving through Home during the refresh.
+- Status: **not device tested**. JVM `RefreshCalmLogicTest`, `PlaylistRefreshLogicTest`.
+
+### B-958 The app does not update itself (T-637)
+
+- Expected: the app never asks for a new version of itself and never shows one: no window at the start, no entry or red dot in the bell for it, no "Updates" tile, search result or row in About, and no "What's new" window after installing another version. It has no permission to install apps. A downloaded update of an earlier version is removed at the start. New versions are installed by hand. The refresh of playlists is not affected (B-957).
+- Marker: `const val ENABLED = false` in `app/src/main/java/com/ipvio/stream/AppUpdate.kt`
+- Marker: `if (AppUpdate.ENABLED && BoomerLogic.allows(BoomerLogic.Notice.UPDATE, Boomer.enabled)) UpdatePromptHost()` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Test steps (**not device tested**): 1. Install over an older version, open the app, wait a minute: no window about an update or about news. 2. The bell shows only episodes and reminders. 3. Settings: no "Updates" tile; System has four tiles and the cursor moves through the grid as before; a search for "update" shows no app update setting. 4. About: no "Updates" row. 5. Android's app settings: "Install unknown apps" does not list the app.
+- Status: **not device tested**. JVM `AppUpdateOffTest`, `SettingsGroupsTest`.

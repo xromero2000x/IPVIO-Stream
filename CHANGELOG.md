@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Playlists are refreshed at every start by default. "Daily", the old default, changes to it once; other choices stay. The refresh begins
+  soon after the first screens, and also when the app was still in memory and is opened again after 30 minutes or more (T-636). Not device
+  tested.
+- Removed: the app no longer looks for updates of itself. No window, no bell entry, no "Updates" page and no "What's new" window. The
+  permission to install apps is gone. New versions are installed by hand (T-637). Not device tested.
 - "Recently added" also works for Xtream lists without dates, for example a list saved as an M3U file: the provider's running number of each
   movie and episode is used instead. Before, the order of the file counted. A series moves up when it gets a new episode. The playlist must
   be loaded again once (T-635). Not device tested.
