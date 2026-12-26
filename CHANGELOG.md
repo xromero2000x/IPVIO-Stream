@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The big picture at the top shows only the latest additions (T-642): the titles of the rows "Recently added", on Home movies and series in
+  turn. Trending titles are no longer in it; the row "Top 10 · Trending" stays. Not device tested.
 - The title stands under every movie and series poster (T-640): Home, Movies, Series, categories, "All Movies" and "All Series", the cinema
   view, Favorites, My list and the history. Up to two lines, below them the language mark and the year ("FR · 2023") instead of "FR ★" and
   "- 2023" in the name. On Home the selected row stands a little higher, so the

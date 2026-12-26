@@ -89,16 +89,20 @@ object HomeSnapshotLogic {
     fun writeWanted(listEmpty: Boolean, partial: Boolean, sources: Int, sublist: Boolean, areaFiltered: Boolean): Boolean =
         !listEmpty && !partial && writeAllowed(sources, sublist, areaFiltered)
 
+    /** T-642: so many of the latest additions are looked at for the big picture; it shows the first ones with a picture. */
+    const val HERO_NEW = 24
+
     /**
-     * T-338: the candidates of the big picture on the home page (tab 0): the newest trending titles, then the newest movies and
-     * series. One function for the page and for the snapshot, so a snapshot written on another tab holds the same entries the
-     * home page would show. [trend], [rowMovies] and [rowSeries] are the lists as the home page has them.
+     * T-338: the candidates of the big picture on the home page (tab 0). One function for the page and for the snapshot, so a
+     * snapshot written on another tab holds the same entries the home page would show. T-642: only the latest additions, from
+     * the rows "Recently added" ([newMovies], [newSeries], newest first): a movie, a series, a movie, ... No trending titles.
      */
-    fun <T> heroCandidates(trend: List<T>, rowMovies: List<T>, rowSeries: List<T>, id: (T) -> String): List<T> {
-        val out = ArrayList<T>(8 + 25 + 15)
-        out.addAll(trend.take(8))
-        out.addAll(rowMovies.takeLast(25).reversed())
-        out.addAll(rowSeries.takeLast(15).reversed())
+    fun <T> heroCandidates(newMovies: List<T>, newSeries: List<T>, id: (T) -> String): List<T> {
+        val out = ArrayList<T>(HERO_NEW)
+        for (i in 0 until HERO_NEW / 2) {
+            newMovies.getOrNull(i)?.let { out.add(it) }
+            newSeries.getOrNull(i)?.let { out.add(it) }
+        }
         val seen = HashSet<String>()
         return out.filter { seen.add(id(it)) }
     }

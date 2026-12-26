@@ -2638,7 +2638,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-291 Stored trending list; the big picture keeps its titles (T-285e)
 
-- Expected: the trending titles ("Top 10 today" and the first titles of the big picture) come from the list stored on the device (`trending_v1.txt`, at most 7 days old) at the first frame of the home page; when it is older than 6 hours it is fetched again once per app start, 15 s after the start, not while the player is open, and used at the next start. While the app runs the trending list does not change. The big picture keeps the titles it shows when its candidate list changes (the whole list replaces the cached rows) as long as they are all still candidates of the same tab, and only adds missing ones; otherwise its old titles stay until the first new one is found. Titles the stored cover index knows are taken first (no network).
+- Expected: the trending titles ("Top 10 today"; no longer in the big picture since T-642, B-964) come from the list stored on the device (`trending_v1.txt`, at most 7 days old) at the first frame of the home page; when it is older than 6 hours it is fetched again once per app start, 15 s after the start, not while the player is open, and used at the next start. While the app runs the trending list does not change. The big picture keeps the titles it shows when its candidate list changes (the whole list replaces the cached rows) as long as they are all still candidates of the same tab, and only adds missing ones; otherwise its old titles stay until the first new one is found. Titles the stored cover index knows are taken first (no network).
 - Marker: `fun claimRefresh(): Boolean = MetaRepo.enabled() && cache != null &&` in `app/src/main/java/com/ipvio/stream/Trending.kt`
 - Marker: `var trend by remember { mutableStateOf(HomeVer.trend.ifEmpty { Trending.known().also { HomeVer.trend = it } }) }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Marker: `val kept = TrendingLogic.keepHero(ready.map { it.id }, ids, HeroCache.shownTab == tab).mapNotNull { byId[it] }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
@@ -3481,7 +3481,7 @@ _Look superseded by B-621 (T-387: shared panel, key look, 35 percent dim); rows,
 
 - Expected: after a playlist is loaded or reloaded (one playlist, no sublist, no area filter), the home snapshot (B-289) is written about 5 s after the full list is shown and the user was idle for 8 s, on every tab (Home, Movies, Series, Live TV, Sports, ...), not only on Home. It holds the same entries Home would show (big picture candidates, rows, live channels, personal rows). File name and format are unchanged; each profile writes its own file (`_p<ID>`). The next cold start shows the Home rows from the snapshot (log "titles (snapshot)") even when the app was left on another tab. Nothing changes on screen.
 - Marker: `fun writeWanted(listEmpty: Boolean, partial: Boolean, sources: Int, sublist: Boolean, areaFiltered: Boolean): Boolean` in `app/src/main/java/com/ipvio/stream/HomeSnapshotLogic.kt`
-- Marker: `fun <T> heroCandidates(trend: List<T>, rowMovies: List<T>, rowSeries: List<T>, id: (T) -> String): List<T>` in `app/src/main/java/com/ipvio/stream/HomeSnapshotLogic.kt`
+- Marker: `fun <T> heroCandidates(newMovies: List<T>, newSeries: List<T>, id: (T) -> String): List<T>` in `app/src/main/java/com/ipvio/stream/HomeSnapshotLogic.kt`
 - Marker: `if (!HomeSnapshotLogic.writeWanted(all.isEmpty(), data.partial,` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Test steps (Fire TV stick with the large playlist, **not device tested**): 1. Load or reload the playlist and switch to the Sports tab (or any tab other than Home) for a minute without pressing keys for the last 10 s. 2. Force stop the app and start it: the log shows "titles (snapshot)" and the Home rows appear in about 10 s, not 35 s. 3. Same while staying on Home: unchanged. 4. With two profiles: load in each; each profile gets its own snapshot and shows its own rows. 5. With two playlists or a sublist: no snapshot is written, start as before. 6. Run `perf-run.sh` with the debug APK of the merge commit; the expected times are **not measured**.
 - Status: **not device tested**. JVM `HomeSnapshotLogicTest` 35/35 (6 new) run with kotlinc 2.0.21; `HomeScreen.kt` compiled by CI only.
@@ -6640,3 +6640,11 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `symbolMark(t)?.let` in `app/src/main/java/com/ipvio/stream/MatchLogic.kt`
 - Test steps (**not device tested**, needs a TMDB key): 1. Movies with "FR ★" names: posters and descriptions fit the titles, also for remakes. 2. Restart: the posters are there at once and are not all searched again (Diagnostics, "Genre detection start").
 - Status: **not device tested**. JVM `MatchLogicTest`; no real TMDB answer was checked.
+
+### B-964 The big picture shows only the latest additions (T-642)
+
+- Expected: the slideshow at the top shows up to 6 titles from the rows "Recently added": on Home movies and series in turn, on Movies only movies, on Series only series, in the Anime and Kids hubs the hub's own latest titles. No trending titles; the row "Top 10 · Trending" stays. Of the 24 latest titles the ones with a stored picture come first; titles without a wide picture are left out.
+- Marker: `1 -> newMovies.take(HomeSnapshotLogic.HERO_NEW)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `HomeSnapshotLogic.heroCandidates(newMovies, newSeries) { it.id }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Test steps (**not device tested**, Fire TV): 1. Home: every title of the slideshow is among the first titles of "Recently added · Movies" or "Recently added · Series". 2. Movies, then Series: only titles of that kind. 3. Restart: the picture is there with the first rows and does not switch to another title at once.
+- Status: **not device tested**. JVM `HomeSnapshotLogicTest`.
