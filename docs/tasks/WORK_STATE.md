@@ -1,3 +1,8 @@
+## UPDATE 2026-12-26 - Audit: movies stop after a jump forward, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/vod-seek-2026-12-26.md`: VS-01 to VS-08, not reproduced. **No app code changed.** The proposal (T-646) touches the player core and waits for
+  the approval of the repository owner. T-645 is in `main`. Next free: T-646, B-968, TESTING T522.
+
 ## UPDATE 2026-12-26 - T-645 categories asked for during the load, branch `claude/vigilant-sagan-xy0u0z`
 
 - Done, asked for by the repository owner: `T-645-hold-categories.md` (B-967, TESTING T521), fixes GA-02. **Not device tested**, no pull request yet.
