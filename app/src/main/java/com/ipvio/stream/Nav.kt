@@ -121,7 +121,8 @@ object AppNav {
     var openCatsSignal by androidx.compose.runtime.mutableIntStateOf(0)
     /**
      * W-002: set when the movie or series area was chosen in the menu and Settings > General > "Movies and series straight
-     * to the categories" is on. The area opens its categories screen as soon as its data is ready (consumed once).
+     * to the categories" is on. The area opens its categories screen as soon as its data is ready (consumed once, held until
+     * then: T-645).
      */
     var pendingVodCats by androidx.compose.runtime.mutableIntStateOf(-1)
     /** Same for the "All movies" grid (consumed by the movie area). */

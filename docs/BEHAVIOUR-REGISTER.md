@@ -6666,3 +6666,11 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `const val LIVE_GENRES = false` in `app/src/main/java/com/ipvio/stream/ViewDefaultsLogic.kt`
 - Test steps (**not device tested**, Fire TV): 1. Fresh install, Live TV: only the provider's categories. 2. Quick settings of Live TV: switch the genre categories on, they appear; restart: they stay.
 - Status: **not device tested**. JVM `ViewDefaultsLogicTest`.
+
+### B-967 Categories asked for during the load open afterwards (T-645)
+
+- Expected: with "Movies and series straight to categories" on, Movies or Series chosen in the menu while the playlist still loads opens the categories by itself once the titles are there, without a second press. The same goes for the "Categories" button of the area. Another menu entry chosen meanwhile replaces the request: no categories page opens over it.
+- Marker: `HomeSnapshotLogic.openPendingCategories(AppNav.pendingVodCats` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `if (AppNav.pendingVodCats == tab) { AppNav.pendingVodCats = -1; onCategories(req) }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Test steps (**not device tested**, Fire TV): 1. Close the app completely, open it and choose Movies at once: the categories open by themselves. 2. The same with Series. 3. Again, Movies and right away Live TV: Live TV stays. 4. After the load, Movies: the categories open as before; Back shows the start page of the area and does not open them again.
+- Status: **not device tested**. JVM `HomeSnapshotLogicTest`.

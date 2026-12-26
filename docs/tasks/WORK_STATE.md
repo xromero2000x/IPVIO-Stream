@@ -1,3 +1,8 @@
+## UPDATE 2026-12-26 - T-645 categories asked for during the load, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done, asked for by the repository owner: `T-645-hold-categories.md` (B-967, TESTING T521), fixes GA-02. **Not device tested**, no pull request yet.
+  Next recommended: PX-08 and PX-09. Next free: T-646, B-968, TESTING T522.
+
 ## UPDATE 2026-12-26 - Audit: what is still weak in the app, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/audit/general-2026-12-26.md`: findings GA-01 to GA-11 and the PX points still open. **No app code changed**, nothing ordered yet. Recommended first:

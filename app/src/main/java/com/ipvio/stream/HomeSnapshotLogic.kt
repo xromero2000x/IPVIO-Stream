@@ -164,4 +164,11 @@ object HomeSnapshotLogic {
 
     /** T-287: the categories page lists the categories of the database; with only the snapshot it needs the database. */
     fun categoriesAllowed(partial: Boolean, dbReady: Boolean): Boolean = !partial || dbReady
+
+    /**
+     * T-645: open the categories asked for ([pending] = the area, 1 movies or 2 series, -1 = none) now? Only on that area, with its
+     * titles there and when the page may open. Otherwise the request stays held, so it is not lost while the playlist loads.
+     */
+    fun openPendingCategories(pending: Int, tab: Int, hasTitles: Boolean, partial: Boolean, dbReady: Boolean): Boolean =
+        pending == tab && tab in 1..2 && hasTitles && categoriesAllowed(partial, dbReady)
 }

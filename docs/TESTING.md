@@ -518,3 +518,4 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T518 | Big picture from the latest additions (T-642): `HomeSnapshotLogicTest`. Device steps: B-964 | exists; run with Gradle; not device tested |
 | T519 | Defaults grid, categories, menu text (T-643): `ViewDefaultsLogicTest`, `StyleLogicTest`. Device steps: B-965 | exists; run with Gradle; not device tested |
 | T520 | Live TV without genre categories by default (T-644): `ViewDefaultsLogicTest`. Device steps: B-966 | exists; run with Gradle; not device tested |
+| T521 | Categories asked for during the load (T-645): `HomeSnapshotLogicTest`. Device steps: B-967 | exists; run with Gradle; not device tested |
