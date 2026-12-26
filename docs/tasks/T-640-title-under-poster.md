@@ -22,8 +22,8 @@ Two more texts per card while scrolling, not measured on a device.
 CHANGELOG, DESIGN, BEHAVIOUR-REGISTER B-962, TESTING T516, WEBSITE.
 
 ## Test results
-Cloud container, JDK 25, 26 Dec 2026: `testDebugUnitTest assembleDebug` successful, 4,777 tests, 0 failed, 3 skipped (run before a last small
-rewording of one condition in `Meta.kt`). behaviour-check, ui-check, focus-check, untranslated-check and protected-check clean. Pictures of the real app code
+Cloud container, JDK 25, 26 Dec 2026: `testDebugUnitTest assembleDebug` successful, 4,777 tests, 0 failed, 3 skipped;
+bench build successful. behaviour-check, ui-check, focus-check, untranslated-check and protected-check clean. Pictures of the real app code
 (Robolectric) of Home, Favorites, grid, cinema view, categories and large cards looked at. **Not device tested**; release build and lint not run.
 
 ## Status

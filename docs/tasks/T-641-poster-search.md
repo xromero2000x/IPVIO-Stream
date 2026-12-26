@@ -21,8 +21,8 @@ PO-02, PO-03 (comparison), PO-05 and PO-06 of `docs/audit/posters-2026-12-26.md`
 CHANGELOG, BEHAVIOUR-REGISTER B-963, TESTING T517, WEBSITE.
 
 ## Test results
-Cloud container, JDK 25, 26 Dec 2026: `testDebugUnitTest assembleDebug` successful, 4,777 tests, 0 failed, 3 skipped (run before a last small
-rewording of one condition in `Meta.kt`). behaviour-check, ui-check, focus-check, untranslated-check and protected-check clean. **Not device tested**. No real TMDB answer was checked: the credential of the environment is refused (401).
+Cloud container, JDK 25, 26 Dec 2026: `testDebugUnitTest assembleDebug` successful, 4,777 tests, 0 failed, 3 skipped;
+bench build successful. behaviour-check, ui-check, focus-check, untranslated-check and protected-check clean. **Not device tested**. No real TMDB answer was checked: the credential of the environment is refused (401).
 
 ## Status
 Done; device test open.
