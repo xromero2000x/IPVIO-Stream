@@ -197,20 +197,22 @@ class HomeSnapshotLogicTest {
     }
 
     @Test fun heroCandidatesAreTheHomePageSelection() {
-        val trend = (1..12).map { "t$it" }
+        // T-642: the latest additions only, movies and series in turn
         val movies = (1..40).map { "m$it" }
         val series = (1..30).map { "s$it" }
-        val c = HomeSnapshotLogic.heroCandidates(trend, movies, series, id)
-        assertEquals(trend.take(8) + movies.takeLast(25).reversed() + series.takeLast(15).reversed(), c)
+        val c = HomeSnapshotLogic.heroCandidates(movies, series, id)
+        assertEquals((1..12).flatMap { listOf("m$it", "s$it") }, c)
+        assertEquals(movies.take(12), HomeSnapshotLogic.heroCandidates(movies, emptyList(), id))
+        assertEquals(listOf("m1", "s1", "s2"), HomeSnapshotLogic.heroCandidates(listOf("m1"), listOf("s1", "s2"), id))
     }
 
     @Test fun heroCandidatesListEveryTitleOnce() {
-        val c = HomeSnapshotLogic.heroCandidates(listOf("a", "b"), listOf("b", "m1"), listOf("m1", "s1"), id)
-        assertEquals(listOf("a", "b", "m1", "s1"), c)
+        val c = HomeSnapshotLogic.heroCandidates(listOf("a", "b"), listOf("b", "a", "s1"), id)
+        assertEquals(listOf("a", "b", "s1"), c)
     }
 
     @Test fun heroCandidatesOfEmptyListsAreEmpty() {
-        assertTrue(HomeSnapshotLogic.heroCandidates(emptyList<String>(), emptyList(), emptyList(), id).isEmpty())
+        assertTrue(HomeSnapshotLogic.heroCandidates(emptyList<String>(), emptyList(), id).isEmpty())
     }
 
     @Test fun snapshotShowsWhileTheStoredListIsParsedAgain() {

@@ -765,17 +765,18 @@ fun HomeScreen(
     val trendHub = remember(hubData, hubView, data.hubTrend) { data.hubTrend.filter(hubFilter) }
     val watchHub = remember(hubData, hubView, watchHome) { watchHome.filter(hubFilter) }
     val recentHub = remember(hubData, hubView, histHome) { histHome.filter(hubFilter) }
-    val candidates = remember(all, trendItems, rowMovies.size, rowSeries.size, tab, trendHub, hubNew) {
+    // T-642: only the latest additions, the titles of the rows "Recently added" (before: trending titles, then the end of the playlist)
+    val candidates = remember(newMovies, newSeries, tab, hubNew) {
         when (tab) {
-            MenuLogic.ANIME, MenuLogic.KIDS -> (trendHub.take(8) + hubNew)
-            1 -> (trendItems.filter { it.kind == Kind.MOVIE }.take(8) + rowMovies.takeLast(30).reversed())
-            2 -> (trendItems.filter { it.kind == Kind.SERIES }.take(8) + rowSeries.takeLast(30).reversed())
-            else -> HomeSnapshotLogic.heroCandidates(trendItems, rowMovies, rowSeries) { it.id }
+            MenuLogic.ANIME, MenuLogic.KIDS -> hubNew
+            1 -> newMovies.take(HomeSnapshotLogic.HERO_NEW)
+            2 -> newSeries.take(HomeSnapshotLogic.HERO_NEW)
+            else -> HomeSnapshotLogic.heroCandidates(newMovies, newSeries) { it.id }
         }.distinctBy { it.id }
     }
     // T-338: the big picture's candidates of the home page, on every tab (the snapshot is written on every tab)
-    val homeCandidates = remember(all, trendItems, rowMovies.size, rowSeries.size) {
-        HomeSnapshotLogic.heroCandidates(trendItems, rowMovies, rowSeries) { it.id }
+    val homeCandidates = remember(newMovies, newSeries) {
+        HomeSnapshotLogic.heroCandidates(newMovies, newSeries) { it.id }
     }
     // T-285f: until the lookup below has filled the big picture, the titles the stored index has a picture for are drawn in the
     // same frame as the rows (memory only). Before, the picture came about 0.4 s after the cached rows and pushed them down.
