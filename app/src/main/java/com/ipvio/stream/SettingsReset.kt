@@ -36,10 +36,10 @@ object SettingsReset {
             }
             SettingsResetLogic.AUDIO -> AudioLevel.reset(ctx)
             SettingsResetLogic.VIEW -> {
-                BrowsePrefs.set(ctx, true)
+                BrowsePrefs.set(ctx, ViewDefaultsLogic.CINEMA)
                 CatPrefs.set(ctx, true)
             }
-            SettingsResetLogic.MENU -> SidebarPrefs.set(ctx, SidebarPrefs.LEFT, false)
+            SettingsResetLogic.MENU -> SidebarPrefs.set(ctx, SidebarPrefs.LEFT, ViewDefaultsLogic.menuLabels(MobilePrefs.isMobile(ctx)))
             SettingsResetLogic.HOME -> HomeLayout.reset(ctx)
             SettingsResetLogic.PLAYER -> {
                 DualPrefs.init(ctx)

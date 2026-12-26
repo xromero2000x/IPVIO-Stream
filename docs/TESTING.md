@@ -516,3 +516,4 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T516 | Title under the poster (T-640): `PosterCaptionLogicTest`. Device steps: B-962 | exists; run with Gradle; not device tested |
 | T517 | TMDB search of marked names (T-641): `MatchLogicTest`. Device steps: B-963 | exists; run with Gradle; not device tested |
 | T518 | Big picture from the latest additions (T-642): `HomeSnapshotLogicTest`. Device steps: B-964 | exists; run with Gradle; not device tested |
+| T519 | Defaults grid, categories, menu text (T-643): `ViewDefaultsLogicTest`, `StyleLogicTest`. Device steps: B-965 | exists; run with Gradle; not device tested |

@@ -211,7 +211,7 @@ object SidebarPrefs {
     fun init(c: android.content.Context) {
         val p = Profiles.sp(c, "ipvio_side")
         pos = p.getInt("pos", LEFT).coerceIn(LEFT, TOP)
-        labels = p.getBoolean("labels", false)
+        labels = p.getBoolean("labels", ViewDefaultsLogic.menuLabels(MobilePrefs.isMobile(c)))
     }
 
     fun set(c: android.content.Context, pos: Int = this.pos, labels: Boolean = this.labels) {

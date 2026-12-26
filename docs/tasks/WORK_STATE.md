@@ -1,3 +1,9 @@
+## UPDATE 2026-12-26 - T-643 new defaults (grid, categories, menu text), branch `claude/vigilant-sagan-xy0u0z`
+
+- Done, ordered by the repository owner: `T-643-view-defaults.md` (B-965, TESTING T519). T-640 to T-642 are in `main`. **Not device tested**.
+- Open, not ordered: "straight to categories" is lost when Movies is opened while only the home snapshot is there and no database can be read
+  (`HomeScreen.kt`, `pendingVodCats` is cleared before `snapCats` refuses). Next free: T-644, B-966, TESTING T520.
+
 ## UPDATE 2026-12-26 - T-642 big picture shows only the latest additions, branch `claude/vigilant-sagan-xy0u0z`
 
 - Done, ordered by the repository owner: `T-642-hero-latest-additions.md` (B-964, TESTING T518). **Not device tested**. Next free: T-643, B-965, TESTING T519.

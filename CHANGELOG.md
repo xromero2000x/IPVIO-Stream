@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New defaults (T-643): lists open as "Grid", "Movies and series straight to categories" is on, and on TV the menu is "Always with text".
+  They apply to new installs, new profiles, "Reset" and where nothing was chosen yet; a stored choice stays. Not device tested.
 - The big picture at the top shows only the latest additions (T-642): the titles of the rows "Recently added", on Home movies and series in
   turn. Trending titles are no longer in it; the row "Top 10 · Trending" stays. Not device tested.
 - The title stands under every movie and series poster (T-640): Home, Movies, Series, categories, "All Movies" and "All Series", the cinema
