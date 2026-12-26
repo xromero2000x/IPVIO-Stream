@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Movies or Series chosen while the playlist is still loading open their categories as soon as they are ready (T-645). Before, the page
+  only said that the playlist was loading and stayed on the start page of the area. The categories also no longer open after another menu
+  entry was chosen meanwhile. Not device tested.
 - "Genre categories in Live TV" is off by default (T-644): Live TV shows only the provider's categories. A stored choice stays, the switch
   turns them on again. Not device tested.
 - New defaults (T-643): lists open as "Grid", "Movies and series straight to categories" is on, and on TV the menu is "Always with text".

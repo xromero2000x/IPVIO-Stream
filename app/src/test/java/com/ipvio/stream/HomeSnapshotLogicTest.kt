@@ -156,6 +156,28 @@ class HomeSnapshotLogicTest {
         assertTrue(HomeSnapshotLogic.categoriesAllowed(partial = false, dbReady = false))
     }
 
+    // T-645: the categories asked for while the playlist loads
+
+    private fun opens(pending: Int, tab: Int, titles: Boolean = true, partial: Boolean = false, db: Boolean = false) =
+        HomeSnapshotLogic.openPendingCategories(pending, tab, titles, partial, db)
+
+    @Test fun categoriesAskedForDuringTheLoadStayHeldAndOpenAfterIt() {
+        for (area in 1..2) {
+            assertFalse(opens(area, area, partial = true))                  // only the snapshot of the start page
+            assertFalse(opens(area, area, titles = false))                  // no titles yet
+            assertTrue(opens(area, area))                                   // the whole list is there
+            assertTrue(opens(area, area, partial = true, db = true))        // or its database can be read
+        }
+    }
+
+    @Test fun categoriesOpenOnlyOnTheAreaAskedFor() {
+        assertFalse(opens(-1, 1))
+        assertFalse(opens(1, 2))
+        assertFalse(opens(1, 0))
+        assertFalse(opens(0, 0))
+        assertFalse(opens(3, 3))
+    }
+
     // T-289: Live TV over the snapshot
 
     @Test fun liveTabIsNotComputingOverTheSnapshotOnceItsChannelsAreRead() {

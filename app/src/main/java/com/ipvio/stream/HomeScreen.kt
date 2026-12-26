@@ -799,7 +799,8 @@ fun HomeScreen(
     val openCats: () -> Unit = {
         // The hub's own categories and nothing else
         if (hub) snapCats(CatReq("$hubTitle · Kategorien", hubCats, emptyMap(), SORT_NEW, fixed = true))
-        else scope.launch { snapCats(catReqOf(ctx, tab, data)) }
+        else if (HomeSnapshotLogic.categoriesAllowed(data.partial, PlaylistStore.dbKey != null)) scope.launch { snapCats(catReqOf(ctx, tab, data)) }
+        else { AppNav.pendingVodCats = tab; stillLoading() }   // T-645: held, opens below
     }
     // One header button per imported service (Letterboxd, Trakt, MyAnimeList) that has titles in this area
     val importedTabs = if (!isVod) emptyList() else remember(tab, byIdKey, PrivateCats.version) {
@@ -810,8 +811,13 @@ fun HomeScreen(
         }
     }
     // W-002: chosen in the menu with "straight to the categories" on: open them once the titles of this area are there
-    LaunchedEffect(AppNav.pendingVodCats, tab, vodBase.isNotEmpty()) {
-        if (AppNav.pendingVodCats == tab && tab in 1..2 && vodBase.isNotEmpty()) { AppNav.pendingVodCats = -1; openCats() }
+    // T-645: the request ends only when the page opens. Before, it was dropped first, and a menu press while the playlist was still
+    // loading stayed without a result. Another area chosen meanwhile replaces the request (goTab), which cancels this
+    val catsReady = !hidden && HomeSnapshotLogic.openPendingCategories(AppNav.pendingVodCats, tab, vodBase.isNotEmpty(), data.partial, PlaylistStore.dbKey != null)
+    LaunchedEffect(catsReady, tab, data.partial) {
+        if (!catsReady) return@LaunchedEffect
+        val req = catReqOf(ctx, tab, data)
+        if (AppNav.pendingVodCats == tab) { AppNav.pendingVodCats = -1; onCategories(req) }
     }
     // Asked by the View settings' live preview (consumed at once so a later visit does not open it again)
     LaunchedEffect(AppNav.openCatsSignal) { if (AppNav.openCatsSignal > 0) { AppNav.openCatsSignal = 0; if (tab == 1) openCats() } }
