@@ -1,3 +1,9 @@
+## UPDATE 2026-12-26 - T-634 Category rows newest first, branch `claude/vigilant-sagan-xy0u0z`
+
+- Done: category rows on Home, Movies and Series show the newest titles first (`T-634-category-rows-newest-first.md`, B-955, TESTING T509).
+- **Not device tested.** T-633 still waits for the decision on a copy that survives a lost secure key.
+- Next free: T-635, B-956, TESTING T510.
+
 ## UPDATE 2026-12-25 - T-633 Playlists are always kept, branch `claude/vigilant-sagan-xy0u0z` (from `dev`)
 
 - Done: stored list never written over when it was missed at the start, second copy, read-back check, Drive backup guard. Details, findings

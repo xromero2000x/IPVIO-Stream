@@ -182,6 +182,8 @@ private class HomeData(
     val hubMovies: List<Item> = rowMovies, val hubSeries: List<Item> = rowSeries, val hubTrend: List<Item> = trendItems,
     /** T-574: the row "Recently added" from the list in memory (#125, #219), chosen here in the background, not while drawing. */
     val newMovies: List<Item> = emptyList(), val newSeries: List<Item> = emptyList(),
+    /** T-634: the newest titles of each group of [movieG] / [seriesG], for the category rows. */
+    val catRowsM: Map<String, List<Item>> = emptyMap(), val catRowsS: Map<String, List<Item>> = emptyMap(),
     /** T-574: a new object for every build of the home data (see [HomeLookCache]). */
     val build: Any = Any()
 )
@@ -256,10 +258,13 @@ private suspend fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<
     val topM = topRated(rm)
     val topS = topRated(rs)
     step()
+    val catRowsM = RecentSortLogic.categoryRows(movieG) { it.added }
+    val catRowsS = RecentSortLogic.categoryRows(seriesG) { it.added }
+    step()
     return HomeData(
         live, movies, series, liveIdx.index.groups, movieP, seriesP,
         movieG, seriesG, topM, topS, if (liveCached) ByIdCache.get(all) else all.associateBy { it.id }, trendItems, genresOk, rm, rs, partial, genresDb, hm, hs, ht,
-        newRow(rm), newRow(rs)
+        newRow(rm), newRow(rs), catRowsM, catRowsS
     )
 }
 
@@ -356,7 +361,8 @@ private fun keepLiveLists(d: HomeData, prev: HomeData?): HomeData {
     val s = HomeRowsKeepLogic.keep(HomeRowsKeepLogic.Groups(d.seriesG, d.seriesP), HomeRowsKeepLogic.Groups(prev.seriesG, prev.seriesP))
     if (live === d.live && liveP === d.liveP && m.rows === d.movieG && m.provider === d.movieP && s.rows === d.seriesG && s.provider === d.seriesP) return d
     return HomeData(live, d.movies, d.series, liveP, m.provider, s.provider, m.rows, s.rows, d.topM, d.topS, d.byId, d.trendItems, d.genresOk, d.rowMovies, d.rowSeries, d.partial, d.genresDb, d.hubMovies, d.hubSeries, d.hubTrend,
-        d.newMovies, d.newSeries, d.build)
+        d.newMovies, d.newSeries,
+        if (m.rows === prev.movieG) prev.catRowsM else d.catRowsM, if (s.rows === prev.seriesG) prev.catRowsS else d.catRowsS, d.build)
 }
 
 private fun sameItems(a: List<Item>, b: List<Item>?): Boolean = HomeRowsKeepLogic.sameEntries(a, b)
@@ -575,6 +581,9 @@ fun HomeScreen(
     val genS = dbLists?.genS?.takeIf { it.isNotEmpty() } ?: data.seriesG
     val movieG = remember(IdentityKey(genM), IdentityKey(data.movieP), catVer, ignVer) { orderedGroups(genM, data.movieP, CatOrder.MOVIE, Kind.MOVIE) }
     val seriesG = remember(IdentityKey(genS), IdentityKey(data.seriesP), catVer, ignVer) { orderedGroups(genS, data.seriesP, CatOrder.SERIES, Kind.SERIES) }
+    // T-634: the rows show the newest titles of a category first, like its page
+    val catRowsM = if (genM === data.movieG) data.catRowsM else dbLists?.genRowsM.orEmpty()
+    val catRowsS = if (genS === data.seriesG) data.catRowsS else dbLists?.genRowsS.orEmpty()
     val topM = dbLists?.topM ?: data.topM
     val topS = dbLists?.topS ?: data.topS
     // T-276d: smart collections
@@ -1365,10 +1374,10 @@ fun HomeScreen(
                                     } }
                                     // T-285c: genre rows need the full list (not shown from the home snapshot)
                                     "sg" -> if (!data.partial) { seriesG.entries.take(3).forEach { (g, l) ->
-                                        item(key = "sg:$g", contentType = "row") { ItemsRow("Serien · $g", l, cardW, snapOpen, total = l.size) { snapBrowse(BrowseReq("Serien · $g", l, SORT_NEW)) } }
+                                        item(key = "sg:$g", contentType = "row") { ItemsRow("Serien · $g", catRowsS[g] ?: l, cardW, snapOpen, total = l.size) { snapBrowse(BrowseReq("Serien · $g", l, SORT_NEW)) } }
                                     } }
                                     "mg" -> if (!data.partial) { movieG.entries.take(3).forEach { (g, l) ->
-                                        item(key = "mg:$g", contentType = "row") { ItemsRow("Filme · $g", l, cardW, snapOpen, total = l.size) { snapBrowse(BrowseReq("Filme · $g", l, SORT_NEW)) } }
+                                        item(key = "mg:$g", contentType = "row") { ItemsRow("Filme · $g", catRowsM[g] ?: l, cardW, snapOpen, total = l.size) { snapBrowse(BrowseReq("Filme · $g", l, SORT_NEW)) } }
                                     } }
                                     // T-276d: up to 5 smart collections, others every day; empty while the smart categories are off
                                     HomeLayout.COLLECTIONS -> homeColls.forEach { (g, l) ->
@@ -1396,7 +1405,7 @@ fun HomeScreen(
                                     empty = (if (isM) movies else series).isEmpty(), hero = heroItems, trend = trendK, top = if (isM) topM else topS,
                                     resume = resumeK, watch = watchK, recent = histK,
                                     new = if (isM) newMovies else newSeries, newAll = if (isM) rowMovies else rowSeries,
-                                    newDb = BrowseDbReq(if (isM) Kind.MOVIE else Kind.SERIES, null), groups = if (isM) movieG else seriesG,
+                                    newDb = BrowseDbReq(if (isM) Kind.MOVIE else Kind.SERIES, null), groups = if (isM) movieG else seriesG, catRows = if (isM) catRowsM else catRowsS,
                                     colls = vodColls, collCount = vodCollCount
                                 ),
                                 states[tab], scope, heroH, cardW, header, snapOpen, snapPlay, snapResume, snapBrowse
@@ -1521,6 +1530,8 @@ private class VodPage(
     val id: Int, val noun: String, val popTitle: String, val empty: Boolean, val hero: List<Item>, val trend: List<Item>, val top: List<Item>,
     val resume: List<Pair<Entry, Item>>, val watch: List<Item>, val recent: List<Item>,
     val new: List<Item>, val newAll: List<Item>, val newDb: BrowseDbReq?, val groups: Map<String, List<Item>>,
+    /** T-634: what the row of each group shows (its newest titles). */
+    val catRows: Map<String, List<Item>> = emptyMap(),
     /** T-276d: today's smart collections (name, titles) and how many there are in all. */
     val colls: List<Pair<String, List<Item>>> = emptyList(), val collCount: Int = 0,
     /** T-276f: false = an empty page does not point to the playlist's content mode (Anime hub: titles may not be recognised yet). */
@@ -1571,7 +1582,7 @@ private fun LazyListScope.vodPage(
     val newDb = p.newDb
     if (!p.empty && new.isNotEmpty()) item(key = "new$id") { ItemsRow("Neu hinzugefügt", new, cardW, onOpen) { onBrowse(BrowseReq("Neu hinzugefügt · $noun", newAll, SORT_NEW, db = newDb)) } }
     if (VodPageLogic.showsTop(top.size)) item(key = "best$id") { ItemsRow("Top bewertet", top, cardW, onOpen, total = top.size) { onBrowse(BrowseReq("Top bewertet · $noun", top, SORT_RATING)) } }
-    p.groups.entries.take(VodPageLogic.GROUPS_MAX).forEach { (g, l) -> item(key = "G$id:$g", contentType = "row") { ItemsRow(g, l, cardW, onOpen, total = l.size) { onBrowse(BrowseReq(g, l, SORT_NEW)) } } }
+    p.groups.entries.take(VodPageLogic.GROUPS_MAX).forEach { (g, l) -> item(key = "G$id:$g", contentType = "row") { ItemsRow(g, p.catRows[g] ?: l, cardW, onOpen, total = l.size) { onBrowse(BrowseReq(g, l, SORT_NEW)) } } }
     p.colls.forEach { (g, l) -> item(key = "C$id:$g", contentType = "row") { ItemsRow(g, l, cardW, onOpen, total = l.size) { onBrowse(BrowseReq(g, l, SORT_PLAYLIST)) } } }
     if (VodPageLogic.showsMoreHint(p.groups.size, p.collCount)) item(key = "more$id", contentType = "hint") { EmptyHint("Weitere Kategorien findest du unter „Kategorien“ oben.") }
 }

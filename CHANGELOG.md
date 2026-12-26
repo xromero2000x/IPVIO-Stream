@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The category rows on Home, Movies and Series show the newest titles of each category first, like the page of the category. Before, they
+  showed the first 60 titles in the order of the playlist, often the oldest (T-634). Not device tested.
 - Playlists are kept more reliably (T-633): saved playlists that could not be read right after a start are no longer lost when a playlist is
   added, renamed or chosen at that moment. The saved list has a second copy on the device, used when the settings file was damaged, for
   example by a power cut. The list is read back before it replaces the old one. Not device tested.

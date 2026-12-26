@@ -6549,3 +6549,12 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `if (PlaylistStore.savedListMissing(c)) return null` in `app/src/main/java/com/ipvio/stream/Backup.kt`
 - Test steps (**not device tested**): 1. Sync password saved, "Back up to Drive now": the backup is made and holds the playlists (restore on another device). 2. Daily backup on: it still runs. The blocked case needs a device whose keystore fails.
 - Status: **not device tested**. JVM `DriveLogicTest`.
+
+### B-955 Category rows show the newest titles first (T-634)
+
+- Expected: every category row on Movies and Series and the category rows on Home (provider categories and auto genres) show the up to 60 newest titles of the category, newest first by the provider's added date (series: last change, see B-421). Without any date the last playlist entries come first. The number next to the row still counts the whole category. "Show all" and the pages under Categories open with "Recently added" unless another title sort or default sort was chosen (B-422). The order of the categories, "Popular", "Top rated", "My list", "Recently watched" and the smart collections do not change.
+- Marker: `val catRowsM = RecentSortLogic.categoryRows(movieG) { it.added }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `ItemsRow(g, p.catRows[g] ?: l, cardW` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `val genRowsM = genM?.let` in `app/src/main/java/com/ipvio/stream/HomeDb.kt`
+- Test steps (**not device tested**): 1. Xtream playlist, reload it. Movies: the first cards of a category row are the first titles of "Show all" of that row. The same for Series and for the category rows on Home. 2. Switch the source between provider categories and auto genres: the same. 3. A playlist without dates (M3U): row and page start with the same title. 4. Large playlist (database mode): the same. 5. Scroll down through the rows: as smooth as before; open a title and press Back: the same card has the focus.
+- Status: **not device tested**. JVM `RecentSortLogicTest`.
