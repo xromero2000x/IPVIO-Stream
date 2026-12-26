@@ -162,10 +162,42 @@ class MatchLogicTest {
     }
 
     @Test fun storedMissIsSearchedAgainOnlyWhenThereIsSomethingNewToAsk() {
-        assertTrue(MatchLogic.missStands("SERIES|stranger things|0", version = 2, current = 3))
-        assertTrue(MatchLogic.missStands("SERIES|الزوجة الأولى|0", version = 2, current = 3))
-        assertFalse(MatchLogic.missStands("SERIES|squid game - مترجم|0", version = 2, current = 3))
-        assertTrue(MatchLogic.missStands("SERIES|squid game - مترجم|0", version = 3, current = 3))
-        assertFalse(MatchLogic.missStands("SERIES|stranger things|0", version = 1, current = 3))
+        assertTrue(MatchLogic.missStands("SERIES|stranger things|0", version = 3, current = 4))
+        assertTrue(MatchLogic.missStands("SERIES|squid game - مترجم|0", version = 3, current = 4))
+        assertFalse(MatchLogic.missStands("SERIES|squid game - مترجم|0", version = 2, current = 4))
+        assertFalse(MatchLogic.missStands("MOVIE|fr ★ dune - 2021|0", version = 3, current = 4))
+        assertFalse(MatchLogic.missStands("SERIES|qfr ★ dark|0", version = 3, current = 4))
+        assertFalse(MatchLogic.missStands("MOVIE|dune - 2021|0", version = 3, current = 4))
+        assertTrue(MatchLogic.missStands("MOVIE|fr ★ dune - 2021|0", version = 4, current = 4))
+    }
+
+    // T-641
+    @Test fun aLanguageMarkWithASymbolIsNotSearched() {
+        assertEquals("Dune - 2021", MatchLogic.searchTitle("FR ★ Dune - 2021"))
+        assertEquals("The Room", MatchLogic.searchTitle("EN ★The Room"))
+        assertEquals("Dark", MatchLogic.searchTitle("EN✪ Dark"))
+        assertEquals("Dark", MatchLogic.searchTitle("QFR ★ Dark"))
+        for (t in listOf("WALL★E", "Star ★ Dust", "FR ★", "M*A*S*H", "Up ★ Down", "100 ★ Dark")) assertEquals(t, MatchLogic.searchTitle(t))
+    }
+
+    @Test fun theYearAfterADashIsAYearAndANumberInTheNameIsNot() {
+        assertEquals("Dune" to 2021, MatchLogic.dashYear("Dune - 2021"))
+        for (t in listOf("Wonder Woman 1984", "2012", "Blade Runner - 2049", "1992 / 1993 / 1994")) assertNull(MatchLogic.dashYear(t))
+        assertEquals(2021, MatchLogic.yearOf("FR ★ Dune - 2021", null))
+        assertEquals(1999, MatchLogic.yearOf("FR ★ Dune - 2021", 1999))
+    }
+
+    @Test fun markedTitlesFindTheRightRemake() {
+        val hits = listOf(c(1, "Dune Drifter", year = "2020", votes = 90000), c(2, "Dune", year = "1984", votes = 5000), c(3, "Dune", year = "2021", votes = 900))
+        assertEquals(3, MatchLogic.pick("FR ★ Dune - 2021", null, hits)!!.id)
+        assertEquals(2, MatchLogic.pick("FR ★ Dune", null, hits)!!.id)
+        // no hit of that name: the one of that year before the first
+        assertEquals(1, MatchLogic.pick("FR ★ Vaisseau - 2020", null, hits.reversed())!!.id)
+    }
+
+    @Test fun onlyHitsOfNamesWithANewSearchAreFetchedAgain() {
+        assertFalse(MatchLogic.hitStands("MOVIE|en ★ dune - 2021|0", version = 0, current = 4))
+        assertTrue(MatchLogic.hitStands("MOVIE|en ★ dune - 2021|0", version = 4, current = 4))
+        assertTrue(MatchLogic.hitStands("MOVIE|dune|2021", version = 0, current = 4))
     }
 }

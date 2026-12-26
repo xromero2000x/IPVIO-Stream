@@ -45,6 +45,44 @@ object MatchLogic {
         return if (base.isBlank()) null else base to y
     }
 
+    /** T-641: a provider mark at the start of a name: [code] as written ("FR"), the name goes on at [end]. */
+    class Mark(val code: String, val end: Int)
+
+    private val SYMBOL_MARK = Regex("""^\s*([A-Za-z]{2,4})(\s*)[\p{So}\uFE0F]+(\s*)(?=\S)""")
+
+    /**
+     * T-641: "FR ★ Title", "EN ✪ Title": a short code followed by a symbol. A known language code always counts, another one
+     * ("QFR ★") only in capitals and with a space beside the symbol, so "WALL★E" stays whole. null = no mark.
+     */
+    fun symbolMark(name: String): Mark? {
+        val m = SYMBOL_MARK.find(name) ?: return null
+        val code = m.groupValues[1]
+        val spaced = m.groupValues[2].isNotEmpty() || m.groupValues[3].isNotEmpty()
+        if (!spaced || (!LangTagLogic.isCode(code) && code != code.uppercase())) return null
+        return Mark(code, m.range.last + 1)
+    }
+
+    private val DASH_YEAR = Regex("""^(.*\S)\s+[-–]\s*((?:19|20)\d{2})$""")
+
+    /** T-641: "Title - 2023" gives ("Title", 2023). With the dash in front the number is the provider's year, not part of the name. */
+    fun dashYear(title: String): Pair<String, Int>? =
+        if (DASH_YEAR.matches(title.trim())) trailingYear(title) else null
+
+    /** T-641: the year of a movie: the one in brackets ([known]) or the one after the dash. Only for the search, never for `Item.year` (part of a key). */
+    fun yearOf(title: String, known: Int?): Int? = known ?: dashYear(searchTitle(title))?.second
+
+    /** T-641: is [title] (any case) searched in another way than before [Mark]s and years after a dash were read? */
+    fun queryChanged(title: String): Boolean = LOWER_MARK.containsMatchIn(title) || dashYear(title) != null
+    private val LOWER_MARK = Regex("""^\s*[A-Za-z]{2,4}\s*\p{So}""")
+
+    /**
+     * T-641: may a stored hit found by search [version] still be used? A hit for a name whose search changed may be a wrong title,
+     * so it is searched once more. [key] = [Item.mk].
+     */
+    fun hitStands(key: String, version: Int, current: Int): Boolean = version >= current || !queryChanged(titleOf(key))
+
+    private fun titleOf(key: String) = key.substringAfter('|').substringBeforeLast('|')
+
     // Language/country tag at the start: "DE - ", "DE: ", "|DE| ", "[DE] ", "(GER) ", "DE | "
     private val LEAD = Regex("""^\s*[\[(|]?\s*([A-Za-z]{2,4})\s*(?:[\])|]\s*[-–|:]?|\s*[-–|:])\s*""")
 
@@ -57,6 +95,7 @@ object MatchLogic {
 
     fun searchTitle(title: String): String {
         var t = title.trim().replace(COUNTRY_END, "").ifEmpty { title.trim() }
+        symbolMark(t)?.let { t = t.substring(it.end).trim() }   // T-641
         repeat(2) {
             val m = LEAD.find(t) ?: return@repeat
             if (LangTagLogic.detect(m.groupValues[1]) == null) return@repeat
@@ -163,20 +202,20 @@ object MatchLogic {
 
     /**
      * Does a stored "not found" still count? Yes when it is from the current search, or from the one before and the current
-     * search would ask nothing new for it (so only titles with a [retries] entry are searched again). [key] = [Item.mk].
+     * search would ask nothing new for it (T-641: so only names of [queryChanged] are searched again). [key] = [Item.mk].
      */
     fun missStands(key: String, version: Int, current: Int): Boolean =
-        version >= current || (version == current - 1 && retries(key.substringAfter('|').substringBeforeLast('|')).isEmpty())
+        version >= current || (version == current - 1 && !queryChanged(titleOf(key)))
 
     /**
      * Best hit: exactly the same name (for movies with a matching year preferred), among several equal ones the one with the most
-     * votes. Without a hit of the same name the first TMDB hit (as before).
+     * votes. Without a hit of the same name the first TMDB hit of that year (T-641), else the first one (as before).
      */
     fun pick(title: String, year: Int?, results: List<Candidate>): Candidate? {
         if (results.isEmpty()) return null
         val exact = results.filter { sameTitle(title, it.name, it.original) }
-        if (exact.isEmpty()) return results.first()
-        val y = year?.toString()
+        val y = yearOf(title, year)?.toString()
+        if (exact.isEmpty()) return results.firstOrNull { y != null && it.year == y } ?: results.first()
         val sameYear = if (y != null) exact.filter { it.year == y } else emptyList()
         return (sameYear.ifEmpty { exact }).maxByOrNull { it.votes }
     }

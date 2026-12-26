@@ -241,7 +241,7 @@ A button that exists for touch or TV only is an exception, not the rule: same pa
 
 | Component | Rule |
 |---|---|
-| Row posters (home, movies, series) | 2:3, **no title under the poster**; the highlighted card shows its info on the poster or grows into a wide picture (user setting) |
+| Row posters (home, movies, series) | 2:3 with the title under the poster (T-640, decision of the owner of this fork): `PosterCaption`, two lines of 14 sp at most and one of 12 sp with language mark and year, the same height for every card; frame and growth stay on the poster; the highlighted card shows its info on the poster or grows into a wide picture (user setting) |
 | Poster cards in grids and lists (`PosterCard`) | 2:3 with title and one line below |
 | Live tile | solid surface; focus fills the tile; progress of the current show |
 | Card sizes | three clearly different numbers per row, only from `CardSizeLogic` |
@@ -390,6 +390,7 @@ All files are in `app/src/main/java/com/ipvio/stream/`.
 | Menu on an element | `AppPopup` | `AppWindow.kt` |
 | Quick settings of a page | `QuickSettings`, `QuickPanel`; rows decided in `QuickPanelLogic` | `QuickPanel.kt`, `QuickPanelLogic.kt` |
 | Row poster | `RowPosterCard` | `HomeParts.kt` |
+| Text under a poster | `PosterCaption`, `posterCaptionHeight` for pages that work out card heights | `HomeParts.kt`, `PosterCaptionLogic.kt` |
 | Other home cards | `PosterTile`, `LandscapeCard`, `ChannelNowCard`, `ChannelDetailCard` | `HomeParts.kt` |
 | Poster card with title, live tile | `PosterCard`, `LiveCard` | `Components.kt` |
 | Cards per row (small, normal, large) | `CardSizeLogic.perRow` | `CardSizeLogic.kt` |

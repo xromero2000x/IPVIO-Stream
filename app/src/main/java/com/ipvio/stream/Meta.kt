@@ -136,6 +136,8 @@ object MetaRepo {
                             if (MatchLogic.missStands(k, r.version, MATCH_V)) { misses.add(k); missTs[k] = ts }
                             continue
                         }
+                        // T-641: found with the mark in the search text: searched once more
+                        if (id > 0 && !MatchLogic.hitStands(k, r.version, MATCH_V)) continue
                         slim[k] = Meta(
                             id, r.isTv ?: continue, r.poster, r.backdrop, null,
                             r.rating, r.year, r.genres, r.runtime,
@@ -183,7 +185,7 @@ object MetaRepo {
                     if (k.indexOf('\t') >= 0 || k.indexOf('\n') >= 0 || k.indexOf('\r') >= 0) continue
                     val j = JSONObject()
                     j.put("ts", slimTs[k] ?: System.currentTimeMillis())
-                    j.put("tmdbId", m.tmdbId); j.put("isTv", m.isTv)
+                    j.put("tmdbId", m.tmdbId); j.put("isTv", m.isTv); j.put("v", MATCH_V)
                     j.put("poster", m.poster); j.put("backdrop", m.backdrop)
                     j.put("rating", m.rating); j.put("year", m.year)
                     j.put("genres", m.genres.joinToString("|")); j.put("runtime", m.runtime)
@@ -208,7 +210,7 @@ object MetaRepo {
     private val gate = Semaphore(6)
     private const val IMG = "https://image.tmdb.org/t/p/"
     /** State of the match search. "Not found" from older states is retried with the better search. */
-    private const val MATCH_V = 3
+    private const val MATCH_V = 4   // 4 = T-641: "FR ★ Title - 2023" is searched as "Title" of 2023
 
     fun enabled() = !DemoMode.active && Config.TMDB_KEY.isNotBlank()
 
@@ -268,8 +270,9 @@ object MetaRepo {
     }
 
     private suspend fun omdbByTitle(ctx: Context, k: String, i: Item, m: Meta, needAge: Boolean): Meta {
-        val q = URLEncoder.encode(MatchLogic.searchTitle(i.title), "UTF-8")
-        val yr = (m.year ?: i.year?.toString())?.takeIf { it.length == 4 && i.kind == Kind.MOVIE }?.let { "&y=$it" } ?: ""
+        val name = MatchLogic.searchTitle(i.title)
+        val q = URLEncoder.encode(MatchLogic.dashYear(name)?.first ?: name, "UTF-8")   // T-641
+        val yr = (m.year ?: MatchLogic.yearOf(i.title, i.year)?.toString())?.takeIf { it.length == 4 && i.kind == Kind.MOVIE }?.let { "&y=$it" } ?: ""
         val type = if (i.kind == Kind.SERIES) "series" else "movie"
         val body = omdb("t=$q&type=$type$yr") ?: return m
         return try {
@@ -439,6 +442,7 @@ object MetaRepo {
             if (!MetaFileLogic.belongs(if (j.has("k")) j.getString("k") else null, k)) return@withContext null
             // Not found earlier (often because of "DE - " before the title): try again with the improved search
             if (j.getInt("tmdbId") == -1 && !MatchLogic.missStands(k, j.optInt("v"), MATCH_V)) return@withContext null
+            if (j.getInt("tmdbId") > 0 && !MatchLogic.hitStands(k, j.optInt("v"), MATCH_V)) return@withContext null   // T-641
             // T-511: the time of the fetch comes back with the entry
             val ts = j.optLong("ts")
             if (j.getInt("tmdbId") == -1) missTs[k] = ts else slimTs[k] = ts
@@ -480,10 +484,12 @@ object MetaRepo {
     /** Searches the title at TMDB and stores the hit, or that there is none. */
     private suspend fun find(ctx: Context, i: Item, k: String): Meta? {
         val tv = i.kind == Kind.SERIES
-        var results = search(i, tv) ?: return null
+        var results = searchFirst(i, tv) ?: return null
         if (results.length() == 0) {
             // #218: "Tulsa King 2022" finds nothing at TMDB: search again without the year at the end
-            MatchLogic.trailingYear(MatchLogic.searchTitle(i.title))?.let { (base, y) ->
+            MatchLogic.trailingYear(MatchLogic.searchTitle(i.title))
+                ?.takeIf { MatchLogic.dashYear(MatchLogic.searchTitle(i.title)) == null }   // T-641: [searchFirst] did that already
+                ?.let { (base, y) ->
                 // T-381: a failed second search is no answer: do not store "not found"
                 val again = search(i, tv, base, y) ?: return null
                 if (again.length() > 0) results = again
@@ -523,6 +529,16 @@ object MetaRepo {
         } catch (e: Exception) {
             return null
         }
+    }
+
+    /**
+     * T-641: the first search of a title. "Title - 2023" is asked as "Title" of 2023, and without the year when TMDB has another one;
+     * every other name as before.
+     */
+    private suspend fun searchFirst(i: Item, tv: Boolean): org.json.JSONArray? {
+        val (base, y) = MatchLogic.dashYear(MatchLogic.searchTitle(i.title)) ?: return search(i, tv)
+        val r = search(i, tv, base, y) ?: return null
+        return if (r.length() > 0) r else search(i, tv, base)
     }
 
     /** TMDB search with a cleaned title (without "DE - " & co.); null = no response. */
@@ -570,10 +586,10 @@ object MetaRepo {
      */
     private suspend fun rematch(ctx: Context, i: Item, wrongId: Int): Meta? {
         val tv = i.kind == Kind.SERIES
-        val r = search(i, tv) ?: return null
+        val r = searchFirst(i, tv) ?: return null
         return try {
             val cands = candidates(r, tv).filter { it.id != wrongId && MatchLogic.sameTitle(i.title, it.name, it.original) }
-            val y = if (tv) null else i.year?.toString()
+            val y = if (tv) null else MatchLogic.yearOf(i.title, i.year)?.toString()
             val best = (cands.filter { y != null && it.year == y }.ifEmpty { cands }).maxByOrNull { it.votes } ?: return null
             val all = candidates(r, tv)
             val m = metaOf(r.getJSONObject(all.indexOfFirst { it.id == best.id }), tv)

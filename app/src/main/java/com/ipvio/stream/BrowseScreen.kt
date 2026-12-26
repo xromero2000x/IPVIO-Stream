@@ -657,6 +657,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     // Round 15: big covers as on the home screen, on longer highlight the card expands into a scene image with
                     // info (over the neighbors; in the right columns to the left). Column count follows "View" above.
                     val g = cardGrid(maxWidth, perRow = General.perRow)
+                    val captionH = posterCaptionHeight()   // T-640
                     val land = General.cardArt == 1
                     val ncols = if (!land && General.perRow > 0) cardCols(General.perRow) else CardSizeLogic.perRow(if (land) CardSizeLogic.Card.LAND else CardSizeLogic.Card.POSTER, General.cardSize, Design.narrow)
                     val gap = if (land) g.gap else g.posterGap
@@ -682,7 +683,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                                 .then(if (idx == restoreIdx) Modifier.focusRequester(restoreFocus) else Modifier)
                             // T-108e: card of a database page not read yet: a focusable skeleton of the same size (keys keep moving)
                             if (paged != null && paged.at(idx) == null) {
-                                SkeletonBox(mod.width(cardW).height(if (land) cardW * 0.5625f else cardW * 1.5f).focusable(), rememberItemShimmerAlpha(), RoundedCornerShape(DS.RadiusM))
+                                SkeletonBox(mod.width(cardW).height(if (land) cardW * 0.5625f else cardW * 1.5f + captionH).focusable(), rememberItemShimmerAlpha(), RoundedCornerShape(DS.RadiusM))
                                 return@itemsIndexed
                             }
                             when {
@@ -757,7 +758,7 @@ private fun CinemaView(
         val posterH = minOf(byWidth * 1.5f, (maxHeight - sizeSubtract) * 0.34f).coerceAtLeast(dpx(160))
         val baseW = posterH / 1.5f
         val aspect = 1.5f
-        val rowH = posterH + dpx(56)
+        val rowH = posterH + posterCaptionHeight() + dpx(56)   // T-640: the title under the poster
         val peekY = rowH - dpx(24)                       // the detail screen reaches this far under the row
         val viewH = maxHeight
         var cur by remember(jumpTick) { mutableIntStateOf(state.focused.coerceIn(0, maxOf(list.lastIndex, 0))) }
@@ -838,7 +839,7 @@ private fun CinemaView(
                     if (list is BrowsePaged && list.at(idx) == null) {
                         SkeletonBox(Modifier.onFocusChanged { st -> if (st.hasFocus) { cur = idx; state.focused = idx } }
                             .then(if (isCur) Modifier.focusRequester(posterReq) else Modifier)
-                            .width(baseW).height(baseW * aspect).focusable(), rememberItemShimmerAlpha(), RoundedCornerShape(DS.RadiusM))
+                            .width(baseW).height(baseW * aspect + posterCaptionHeight()).focusable(), rememberItemShimmerAlpha(), RoundedCornerShape(DS.RadiusM))
                         return@itemsIndexed
                     }
                     val mod = Modifier
