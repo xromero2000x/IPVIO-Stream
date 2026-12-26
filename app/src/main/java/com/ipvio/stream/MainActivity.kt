@@ -909,6 +909,7 @@ private fun AppContent() {
         if (id == MenuLogic.SETTINGS && StudioLogic.isStudio(SettingsNav.openPage)) {
             val page = SettingsNav.openPage
             SettingsNav.openPage = -1
+            AppNav.pendingVodCats = -1   // T-645: held categories must not open inside the studio
             ViewLive.open(page, from = tab)
             return
         }
