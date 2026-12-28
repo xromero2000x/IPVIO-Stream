@@ -1,3 +1,8 @@
+## UPDATE 2026-12-28 - T-652 loading sign in plain words, branch `claude/vigilant-sagan-xy0u0z`
+
+- Percentage and sentences instead of megabytes, speeds and seconds; the circle turns while no percentage is real (`T-652-loading-sign-plain-words.md`).
+  Not device tested. Next free: T-653, B-974, TESTING T528.
+
 ## UPDATE 2026-12-28 - T-649, T-650, T-651 done, branch `claude/vigilant-sagan-xy0u0z`
 
 - T-649: the playlist refresh rests while a title plays. T-650: the test build measures only when asked. T-651: live preview on Home and "Device

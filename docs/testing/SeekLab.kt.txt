@@ -85,8 +85,8 @@ abstract class SeekLab {
         while (t() < limitS) {
             step(); if (p.currentTracks.isEmpty) tracksGone = true
             if (t() - lastLook >= 1.0) { lastLook = t()
-                val l = sign.look(System.currentTimeMillis(), count.total, count.skipPercent(), lc.waitPercent(sign.wait, p.bufferedPosition - p.currentPosition), weak)
-                out.append("  %.0f s: %s %s\n".format(t(), l.percent?.let { "$it %" } ?: "turning", amountText(l))) }
+                val l = sign.look(System.currentTimeMillis(), count.total, count.skipPercent(), lc.waitPercent(sign.wait, p.bufferedPosition - p.currentPosition))
+                out.append("  %.0f s: %s %s\n".format(t(), l.percent?.let { "$it %" } ?: "turning", stateText(l))) }
             if (p.playbackState == Player.STATE_READY) { res = "PLAYS after %.0f s".format(t()); break }
             if (err != null) { res = "ERROR $err after %.0f s".format(t()); break }
             if (t() - lastTick < 5) continue

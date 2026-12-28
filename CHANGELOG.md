@@ -14,8 +14,9 @@
   of the provider. Each jump gets its own time and attempts; if nothing arrives for a minute over several jumps, the buttons appear. A title
   the provider refuses from the first request is still reported at once. Live TV and catch-up are unchanged. Not device tested.
 - Loading sign of movies and episodes (T-647): the circle always moves now, on a weak device in steps; before it stood still there and looked like
-  a crash. It fills with a percentage where the player knows how far it is, and a line below says "Connecting to the server", how much has
-  arrived, or for how many seconds nothing came. It stays while a new attempt runs. Live TV, catch-up and other pages are unchanged. Not
+  a crash. It fills with a percentage where the player knows how far it is, and a sentence below says what happens: "Connecting to the
+  server", "Preparing the video", "Loading" or "The server is taking longer to respond" (T-652: no megabytes, speeds or counted seconds; without a
+  real percentage, or when it stands still, the circle turns). It stays while a new attempt runs. Live TV, catch-up and other pages are unchanged. Not
   device tested.
 - Movies and episodes no longer stop after a long jump forward while data still arrives (T-646). Before, the player dropped the connection every
   30 seconds and began again, and gave up after two rounds. It now reconnects only when nothing arrives. When the server cannot jump and

@@ -91,9 +91,9 @@ class ConnectionGateLogicTest {
     @Test
     fun theLoadingSignCountsDown() {
         val s = LoadSign(); s.begin(LoadSignLogic.Wait.JUMP, 0, 0)
-        assertEquals(LoadLook(LoadLook.Phase.REFUSED, silentS = 8), s.look(9_000, 0, null, null, true, GateWait(8, true)))
-        assertEquals(LoadLook(LoadLook.Phase.PAUSE, silentS = 3), s.look(12_000, 0, null, null, false, GateWait(3, false)))
-        assertEquals("the pause is no silence", LoadLook.Phase.CONNECTING, s.look(15_000, 0, null, null, false).phase)
+        assertEquals(LoadLook(LoadLook.Phase.REFUSED, silentS = 8), s.look(9_000, 0, null, null, GateWait(8, true)))
+        assertEquals(LoadLook(LoadLook.Phase.PAUSE, silentS = 3), s.look(12_000, 0, null, null, GateWait(3, false)))
+        assertEquals("the pause is no silence", LoadLook.Phase.CONNECTING, s.look(15_000, 0, null, null).phase)
     }
 
     @Before
