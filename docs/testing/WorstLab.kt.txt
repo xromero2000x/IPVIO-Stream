@@ -1,0 +1,88 @@
+// Since T-648 with the classes of the app; the restart of the player ([wait]) stays for comparison.
+// Laboratory for the worst cases in docs/audit/many-jumps-2026-12-28.md. Needs SeekLab.kt.txt next to it (EatRenderer); used in the same way.
+package com.ipvio.stream
+
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.*
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
+import java.io.RandomAccessFile
+import java.net.*
+import java.time.Duration
+import kotlin.concurrent.thread
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+
+/** One connection per account; a closed one counts for [holdMs] more. [strict]: every refused request starts that time anew. */
+class OneServer(val f: File, val holdMs: Long, val strict: Boolean, val busyFrom: Int = 999) {
+    val log = StringBuffer(); private val t0 = System.currentTimeMillis()
+    val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")); private val lock = Any(); private var open = 0; private var until = 0L
+    @Volatile var opens = 0; @Volatile var refused = 0; @Volatile var silent = false
+    val url get() = "http://127.0.0.1:${ss.localPort}/movie/u/p/1.mp4"
+    init { thread(isDaemon = true) { while (true) { val s = runCatching { ss.accept() }.getOrNull() ?: break; thread(isDaemon = true) { runCatching { serve(s) }; runCatching { s.close() } } } } }
+    private fun serve(s: Socket) {
+        val r = s.getInputStream().bufferedReader(); var from = 0L; r.readLine() ?: return
+        while (true) { val l = r.readLine() ?: return; if (l.isEmpty()) break; if (l.startsWith("Range:", true)) from = l.substringAfter("bytes=").substringBefore("-").trim().toLong() }
+        val o = s.getOutputStream()
+        val ok = synchronized(lock) { opens++; val now = System.currentTimeMillis(); if ((now - t0 >= busyFrom * 1000L) || holdMs > 0 && (open > 0 || now < until)) { refused++; if (strict) until = maxOf(until, now + holdMs); false } else { open++; true } }
+        log.append(" ${(System.currentTimeMillis() - t0) / 1000}s:${from / 1_000_000}MB:${if (ok) "ok" else "403"}")
+        if (!ok) { o.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return }
+        try {
+            val n = f.length(); o.write(((if (from > 0) "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $from-${n - 1}/$n\r\n" else "HTTP/1.1 200 OK\r\n") + "Content-Length: ${n - from}\r\nConnection: close\r\n\r\n").toByteArray())
+            RandomAccessFile(f, "r").use { a -> a.seek(from); val buf = ByteArray(16384); while (true) { while (silent) Thread.sleep(50); val k = a.read(buf); if (k < 0) break; o.write(buf, 0, k); Thread.sleep(2) } }
+        } finally { synchronized(lock) { open--; until = System.currentTimeMillis() + holdMs } }
+    }
+}
+
+@androidx.media3.common.util.UnstableApi
+abstract class WorstLab {
+    /**
+     * [jumps]: seconds since the start to place. [wait]: pauses after a refusal (empty = today: the movie ends). [learn]: the pause that helped
+     * is kept before the next jump. [fresh]: a jump starts the stall clock anew, with [QuietLimit]. [gate]: with [GateDataSource] of the app (T-648).
+     */
+    fun run(name: String, jumps: List<Pair<Int, Int>>, holdMs: Long = 0, strict: Boolean = false, wait: List<Int> = emptyList(), learn: Boolean = false,
+            silentAt: Int = 999, fresh: Boolean = false, limitS: Int = 90, gate: Boolean = false, startS: Int = 0, busyFrom: Int = 999) {
+        val c = RuntimeEnvironment.getApplication(); val srv = OneServer(File(System.getenv("SEEK_V")), holdMs, strict, busyFrom); val count = TransferCount()
+        val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000).setTransferListener(PlayerTransfer(count))
+        var gRef: ConnectionGate? = null; val quiet = QuietLimit()
+        val lc = Mem.loadControl(c); lc.setOnDemand(true)
+        val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(EatRenderer()) }).setLoadControl(lc)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(c).setDataSourceFactory(if (gate) DataSource.Factory { GateDataSource(http.createDataSource(), gRef!!) } else http).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+        val out = StringBuffer("== $name\n"); val t0 = System.currentTimeMillis(); fun t() = (System.currentTimeMillis() - t0) / 1000.0
+        fun say(s: String) { out.append("  %.0f s: $s\n".format(t())) }
+        val g = ConnectionGate(); var shown = ""; var round = 0; var retryAt = 0L; var ended = false; var closedAt = 0L; var learned = 0L; var errors = 0
+        var watch = DataWatch(); var since = 0L; var tries = 0; var tick = t0; var lastByte = t0; var seen = 0L; var gave = false; var ready = false
+        p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { errors++
+            val code = generateSequence<Throwable>(e) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
+            if (code == 403 && round < wait.size) { if (round == 0 && closedAt == 0L) closedAt = System.currentTimeMillis(); retryAt = System.currentTimeMillis() + wait[round] * 1000L; say("refused (403), next try in ${wait[round]} s"); round++ }
+            else { ended = true; say("ENDS with ${code ?: e.errorCodeName}") } } })
+        gRef = g; g.title("a", srv.url); p.setMediaItem(MediaItem.fromUri(srv.url), startS * 1000L); p.playWhenReady = true; p.prepare()
+        var next = 0; var target = -1
+        while (t() < limitS && !ended) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(20); val now = System.currentTimeMillis()
+            if (t() >= silentAt && !srv.silent) { srv.silent = true; say("server goes silent") }
+            if (p.playbackState == Player.STATE_READY && !ready) { ready = true; if (fresh) quiet.alive(now); g.ready(); if (target >= 0) say("PICTURE at ${p.currentPosition / 1000} s"); if (round > 0 && learn) { learned = now - closedAt; say("pause of ${learned / 1000} s kept for the next jump") }; round = 0; closedAt = 0L; gave = false }
+            if (p.playbackState != Player.STATE_READY) ready = false
+            if (next < jumps.size && t() >= jumps[next].first) { target = jumps[next].second; next++; say("viewer jumps to $target s")
+                if (fresh) { since = 0L; tries = 0; quiet.jump(now, gave); gave = false }
+                p.seekTo(target * 1000L)
+                if (learned > 0 && retryAt == 0L) { closedAt = now; p.stop(); retryAt = now + learned } }
+            if (retryAt in 1..now) { retryAt = 0L; p.prepare() }
+            val w = g.waiting(now); val sign = if (w == null) "" else if (w.refused) "sign: refused" else "sign: short pause"; if (sign != shown) { shown = sign; if (w != null) say("$sign, ${w.seconds} s") }
+            if (count.total != seen || w != null) { if (fresh) quiet.alive(now); seen = count.total; lastByte = now }
+            if (now - tick >= 5000 && retryAt == 0L) { tick = now; val flowing = watch.arrived(count.total)
+                if (w != null) since = 0L else if (p.playbackState == Player.STATE_BUFFERING) {
+                    if (fresh && quiet.over(now)) { if (!gave) { gave = true; say("BUTTONS: no data over several jumps") } }
+                    else if (since == 0L || flowing) since = now
+                    else when (PlayerRecoveryLogic.onStall(false, now - since, tries, 2)) {
+                        PlayerRecoveryLogic.Stall.RECONNECT -> { tries++; since = now; say("\"Connection stalled\" ($tries/2)"); val at = p.currentPosition; p.stop(); p.seekTo(at); p.prepare() }
+                        PlayerRecoveryLogic.Stall.GIVE_UP -> if (!gave) { gave = true; say("BUTTONS: gives up") }
+                        else -> {} }
+                } else { since = 0L; if (p.playbackState == Player.STATE_READY) tries = 0 } }
+        }
+        out.append("  end after %.0f s: ${if (ended) "movie ended" else if (p.playbackState == Player.STATE_READY) "plays" else if (gave) "buttons" else "still loading, no buttons"}; requests ${srv.opens}, refused ${srv.refused}\n  asked:${srv.log}\n".format(t()))
+        File(System.getenv("SEEK_OUT"), "$name.txt").writeText(out.toString()); p.release(); srv.ss.close()
+    }
+}

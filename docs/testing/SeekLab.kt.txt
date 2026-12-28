@@ -1,0 +1,106 @@
+// Laboratory for docs/audit/vod-seek-2026-12-26.md. Copy as SeekLab.kt into $SHOT_DIR/extra, add one test class per run
+// (class X : SeekLab() { @Test fun go() = run("name", range, bytesPerSecond, "today" or "data") }), then docs/redesign/tools/shots.sh.
+// SEEK_V = a movie of 10 minutes (ffmpeg testsrc2, about 60 MB, faststart), SEEK_OUT = folder for the results.
+package com.ipvio.stream
+
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.*
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
+import java.io.RandomAccessFile
+import java.net.*
+import java.time.Duration
+import kotlin.concurrent.thread
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** Takes video samples without decoding them. */
+@androidx.media3.common.util.UnstableApi
+class EatRenderer : BaseRenderer(C.TRACK_TYPE_VIDEO) {
+    private val b = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL); private var last = Long.MIN_VALUE; private var end = false
+    override fun getName() = "eat"
+    override fun supportsFormat(f: Format) = RendererCapabilities.create(if (MimeTypes.isVideo(f.sampleMimeType)) C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE)
+    override fun onPositionReset(p: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) { last = Long.MIN_VALUE; end = false }
+    override fun render(pos: Long, rt: Long) {
+        while (!end && last < pos + 100_000) {
+            b.clear(); val r = readSource(formatHolder, b, 0)
+            if (r == C.RESULT_NOTHING_READ) return
+            if (r == C.RESULT_BUFFER_READ) { if (b.isEndOfStream) end = true else last = b.timeUs }
+        }
+    }
+    override fun isReady() = last != Long.MIN_VALUE || isSourceReady
+    override fun isEnded() = end
+}
+
+class Server(val f: File, val range: Boolean) {
+    @Volatile var rate = 0L          // bytes per second, 0 = as fast as possible
+    @Volatile var dead = false
+    val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")); val log = java.util.Collections.synchronizedList(ArrayList<String>())
+    val url get() = "http://127.0.0.1:${ss.localPort}/movie/u/p/1.mp4"
+    init { thread(isDaemon = true) { while (true) { val s = runCatching { ss.accept() }.getOrNull() ?: break; thread(isDaemon = true) { runCatching { serve(s) }; runCatching { s.close() } } } } }
+    private fun serve(s: Socket) {
+        val r = s.getInputStream().bufferedReader(); var from = 0L; r.readLine() ?: return
+        while (true) { val l = r.readLine() ?: return; if (l.isEmpty()) break; if (l.startsWith("Range:", true)) from = l.substringAfter("bytes=").substringBefore("-").trim().toLong() }
+        val at = if (range) from else 0L; log.add("asked for ${from / 1000} KB, sent from ${at / 1000} KB")
+        val o = s.getOutputStream(); val n = f.length()
+        o.write(((if (range && from > 0) "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $from-${n - 1}/$n\r\n" else "HTTP/1.1 200 OK\r\n") + "Content-Length: ${n - at}\r\nContent-Type: video/mp4\r\nConnection: close\r\n\r\n").toByteArray())
+        val a = RandomAccessFile(f, "r"); a.seek(at); val buf = ByteArray(4096); var sent = 0L; val t0 = System.nanoTime(); var due = t0.toDouble()
+        while (true) {
+            while (dead) Thread.sleep(50)
+            val k = a.read(buf); if (k < 0) break; o.write(buf, 0, k); sent += k
+            val q = rate; if (q > 0) { due = maxOf(due, System.nanoTime() - 5e7) + k * 1e9 / q; val w = ((due - System.nanoTime()) / 1e6).toLong(); if (w > 0) Thread.sleep(w) }
+        }
+        o.flush()
+    }
+}
+
+@androidx.media3.common.util.UnstableApi
+abstract class SeekLab {
+    /** [mode]: today = the watchdog of the app; data = a round starts anew while bytes arrive. */
+    fun run(name: String, range: Boolean, rate: Long, mode: String, dead: Boolean = false, weak: Boolean = false, limitS: Int = 125) {
+        val c = RuntimeEnvironment.getApplication(); val srv = Server(File(System.getenv("SEEK_V")), range); val count = TransferCount(); val watch = DataWatch(); var shown: Int? = null
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000).setTransferListener(PlayerTransfer(count))
+        val lc = Mem.loadControl(c); lc.setOnDemand(true)
+        val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(EatRenderer()) }).setLoadControl(lc)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(c).setDataSourceFactory(http).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+        val out = StringBuilder("== $name\n"); var err: String? = null
+        p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = e.errorCodeName } })
+        p.setMediaItem(MediaItem.fromUri(srv.url)); p.playWhenReady = true; p.prepare()
+        fun step() { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(20) }
+        var i = 0; while (p.playbackState != Player.STATE_READY && i++ < 1000) step()
+        repeat(100) { step() }
+        out.append("started: state ${p.playbackState} at ${p.currentPosition} ms of ${p.duration}, buffer to ${p.bufferedPosition}\n")
+        srv.rate = rate; srv.dead = dead; val b0 = count.total; val t0 = System.currentTimeMillis(); fun t() = (System.currentTimeMillis() - t0) / 1000.0
+        val sign = LoadSign(); var lastLook = 0.0
+        srv.log.add("-- jump"); p.seekTo(540_000); sign.begin(LoadSignLogic.Wait.JUMP, System.currentTimeMillis(), b0)
+        val w = longArrayOf(0, 0); var lastTick = 0.0; var res = "still loading after $limitS s"; var tracksGone = false; var over = false
+        val max = PlaybackTuningLogic.watchdogTries(PlaybackTuningLogic.NORMAL)
+        while (t() < limitS) {
+            step(); if (p.currentTracks.isEmpty) tracksGone = true
+            if (t() - lastLook >= 1.0) { lastLook = t()
+                val l = sign.look(System.currentTimeMillis(), count.total, count.skipPercent(), lc.waitPercent(sign.wait, p.bufferedPosition - p.currentPosition), weak)
+                out.append("  %.0f s: %s %s\n".format(t(), l.percent?.let { "$it %" } ?: "turning", amountText(l))) }
+            if (p.playbackState == Player.STATE_READY) { res = "PLAYS after %.0f s".format(t()); break }
+            if (err != null) { res = "ERROR $err after %.0f s".format(t()); break }
+            if (t() - lastTick < 5) continue
+            count.skipPercent()?.let { shown = it }
+            lastTick = t(); val now = System.currentTimeMillis(); val b = count.total; val flowing = watch.arrived(b)
+            if (w[0] == 0L || (mode == "data" && flowing)) { w[0] = now; continue }
+            when (PlayerRecoveryLogic.onStall(false, now - w[0], w[1].toInt(), max)) {
+                PlayerRecoveryLogic.Stall.WAIT -> {}
+                PlayerRecoveryLogic.Stall.GIVE_UP -> { if (!over) out.append("  %.0f s: the app gives up\n".format(t())); over = true; res = "GAVE UP"; if (t() > limitS - 10) break }
+                PlayerRecoveryLogic.Stall.RECONNECT -> { w[1]++; w[0] = now; out.append("  %.0f s: \"Connection stalled\" (${w[1]}/$max), received so far ${(b - b0) / 1000} KB\n".format(t()))
+                    sign.begin(sign.wait, now, b); val at = StallReconnectLogic.resumeAt(p.currentPosition); p.stop(); p.seekTo(at); p.prepare() }
+            }
+        }
+        out.append("result: $res; received ${(count.total - b0) / 1000} KB; tracks gone: $tracksGone; last percentage: $shown; ${StallDataLogic.jumpLine(count.code, count.fromStart, count.total - b0, (t() * 1000).toLong())}\n  " + srv.log.joinToString("\n  ") + "\n")
+        File(System.getenv("SEEK_OUT"), "$name.txt").writeText(out.toString()); p.release(); srv.ss.close()
+    }
+}

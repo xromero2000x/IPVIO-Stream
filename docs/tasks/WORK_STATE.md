@@ -1,3 +1,34 @@
+## UPDATE 2026-12-28 - T-648: refused connections and repeated jumps, branch `claude/vigilant-sagan-xy0u0z`
+
+- Approved and done: `docs/tasks/T-648-refused-connection.md` (MJ-01, MJ-02). Not in it: MJ-03 (several presses as one jump), MJ-04. T-646 to T-648 are in the
+  open pull request 11 into `dev`; GitHub started no checks for it. Not device tested. Next free: T-649, B-971, TESTING T525.
+
+## UPDATE 2026-12-28 - Audit: many jumps on a weak device, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/many-jumps-2026-12-28.md`: MJ-01 to MJ-05, laboratory `docs/testing/JumpLab.kt.txt`. Worst case: `docs/testing/WorstLab.kt.txt`;
+  a restart of the player does not get past a refusal, waiting at the connection does. No app code changed. T-648 is extended there and waits
+  for the approval of the repository owner.
+
+## UPDATE 2026-12-28 - T-647: loading sign of movies and episodes, branch `claude/vigilant-sagan-xy0u0z`
+
+- Approved and done: `docs/tasks/T-647-loading-sign.md`. T-646 and T-647 are on this branch, not merged, not device tested. T-648 (connections, movies
+  and series only) is proposed in `docs/audit/player-loading-2026-12-28.md` and not approved. Next free: T-649, B-970, TESTING T524.
+
+## UPDATE 2026-12-28 - Audit: loading circle of the player stands still, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/player-loading-2026-12-28.md`: PL-01 to PL-06. **No app code changed.** Second version of the proposal: movies and series only, every point for a
+  weak and a strong device (T-647 circle and percentage, T-648 connections). It waits for the approval of the repository owner. T-646 is finished on this branch, not merged, not device tested. Next free: T-647, B-969, TESTING T523.
+
+## UPDATE 2026-12-26 - T-646: long jumps in movies, branch `claude/vigilant-sagan-xy0u0z`
+
+- VS-01 and VS-02 of `docs/audit/vod-seek-2026-12-26.md` corrected, approved by the repository owner; task file `docs/tasks/T-646-long-jump.md`.
+  VS-03 to VS-07 are open (pause before a reconnect, limit of connections, black picture). Next free: T-647, B-969, TESTING T523.
+
+## UPDATE 2026-12-26 - Audit: movies stop after a jump forward, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/vod-seek-2026-12-26.md`: VS-01 to VS-08. VS-01 and VS-02 reproduced in the JVM (`docs/testing/SeekLab.kt.txt`), solution measured there. **No app code changed.** The proposal (T-646) touches the player core and waits for
+  the approval of the repository owner. T-645 is in `main`. Next free: T-646, B-968, TESTING T522.
+
 ## UPDATE 2026-12-26 - T-645 categories asked for during the load, branch `claude/vigilant-sagan-xy0u0z`
 
 - Done, asked for by the repository owner: `T-645-hold-categories.md` (B-967, TESTING T521), fixes GA-02. **Not device tested**, no pull request yet.

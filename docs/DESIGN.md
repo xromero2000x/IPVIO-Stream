@@ -279,7 +279,7 @@ A button that exists for touch or TV only is an exception, not the rule: same pa
 
 | State | Rule |
 |---|---|
-| Loading | small turning circle after 350 ms (player 500 ms); a bar only when the size is known; the four keys (`KeyLoader`) **only while a playlist is added** |
+| Loading | small turning circle after 350 ms (player 500 ms); movies and episodes `PlayerLoadSign`: circle that always moves or fills with the percentage, one line below (T-647); a bar only when the size is known; the four keys (`KeyLoader`) **only while a playlist is added** |
 | Reload of a list | 3 dp line at the top of the page |
 | Empty page | dashed posters, title, reason, next step (`EmptyState`); an empty part of a page `HubEmpty` |
 | Error | what happened, the next step, a button that does it (`ProblemBox`, `HubEmpty`, `HubNotice`) |
@@ -408,7 +408,7 @@ All files are in `app/src/main/java/com/ipvio/stream/`.
 | Short message | `AppToast.show` | `AppToast.kt` |
 | Badge or mark | `Badge`, `KeySign` | `Components.kt` |
 | Player keys and menu | `PDiscButton`, `PSkipPill`, `PSeekBar`, `PPanelRow` | `PlayerControls.kt` |
-| Player surfaces and messages | `playerSurface`, `playerHead`, `playerFoot`; `PlayerLoading`, `PlayerMessage`, `PlayerFlash` | `PlayerTheme.kt`, `PlayerOverlays.kt` |
+| Player surfaces and messages | `playerSurface`, `playerHead`, `playerFoot`; `PlayerLoading` (live, catch-up), `PlayerLoadSign` (movies, episodes), `PlayerMessage`, `PlayerFlash` | `PlayerTheme.kt`, `PlayerOverlays.kt` |
 | Trailer | `TrailerPreview` under the page with `TrailerControls`; pages without automatic trailer `PageTrailer`, `PageTrailerPlayer`, `PageTrailerControls`. Never a WebView in a window | `TrailerPreview.kt`, `TrailerView.kt`, `PageTrailer.kt` |
 | Person page | `PersonScreen`, `PersonCard` | `CastUi.kt` |
 | Sports Hub element | `HubKey`, `HubGameCell`, `HubNum` | `SportBar.kt`, `SportUi.kt` |

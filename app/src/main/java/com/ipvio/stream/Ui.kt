@@ -562,9 +562,12 @@ internal fun Modifier.focusRing(focused: Boolean, radius: Dp, width: Dp = DS.Fie
  */
 @Composable
 fun rememberLoopPhase(
-    periodMs: Int, reverse: Boolean = false, stepMs: Long = LoopAnimLogic.STEP_MS, easing: androidx.compose.animation.core.Easing = LinearEasing
+    periodMs: Int, reverse: Boolean = false, stepMs: Long = LoopAnimLogic.STEP_MS, easing: androidx.compose.animation.core.Easing = LinearEasing,
+    waiting: Boolean = false
 ): State<Float> {
-    val mode = LoopAnimLogic.mode(Look.motion, DevicePerf.profile.smallImages)
+    // T-647: [waiting] = the sign of a running wait: it always moves, at least in steps
+    val mode = if (waiting) LoopAnimLogic.waitMode(Look.motion, DevicePerf.profile.smallImages, systemAnimationsOff())
+        else LoopAnimLogic.mode(Look.motion, DevicePerf.profile.smallImages)
     androidx.compose.runtime.DisposableEffect(mode) {
         if (mode != LoopAnimLogic.Mode.OFF) LoopAnimCount.active.incrementAndGet()
         onDispose { if (mode != LoopAnimLogic.Mode.OFF) LoopAnimCount.active.decrementAndGet() }
@@ -591,6 +594,13 @@ fun rememberLoopPhase(
         }
         LoopAnimLogic.Mode.OFF -> remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     }
+}
+
+/** The Android setting "Animator duration scale" is off: Compose animations then jump to their end. */
+@Composable
+private fun systemAnimationsOff(): Boolean {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    return remember { runCatching { android.provider.Settings.Global.getFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) == 0f }
 }
 
 /**

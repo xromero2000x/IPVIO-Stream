@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Movies and episodes go on when the provider refuses the connection after a jump (T-648). Before, "Access denied" ended the title although it
+  had been playing. The player now waits 3, 5, 8, 12 and 30 seconds, shows the countdown in the loading sign, goes on at the last place chosen, and
+  keeps the pause that helped before the next jumps. This also covers "Resume". If it is refused to the end, the message names the connections
+  of the provider. Each jump gets its own time and attempts; if nothing arrives for a minute over several jumps, the buttons appear. A title
+  the provider refuses from the first request is still reported at once. Live TV and catch-up are unchanged. Not device tested.
+- Loading sign of movies and episodes (T-647): the circle always moves now, on a weak device in steps; before it stood still there and looked like
+  a crash. It fills with a percentage where the player knows how far it is, and a line below says "Connecting to the server", how much has
+  arrived, or for how many seconds nothing came. It stays while a new attempt runs. Live TV, catch-up and other pages are unchanged. Not
+  device tested.
+- Movies and episodes no longer stop after a long jump forward while data still arrives (T-646). Before, the player dropped the connection every
+  30 seconds and began again, and gave up after two rounds. It now reconnects only when nothing arrives. When the server cannot jump and
+  sends the title from its start, the player says so with the percentage reached. Settings > Diagnostics gets one line per jump. Not device
+  tested.
 - Movies or Series chosen while the playlist is still loading open their categories as soon as they are ready (T-645). Before, the page
   only said that the playlist was loading and stayed on the start page of the area. The categories also no longer open after another menu
   entry was chosen meanwhile. Not device tested.
