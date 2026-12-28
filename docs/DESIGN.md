@@ -279,7 +279,7 @@ A button that exists for touch or TV only is an exception, not the rule: same pa
 
 | State | Rule |
 |---|---|
-| Loading | small turning circle after 350 ms (player 500 ms); movies and episodes `PlayerLoadSign`: circle that always moves or fills with the percentage, one line below (T-647); a bar only when the size is known; the four keys (`KeyLoader`) **only while a playlist is added** |
+| Loading | small turning circle after 350 ms (player 500 ms); movies and episodes `PlayerLoadSign`: circle that always moves or fills with the percentage, one plain sentence below, no megabytes or speeds (T-647, T-652); a bar only when the size is known; the four keys (`KeyLoader`) **only while a playlist is added** |
 | Reload of a list | 3 dp line at the top of the page |
 | Empty page | dashed posters, title, reason, next step (`EmptyState`); an empty part of a page `HubEmpty` |
 | Error | what happened, the next step, a button that does it (`ProblemBox`, `HubEmpty`, `HubNotice`) |

@@ -72,16 +72,24 @@ object DevicePerfLogic {
      * T-307g: default of the setting "Live preview on the home screen" while the viewer never changed it (no stored value).
      * It is off on a weak device (the preview opens a second connection and a second decoder next to Home): "Weak device"
      * chosen by hand and "Automatic" on memory tier 0. "Strong device" and the other tiers keep it on, as before.
+     * T-651: "Automatic" also keeps it off up to [PREVIEW_MIN_MB] ([totalMb], 0 = unknown): the app cannot tell a slow TV with 2 GB from a fast one.
      * A stored value (the viewer switched it) always wins over this default.
      */
-    fun homePreviewDefault(mode: Int, detectedTier: Int): Boolean = when (mode) {
+    fun homePreviewDefault(mode: Int, detectedTier: Int, totalMb: Long = 0L): Boolean = when (mode) {
         WEAK -> false
         STRONG -> true
-        else -> detectedTier.coerceIn(0, 2) > 0
+        else -> detectedTier.coerceIn(0, 2) > 0 && totalMb !in 1..PREVIEW_MIN_MB
     }
 
+    /** T-651: memory up to which "Automatic" keeps the live preview on Home off. */
+    const val PREVIEW_MIN_MB = 2048L
+
+    /** T-651: "Weak device" was chosen: a preview switched on earlier is forgotten, so it ends at once. The viewer can switch it on again. */
+    fun forgetsPreview(old: Int, new: Int, stored: Boolean?): Boolean = new == WEAK && old != WEAK && stored == true
+
     /** The value the home preview uses: the stored one if there is one, otherwise [homePreviewDefault]. */
-    fun homePreviewValue(stored: Boolean?, mode: Int, detectedTier: Int): Boolean = stored ?: homePreviewDefault(mode, detectedTier)
+    fun homePreviewValue(stored: Boolean?, mode: Int, detectedTier: Int, totalMb: Long = 0L): Boolean =
+        stored ?: homePreviewDefault(mode, detectedTier, totalMb)
 
     /**
      * T-097: the Movies/Series view switches to the grid only when the viewer picks "Weak device" by hand (from Automatic or

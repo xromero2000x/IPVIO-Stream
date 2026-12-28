@@ -2,14 +2,21 @@
 
 ## Unreleased
 
+- The playlist refresh gives way to a movie, episode or channel (T-649). Before, a refresh that had begun went on beside it, and the one after
+  coming back to the app ran at full speed. Now its download ends when the player opens and is done after it; reading and writing wait. The list
+  from before stays until the new one is complete, so new titles come after the movie. Not device tested.
+- "Weak device" ends the live preview on Home at once, also when it was switched on earlier; before, it went on until the next start or for good.
+  "Automatic" keeps the preview off up to 2 GB of memory, unless you set the switch yourself (T-651). Not device tested.
+- Internal: a test build takes its time measurements only when asked for by a device property (T-650).
 - Movies and episodes go on when the provider refuses the connection after a jump (T-648). Before, "Access denied" ended the title although it
   had been playing. The player now waits 3, 5, 8, 12 and 30 seconds, shows the countdown in the loading sign, goes on at the last place chosen, and
   keeps the pause that helped before the next jumps. This also covers "Resume". If it is refused to the end, the message names the connections
   of the provider. Each jump gets its own time and attempts; if nothing arrives for a minute over several jumps, the buttons appear. A title
   the provider refuses from the first request is still reported at once. Live TV and catch-up are unchanged. Not device tested.
 - Loading sign of movies and episodes (T-647): the circle always moves now, on a weak device in steps; before it stood still there and looked like
-  a crash. It fills with a percentage where the player knows how far it is, and a line below says "Connecting to the server", how much has
-  arrived, or for how many seconds nothing came. It stays while a new attempt runs. Live TV, catch-up and other pages are unchanged. Not
+  a crash. It fills with a percentage where the player knows how far it is, and a sentence below says what happens: "Connecting to the
+  server", "Preparing the video", "Loading" or "The server is taking longer to respond" (T-652: no megabytes, speeds or counted seconds; without a
+  real percentage, or when it stands still, the circle turns). It stays while a new attempt runs. Live TV, catch-up and other pages are unchanged. Not
   device tested.
 - Movies and episodes no longer stop after a long jump forward while data still arrives (T-646). Before, the player dropped the connection every
   30 seconds and began again, and gave up after two rounds. It now reconnects only when nothing arrives. When the server cannot jump and

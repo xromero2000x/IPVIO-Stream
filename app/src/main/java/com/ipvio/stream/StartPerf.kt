@@ -14,7 +14,10 @@ import android.util.Log
  * low-priority thread so no screen code has to call into this object.
  */
 object StartPerf {
-    private val on: Boolean get() = TestBuildLogic.allowed(BuildConfig.DEBUG, BuildConfig.BUILD_TYPE)
+    /** T-650: asked once per process; see [TestBuildLogic.measures]. */
+    val on: Boolean by lazy {
+        TestBuildLogic.measures(TestBuildLogic.allowed(BuildConfig.DEBUG, BuildConfig.BUILD_TYPE), Log.isLoggable(StartPerfLogic.TAG, Log.DEBUG))
+    }
 
     private val steps = ArrayList<Pair<String, Long>>()
     private val done = HashSet<String>()

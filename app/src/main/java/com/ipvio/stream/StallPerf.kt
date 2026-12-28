@@ -17,7 +17,7 @@ import android.view.Choreographer
  *   callback. Written once, 30 s after the process start. Nothing here changes what the app does.
  */
 object StallPerf {
-    private val on: Boolean get() = TestBuildLogic.allowed(BuildConfig.DEBUG, BuildConfig.BUILD_TYPE)
+    private val on: Boolean get() = StartPerf.on   // T-650
 
     private val frames = StallPerfLogic.Frames()
     private var lastFrameNs = 0L
