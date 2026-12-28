@@ -1,3 +1,8 @@
+## UPDATE 2026-12-28 - Audit: weak devices, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/weak-devices-2026-12-28.md`: WD-01 to WD-09, proposal A to F. No app code changed; waits for the approval of the repository owner. T-646 to
+  T-648 are in `dev` and `main` (pull requests 11 and 12, merged without checks on the owner's decision, because GitHub started none).
+
 ## UPDATE 2026-12-28 - T-648: refused connections and repeated jumps, branch `claude/vigilant-sagan-xy0u0z`
 
 - Approved and done: `docs/tasks/T-648-refused-connection.md` (MJ-01, MJ-02). Not in it: MJ-03 (several presses as one jump), MJ-04. T-646 to T-648 are in the
