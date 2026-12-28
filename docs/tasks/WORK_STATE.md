@@ -1,3 +1,8 @@
+## UPDATE 2026-12-28 - T-647: loading sign of movies and episodes, branch `claude/vigilant-sagan-xy0u0z`
+
+- Approved and done: `docs/tasks/T-647-loading-sign.md`. T-646 and T-647 are on this branch, not merged, not device tested. T-648 (connections, movies
+  and series only) is proposed in `docs/audit/player-loading-2026-12-28.md` and not approved. Next free: T-649, B-970, TESTING T524.
+
 ## UPDATE 2026-12-28 - Audit: loading circle of the player stands still, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/audit/player-loading-2026-12-28.md`: PL-01 to PL-06. **No app code changed.** Second version of the proposal: movies and series only, every point for a

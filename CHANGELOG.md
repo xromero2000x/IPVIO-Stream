@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Loading sign of movies and episodes (T-647): the circle always moves now, on a weak device in steps; before it stood still there and looked like
+  a crash. It fills with a percentage where the player knows how far it is, and a line below says "Connecting to the server", how much has
+  arrived, or for how many seconds nothing came. It stays while a new attempt runs. Live TV, catch-up and other pages are unchanged. Not
+  device tested.
 - Movies and episodes no longer stop after a long jump forward while data still arrives (T-646). Before, the player dropped the connection every
   30 seconds and began again, and gave up after two rounds. It now reconnects only when nothing arrives. When the server cannot jump and
   sends the title from its start, the player says so with the percentage reached. Settings > Diagnostics gets one line per jump. Not device

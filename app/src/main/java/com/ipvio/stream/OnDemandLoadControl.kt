@@ -34,8 +34,24 @@ class OnDemandLoadControl(
     private val maxBufferUs: Long,
     private val byteLimit: Int,
     private val minBufferUs: Long = 0L,
-    private val maxHeapBytes: Long = 0L
+    private val maxHeapBytes: Long = 0L,
+    /** T-647: start and refill thresholds of [delegate] in ms, only to say how far a wait is. */
+    private val startMs: Long = 0L,
+    private val refillMs: Long = 0L
 ) : LoadControl {
+    @Volatile private var lastPlayer: PlayerId? = null
+
+    /** T-647: how far the buffer is that a movie or an episode waits for ([LoadSignLogic.fill]); asked by the loading sign. */
+    fun waitPercent(wait: LoadSignLogic.Wait, aheadMs: Long): Int? {
+        val need = when (wait) {
+            LoadSignLogic.Wait.START -> startMs
+            LoadSignLogic.Wait.JUMP -> maxOf(startMs, VodBufferLogic.reserveUs(true, true, true, false, maxBufferUs) / 1000)
+            LoadSignLogic.Wait.REFILL -> maxOf(refillMs, VodBufferLogic.reserveUs(true, true, true, true, maxBufferUs) / 1000)
+        }
+        val held = lastPlayer?.let { p -> runCatching { delegate.getAllocator(p).totalBytesAllocated.toLong() }.getOrDefault(0L) } ?: 0L
+        return LoadSignLogic.fill(aheadMs, need, held, VodBufferLogic.byteCap(byteLimit))
+    }
+
     /** T-379e: bitrate the selected audio and video tracks announce (0 = none); set per stream by [onTracksSelected]. */
     @Volatile private var announcedBps = 0L
     @Volatile private var raiseNoted = false
@@ -67,7 +83,7 @@ class OnDemandLoadControl(
     }
 
     override fun onPrepared(playerId: PlayerId) {
-        startedUid = null
+        startedUid = null; lastPlayer = playerId
         delegate.onPrepared(playerId)
     }
 

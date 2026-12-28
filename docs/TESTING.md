@@ -520,3 +520,4 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T520 | Live TV without genre categories by default (T-644): `ViewDefaultsLogicTest`. Device steps: B-966 | exists; run with Gradle; not device tested |
 | T521 | Categories asked for during the load (T-645): `HomeSnapshotLogicTest`. Device steps: B-967 | exists; run with Gradle; not device tested |
 | T522 | Long jump in a movie (T-646): `StallDataLogicTest` (slow data, no data, a trickle, server that sends from the start), `DictT646Test`; Media3 engine with a local server: `docs/testing/SeekLab.kt.txt` (by hand). Device steps: B-968 | exists; run with Gradle; not device tested |
+| T523 | Loading sign of movies and episodes (T-647): `LoadSignLogicTest` (circle moves on every device, percentage by time or memory, never backwards, seconds without data, fewer changes on a weak device), `DictT647Test`. Device steps: B-969 | exists; run with Gradle; not device tested |

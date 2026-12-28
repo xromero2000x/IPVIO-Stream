@@ -95,6 +95,7 @@ object Lang {
         loadT497Texts()  // T-497: complete ready-made designs
         loadT502Texts()  // T-502: phone as keyboard for input fields on the TV
         loadT489Texts()  // T-489: ways out when the player is stuck for good
+        loadT647Texts()  // T-647: loading sign of movies and episodes
         loadT646Texts()  // T-646: server that cannot jump inside a movie
         loadT530Texts()  // T-530: Play buttons per language
         loadT624Texts()  // T-624: notification while a recording is copied to Google Drive

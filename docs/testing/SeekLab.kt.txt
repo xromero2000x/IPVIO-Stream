@@ -64,7 +64,7 @@ class Server(val f: File, val range: Boolean) {
 @androidx.media3.common.util.UnstableApi
 abstract class SeekLab {
     /** [mode]: today = the watchdog of the app; data = a round starts anew while bytes arrive. */
-    fun run(name: String, range: Boolean, rate: Long, mode: String, dead: Boolean = false, limitS: Int = 125) {
+    fun run(name: String, range: Boolean, rate: Long, mode: String, dead: Boolean = false, weak: Boolean = false, limitS: Int = 125) {
         val c = RuntimeEnvironment.getApplication(); val srv = Server(File(System.getenv("SEEK_V")), range); val count = TransferCount(); val watch = DataWatch(); var shown: Int? = null
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000).setTransferListener(PlayerTransfer(count))
         val lc = Mem.loadControl(c); lc.setOnDemand(true)
@@ -78,11 +78,15 @@ abstract class SeekLab {
         repeat(100) { step() }
         out.append("started: state ${p.playbackState} at ${p.currentPosition} ms of ${p.duration}, buffer to ${p.bufferedPosition}\n")
         srv.rate = rate; srv.dead = dead; val b0 = count.total; val t0 = System.currentTimeMillis(); fun t() = (System.currentTimeMillis() - t0) / 1000.0
-        srv.log.add("-- jump"); p.seekTo(540_000)
+        val sign = LoadSign(); var lastLook = 0.0
+        srv.log.add("-- jump"); p.seekTo(540_000); sign.begin(LoadSignLogic.Wait.JUMP, System.currentTimeMillis(), b0)
         val w = longArrayOf(0, 0); var lastTick = 0.0; var res = "still loading after $limitS s"; var tracksGone = false; var over = false
         val max = PlaybackTuningLogic.watchdogTries(PlaybackTuningLogic.NORMAL)
         while (t() < limitS) {
             step(); if (p.currentTracks.isEmpty) tracksGone = true
+            if (t() - lastLook >= 1.0) { lastLook = t()
+                val l = sign.look(System.currentTimeMillis(), count.total, count.skipPercent(), lc.waitPercent(sign.wait, p.bufferedPosition - p.currentPosition), weak)
+                out.append("  %.0f s: %s %s\n".format(t(), l.percent?.let { "$it %" } ?: "turning", amountText(l))) }
             if (p.playbackState == Player.STATE_READY) { res = "PLAYS after %.0f s".format(t()); break }
             if (err != null) { res = "ERROR $err after %.0f s".format(t()); break }
             if (t() - lastTick < 5) continue
@@ -93,7 +97,7 @@ abstract class SeekLab {
                 PlayerRecoveryLogic.Stall.WAIT -> {}
                 PlayerRecoveryLogic.Stall.GIVE_UP -> { if (!over) out.append("  %.0f s: the app gives up\n".format(t())); over = true; res = "GAVE UP"; if (t() > limitS - 10) break }
                 PlayerRecoveryLogic.Stall.RECONNECT -> { w[1]++; w[0] = now; out.append("  %.0f s: \"Connection stalled\" (${w[1]}/$max), received so far ${(b - b0) / 1000} KB\n".format(t()))
-                    val at = StallReconnectLogic.resumeAt(p.currentPosition); p.stop(); p.seekTo(at); p.prepare() }
+                    sign.begin(sign.wait, now, b); val at = StallReconnectLogic.resumeAt(p.currentPosition); p.stop(); p.seekTo(at); p.prepare() }
             }
         }
         out.append("result: $res; received ${(count.total - b0) / 1000} KB; tracks gone: $tracksGone; last percentage: $shown; ${StallDataLogic.jumpLine(count.code, count.fromStart, count.total - b0, (t() * 1000).toLong())}\n  " + srv.log.joinToString("\n  ") + "\n")
