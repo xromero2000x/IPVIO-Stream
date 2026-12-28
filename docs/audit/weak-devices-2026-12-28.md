@@ -38,6 +38,8 @@ with a local server, and on the emulator run in `docs/quality/weak1-autotest-202
 | E (WD-05) | "Weak device" by hand also uses the small loading way. "Automatic" up to 2 GB: only the preview on Home off | both | unchanged | yes, visible |
 | F (WD-06) | A note on the detail page when only 4K exists and the device cannot decode it | where it applies | where it applies | yes, visible |
 
+Solution for A, D and E: `weak-devices-solution-2026-12-28.md` (it corrects task E: the small loading way brings nothing with this list).
+
 Order: A and D (felt every day), B, C, E, F.
 
 ## What the owner can do today

@@ -1,3 +1,7 @@
+## UPDATE 2026-12-28 - Solution for A, D and E of the weak device audit, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/weak-devices-solution-2026-12-28.md`: ways compared, one recommended for each. No app code changed; waits for the approval of the repository owner.
+
 ## UPDATE 2026-12-28 - Audit: weak devices, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/audit/weak-devices-2026-12-28.md`: WD-01 to WD-09, proposal A to F. No app code changed; waits for the approval of the repository owner. T-646 to
