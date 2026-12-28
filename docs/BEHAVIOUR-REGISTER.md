@@ -2570,7 +2570,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Expected: when a playlist loads straight through the provider's API (the login is marked for the API, or categories were chosen before the download), has a stored list, no question is pending or requested and no finished raw file is reused, the text list from the API goes through a pipe into the parser. No raw file is written or read again. Everything else is as before: the list, ids, order, byte sizes and the stored compressed copy are made from the same text; the database is written with its temporary file and renamed at the end. Any error while streaming (connection lost, provider answer, storage, memory, no entries) drops the new database file and loads the same list again through the file, with all its retries and questions. A cancel ends the load as before. Every other load (new playlist with the content question, language question, reuse of a finished raw file, get.php first, low storage, memory mode, other list kinds) takes the file path unchanged. Diagnostics shows "Xtream: list streamed into the parser (no raw file), N entries, M MB, T ms" or "Xtream: streaming stopped (...), loading through the file". While streaming the loading screen shows the growing size without a percentage (the total is not known). Rollback: `XtreamPipe.ENABLED = false`.
 - Marker: `const val ENABLED = true` in `app/src/main/java/com/ipvio/stream/XtreamPipeLogic.kt`
 - Marker: `private suspend fun buildStreamed(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
-- Marker: `buildStreamed(c, u, ask, gzTmp, forceAsk, questionPending = xt != null, newch = newch) ?: run {` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `buildStreamed(c, u, ask, gzTmp, forceAsk, questionPending = xt != null, newch = newch) } ?: run {` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
 - Marker: `if (pipe != null) readThrough(pipe.reader, teeTo, parse) else readFile(src, gz, cs, teeTo, parse)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
 - Device test (**not device tested**): 1. Refresh a large Xtream playlist that loads through the API (marked after an earlier get.php failure, or with a content choice), Settings > Diagnostics open: the line "list streamed into the parser (no raw file)" appears; compare load time and the "list read and parsed" line with the previous APK; the list is complete. 2. Change the language and the content choice: both still work (they read the stored list). 3. Favourites and resume points still match their titles after the refresh. 4. Switch on airplane mode in the middle of a load: the line "streaming stopped" appears, the load runs through the file and ends with the usual error or a complete list; the old list stays usable. 5. Add a new Xtream playlist (content question) and a refresh with the language question: both load as before (no "streamed" line). 6. (R-14, **not device tested**) Xtream login with a wrong password after a first good load: one error text ("Zugang abgelehnt" in the app language), Diagnostics shows no "streaming stopped" line and the provider panel one login attempt, not two. Expected (R-14): a refusal or missing list from the provider ends the load with its error at once; the file path is not tried a second time.
 
@@ -2890,6 +2890,8 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-318 Live preview on Home off by default on weak devices (T-307g)
 
+_Since T-651 it is also off with "Automatic" up to 2 GB, and "Weak device" ends it at once (B-973)._
+
 - Expected: while the viewer never changed "Live preview on the home screen" (no stored `home_preview`), it is off with "Weak device" and with "Automatic" on a device of about 1 GB (memory tier 0), and on in every other case. A stored value (switched on or off by the viewer) always wins. The player reset writes the device default. Nothing else changes (B-042, B-043 as before when the switch is on).
 - Marker: `fun homePreviewDefault(` in `app/src/main/java/com/ipvio/stream/DevicePerfLogic.kt`
 - Marker: `DevicePerfLogic.homePreviewValue(` in `app/src/main/java/com/ipvio/stream/Playback.kt`
@@ -3012,6 +3014,8 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Status: **not device tested**. `StartQueueLogicTest` 11/11 and `StartupLogicTest` 26/26 run with kotlinc 2.0.21 and JUnit; `StartQueue.kt`, `MainActivity.kt`, `PlaylistStore.kt` compiled by CI only.
 
 ### B-331 The daily playlist refresh waits for a calm moment and pauses on keys (T-318d)
+
+_Since T-649 the refresh also rests while a title plays, and the refresh of coming back to the app is as careful as the one of the start (B-971)._
 
 _With the plan "At every start" (the default since T-636) the wait is 8 s after Home and 3 s without a key, at most 60 s (B-957). The times below are those of the other plans._
 
@@ -3500,10 +3504,12 @@ _Look superseded by B-621 (T-387: shared panel, key look, 35 percent dim); rows,
 
 ### B-386 Start timing lines in test builds (T-339)
 
+_Since T-650 only after `adb shell setprop log.tag.StartPerf D` (B-972)._
+
 - Expected: in the debug and bench builds the start writes timing lines to logcat (tag `StartPerf`): `onCreate-begin`, one summary of the init steps of `onCreate`, `first-composition-start`, `first-composition-applied`, `first-frame-drawn`, `stored-list-read`, `home-rows-shown`. The build for users writes nothing and behaves as before. No stored data and no behaviour change.
 - Marker: `StartPerf.step("PlaylistStore.savedUrl (wait)")` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
 - Marker: `StartPerf.event("first-frame-drawn")` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
-- Marker: `private val on: Boolean get() = TestBuildLogic.allowed(BuildConfig.DEBUG, BuildConfig.BUILD_TYPE)` in `app/src/main/java/com/ipvio/stream/StartPerf.kt`
+- Marker: `TestBuildLogic.measures(TestBuildLogic.allowed(BuildConfig.DEBUG, BuildConfig.BUILD_TYPE)` in `app/src/main/java/com/ipvio/stream/StartPerf.kt`
 - Test steps (**not device tested**): 1. Install the bench APK, `adb logcat -c`, start the app cold, `adb logcat -d -s StartPerf:D`: the lines above appear once each. 2. Run `tools\device-test\t339-start-perf.cmd`: `SUMMARY.txt` holds three runs and a median. 3. In the release build (or any build of users) the tag has no lines. 4. The app starts and shows Home as before.
 - Status: not device tested. JVM `StartPerfLogicTest` 7/7 (kotlinc), Compose and Android code unverified (no Gradle).
 
@@ -3517,9 +3523,11 @@ _Look superseded by B-621 (T-387: shared panel, key look, 35 percent dim); rows,
 
 ### B-388 Main-thread stall log and frame statistics in test builds (T-340)
 
+_Since T-650 only after `adb shell setprop log.tag.StartPerf D` (B-972)._
+
 - Expected: in the debug and bench builds the main thread is timed: every main-looper message of 100 ms or more is written to logcat (tag `StartPerf`) as `stall at=... dur=... <handler and callback>`, and 30 s after the process start one line `frames first 30 s: total=... slow=... frozen=... p90=... p99=...`. The build for users writes nothing and installs no logger.
 - Marker: `StallPerf.start()` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
-- Marker: `private val on: Boolean get() = TestBuildLogic.allowed(BuildConfig.DEBUG, BuildConfig.BUILD_TYPE)` in `app/src/main/java/com/ipvio/stream/StallPerf.kt`
+- Marker: `private val on: Boolean get() = StartPerf.on` in `app/src/main/java/com/ipvio/stream/StallPerf.kt`
 - Test steps (**not device tested**): 1. Bench APK, `adb shell setprop log.tag.StartPerf D`, `adb logcat -c`, cold start, wait 35 s, `adb logcat -d -s StartPerf:D`: one `frames first 30 s` line, and `stall` lines if the main thread blocked. 2. Run `tools\device-test\t340-main-thread-stalls.cmd`: `SUMMARY.txt` lists stalls and slow-frame % per run. 3. Release build: no `StartPerf` line.
 - Status: not device tested. JVM `StallPerfLogicTest` 7/7 (kotlinc); Android code unverified (no Gradle).
 
@@ -6699,10 +6707,40 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 
 ### B-969 Loading sign of movies and episodes (T-647)
 
-- Expected: while a movie or an episode loads (start, jump, empty buffer) a box in the middle shows a circle that always moves: smoothly on a strong device, in 8 steps per second on a weak device, with "Motion: off", with the flat style and with Android's animations off. As soon as the player knows how far it is, the circle fills with the percentage; it never goes back within one wait. The line below says "Connecting to the server", the amount received (strong device: also the speed, twice a second; weak device: whole megabytes, once a second), "The server loads the title from the start", or after 5 seconds without a byte "No data for n s" in the warning colour. While an automatic new attempt runs, its text stands in the same box. Final errors and their buttons look as before. Live TV, catch-up and the circles of other pages are unchanged (B-321).
+- Expected: while a movie or an episode loads (start, jump, empty buffer) a box in the middle shows a circle that always moves: smoothly on a strong device, in 8 steps per second on a weak device, with "Motion: off", with the flat style and with Android's animations off. As soon as the player knows how far it is, the circle fills with the percentage; it never goes back within one wait (asked twice a second on a strong device, once on a weak one). The line below is a sentence without megabytes, speeds or counted seconds (T-652): "Connecting to the server", "Preparing the video" while data arrives but nothing says how far it is, "Loading" with the percentage, "The server loads the title from the start", or after 5 seconds without a byte "The server is taking longer to respond" in the warning colour. There is no invented percentage: below 1 %, without data, and when the buffer percentage stands still for 8 seconds the circle turns. Only the countdown after a refusal keeps its seconds (B-970). While an automatic new attempt runs, its text stands in the same box. Final errors and their buttons look as before. Live TV, catch-up and the circles of other pages are unchanged (B-321).
 - Marker: `PlayerLoadSign(msg.takeIf { retrying && !Boomer.enabled }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `fun waitMode(motion: Int, lowMemory: Boolean, systemOff: Boolean)` in `app/src/main/java/com/ipvio/stream/LoopAnimLogic.kt`
 - Marker: `fun waitPercent(wait: LoadSignLogic.Wait, aheadMs: Long)` in `app/src/main/java/com/ipvio/stream/OnDemandLoadControl.kt`
-- Marker: `if (p != null && p > best) best = p` in `app/src/main/java/com/ipvio/stream/LoadSignLogic.kt`
-- Test steps (**not device tested**, Fire TV): 1. Settings > General > "Device performance" > "Weak device": start a movie, jump from minute 1 to 10: the circle moves in steps, then fills. 2. "Strong device": the circle turns smoothly, the line shows amount and speed. 3. Episode, the same. 4. Take the network away during a jump: "No data for n s", then the text of the new attempt in the same box, then the buttons. 5. Short jump inside the buffer: no box. 6. Live TV and a catch-up show: only the small circle, as before.
+- Marker: `shown.takeIf { now - movedAt < LoadSignLogic.STUCK_MS }` in `app/src/main/java/com/ipvio/stream/LoadSignLogic.kt`
+- Marker: `if (p != null && p > best) { best = p; movedAt = now }` in `app/src/main/java/com/ipvio/stream/LoadSignLogic.kt`
+- Test steps (**not device tested**, Fire TV): 1. Settings > General > "Device performance" > "Weak device": start a movie, jump from minute 1 to 10: the circle moves in steps, then fills. 2. "Strong device": the circle turns smoothly, the line says "Preparing the video", then "Loading" with the percentage. 3. Episode, the same. 4. Take the network away during a jump: "The server is taking longer to respond" with a turning circle, then the text of the new attempt in the same box, then the buttons. 5. Short jump inside the buffer: no box. 6. Live TV and a catch-up show: only the small circle, as before.
 - Status: **not device tested**. JVM `LoadSignLogicTest`, `DictT647Test`; Media3 engine with a local server (`docs/testing/SeekLab.kt.txt`).
+
+### B-971 The playlist refresh rests while a title plays (T-649)
+
+- Expected: a refresh nobody waits for (start, coming back to the app, hourly job with the app open) gives way to the player. While it downloads, its connections end within about a second; after the player closes the download starts again, or goes on where the server allows it. While it reads or writes the database, it waits at its next step and goes on afterwards. Until the end the list from before stays. An action of the viewer (reload, playlist from the phone, language) ends a resting refresh and runs at once. With the app in the background (Home key) the refresh goes on. A paused movie may let the screen sleep although a refresh rests. A load the viewer starts is never held back. The TV guide is a job of its own and does not rest.
+- Marker: `private val rest = RefreshRest(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `= rest.requests { downloadTries(c, u) }` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `rest.step()   // T-649: a title plays` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `rest = { rest.step() }` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `val quiet = RefreshRest.quiet(silent, scheduled, rawChannels.isNotEmpty())` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `PlaylistStore.loading && !PlaylistStore.resting` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Test steps (**not device tested**, Fire TV): 1. "Update playlists" at every start: start the app, open a movie after 15 s, watch 10 minutes: no stutter from the refresh. Close it: the refresh goes on, Settings > Diagnostics shows "Refresh: rested 1 times while a title played". 2. The same with a channel. 3. Leave the app for more than 30 minutes, come back, open a movie after 10 s. 4. During a movie add a playlist from the phone. 5. Movie open, Home key, wait 5 minutes, come back: the list is there.
+- Status: **not device tested**. JVM `RefreshRestTest`; the real `PlaylistStore` with a local provider (`docs/testing/RestLab.kt.txt`).
+
+### B-972 The test app measures only when asked (T-650)
+
+- Expected: the debug and bench builds take stack samples of a load, texts of the main thread, start marks and frame counts only when the device has `log.tag.StartPerf` at `D` (`adb shell setprop log.tag.StartPerf D`, until the next reboot; the measurement scripts send it). Without it a test app behaves like the build for users. The counters of a load ("Profile ...") stay in Diagnostics. The build for users never measures.
+- Marker: `fun measures(allowed: Boolean, askedFor: Boolean): Boolean = allowed && askedFor` in `app/src/main/java/com/ipvio/stream/TestBuildLogic.kt`
+- Marker: `StartPerf.on && AutoTestLogic.sampleStacks(AutoTest.running)` in `app/src/main/java/com/ipvio/stream/LoadProfile.kt`
+- Test steps (**not device tested**): 1. Install the test app, load the playlist: Diagnostics shows "stack samples off". 2. Send the property, start the app again, reload: "taking the samples took ..." appears.
+- Status: **not device tested**. JVM `TestBuildLogicTest`.
+
+### B-973 Live preview on Home and "Device performance" (T-651)
+
+- Expected: choosing "Weak device" ends the live preview on Home at once, also when it was switched on earlier; the viewer can switch it on again and it then stays on. A preview switched off stays off whatever is chosen. "Automatic" keeps it off up to 2 GB of memory while the viewer never set the switch. "Strong device" as before.
+- Marker: `PlaybackPrefs.performanceChanged(c, was, v)` in `app/src/main/java/com/ipvio/stream/DevicePerf.kt`
+- Marker: `fun forgetsPreview(old: Int, new: Int, stored: Boolean?): Boolean` in `app/src/main/java/com/ipvio/stream/DevicePerfLogic.kt`
+- Marker: `const val PREVIEW_MIN_MB = 2048L` in `app/src/main/java/com/ipvio/stream/DevicePerfLogic.kt`
+- Test steps (**not device tested**): 1. Settings > Player: preview on. Settings > General > "Device performance" > "Weak device": the preview switch is off, a channel on Home shows no picture that moves. 2. Switch it on, restart: it stays on. 3. New installation on a TV with 2 GB: the switch is off.
+- Status: **not device tested**. JVM `DevicePerfLogicTest`.

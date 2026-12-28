@@ -9,6 +9,13 @@ object TestBuildLogic {
     /** [buildType] is `BuildConfig.BUILD_TYPE`. */
     fun allowed(debug: Boolean, buildType: String): Boolean = debug || buildType == "bench"
 
+    /**
+     * T-650: may this build take the measurements that cost time (stack samples of a load, a text for every message of the main thread,
+     * start marks)? Only a test build ([allowed]) and only after `adb shell setprop log.tag.StartPerf D` on the device ([askedFor]), which
+     * the measurement scripts send. A test app that is just installed behaves like the build for users.
+     */
+    fun measures(allowed: Boolean, askedFor: Boolean): Boolean = allowed && askedFor
+
     /** True only for the debuggable test build: `run-as` works there, and the main-thread database guard may throw. */
     fun debuggable(debug: Boolean): Boolean = debug
 }

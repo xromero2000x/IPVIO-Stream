@@ -118,7 +118,7 @@ object PlaybackPrefs {
         liveFallback = p.getBoolean("live_fallback", false)
         // T-307g: no stored value yet -> the default of the device (off on a weak device); a stored value always wins
         homePreview = DevicePerfLogic.homePreviewValue(
-            if (p.contains("home_preview")) p.getBoolean("home_preview", true) else null, perfMode(c), Mem.tier(c)
+            storedPreview(p), perfMode(c), Mem.tier(c), Mem.totalMb(c)
         )
         fpsAlways = p.getBoolean("fps_always", false)
         soundMode = SoundModeLogic.clamp(p.getInt("sound_mode", SoundModeLogic.AUTO))
@@ -131,7 +131,18 @@ object PlaybackPrefs {
         c.applicationContext.getSharedPreferences("ipvio_general", Context.MODE_PRIVATE).getInt("device_perf", DevicePerfLogic.AUTO).coerceIn(0, 2)
 
     /** The default of "Live preview on the home screen" on this device (T-307g); the player reset writes it. */
-    fun homePreviewDefault(c: Context): Boolean = DevicePerfLogic.homePreviewDefault(perfMode(c), Mem.tier(c))
+    fun homePreviewDefault(c: Context): Boolean = DevicePerfLogic.homePreviewDefault(perfMode(c), Mem.tier(c), Mem.totalMb(c))
+
+    private fun storedPreview(p: android.content.SharedPreferences): Boolean? =
+        if (p.contains("home_preview")) p.getBoolean("home_preview", true) else null
+
+    /** T-651: "Device performance" went from [old] to [new]: the live preview on Home follows at once, before only at the next start. */
+    fun performanceChanged(c: Context, old: Int, new: Int) {
+        init(c)
+        val p = prefs(c)
+        if (DevicePerfLogic.forgetsPreview(old, new, storedPreview(p))) p.edit().remove("home_preview").apply()
+        homePreview = DevicePerfLogic.homePreviewValue(storedPreview(p), new, Mem.tier(c), Mem.totalMb(c))
+    }
 
     /** Highest rank the automatic mode currently chooses. */
     fun cap(c: Context): Int {

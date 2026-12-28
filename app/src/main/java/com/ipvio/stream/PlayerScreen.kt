@@ -1749,10 +1749,10 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         // T-647: movies and episodes show how far it is; the sign stays while a new attempt runs
         val retrying = !cur.live && !stuck && isRetryText(msg)
         if (!cur.live && !showGuide && (retrying || (buffering && msg == null))) {
-            PlayerLoadSign(msg.takeIf { retrying && !Boomer.enabled }, Modifier.align(midAlign), { flash == null && scrubTarget < 0 }) { weak ->
+            PlayerLoadSign(msg.takeIf { retrying && !Boomer.enabled }, Modifier.align(midAlign), { flash == null && scrubTarget < 0 }) {
                 val net = built.traffic
                 loadSign.look(System.currentTimeMillis(), net.total, net.skipPercent(),
-                    loadControl.waitPercent(loadSign.wait, ((player.bufferedPosition - player.currentPosition) / player.playbackParameters.speed).toLong()), weak, built.gate.waiting(System.currentTimeMillis()))
+                    loadControl.waitPercent(loadSign.wait, ((player.bufferedPosition - player.currentPosition) / player.playbackParameters.speed).toLong()), built.gate.waiting(System.currentTimeMillis()))
             }
         } else if (buffering && msg == null && !showGuide) {
             PlayerLoading(Modifier.align(midAlign)) { flash == null && scrubTarget < 0 }   // the short confirmation has the same place

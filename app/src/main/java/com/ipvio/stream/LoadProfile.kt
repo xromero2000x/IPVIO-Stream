@@ -21,7 +21,7 @@ class LoadProfile private constructor(private val phase: String) {
     /** Time spent taking and counting the samples (the sampled threads pause for part of it). */
     @Volatile private var costNs = 0L
     /** T-312: no stack samples during the automatic test (sampling made the parse about a quarter slower); counters only. */
-    private val sampling = AutoTestLogic.sampleStacks(AutoTest.running)
+    private val sampling = StartPerf.on && AutoTestLogic.sampleStacks(AutoTest.running)   // T-650: only when asked for
     private val sampler: Thread? = if (sampling) Thread({ run() }, "load-profile").apply { isDaemon = true; start() } else null
 
     private fun run() {
@@ -49,7 +49,7 @@ class LoadProfile private constructor(private val phase: String) {
         val lines = ArrayList<String>()
         lines += LoadProfileLogic.statsLines(phase, begin, end, Thread.currentThread() === main)
         if (sampling) lines += LoadProfileLogic.costLine(phase, costNs / 1_000_000)
-        else lines += "Profile $phase: stack samples off (automatic test), counters only"
+        else lines += "Profile $phase: stack samples off, counters only"
         if (readerTally.samples > 0) {
             LinePump.last?.let { p ->
                 val tail = if (p.endNs > 0) (System.nanoTime() - p.endNs) / 1_000_000 else -1L

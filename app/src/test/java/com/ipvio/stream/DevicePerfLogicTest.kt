@@ -96,6 +96,24 @@ class DevicePerfLogicTest {
     }
 
     @Test
+    fun automaticKeepsTheHomePreviewOffUpToTwoGigabytes() {
+        assertFalse(DevicePerfLogic.homePreviewDefault(DevicePerfLogic.AUTO, 1, 1_900))
+        assertFalse(DevicePerfLogic.homePreviewDefault(DevicePerfLogic.AUTO, 1, 2_048))
+        assertTrue(DevicePerfLogic.homePreviewDefault(DevicePerfLogic.AUTO, 1, 2_900))
+        assertTrue(DevicePerfLogic.homePreviewDefault(DevicePerfLogic.STRONG, 1, 1_900))
+        assertTrue("the viewer switched it on", DevicePerfLogic.homePreviewValue(true, DevicePerfLogic.AUTO, 1, 1_900))
+    }
+
+    @Test
+    fun choosingWeakDeviceForgetsAPreviewSwitchedOnEarlier() {
+        assertTrue(DevicePerfLogic.forgetsPreview(DevicePerfLogic.AUTO, DevicePerfLogic.WEAK, true))
+        assertFalse("switched off stays off", DevicePerfLogic.forgetsPreview(DevicePerfLogic.AUTO, DevicePerfLogic.WEAK, false))
+        assertFalse(DevicePerfLogic.forgetsPreview(DevicePerfLogic.AUTO, DevicePerfLogic.WEAK, null))
+        assertFalse("switched on again on a weak device", DevicePerfLogic.forgetsPreview(DevicePerfLogic.WEAK, DevicePerfLogic.WEAK, true))
+        assertFalse(DevicePerfLogic.forgetsPreview(DevicePerfLogic.WEAK, DevicePerfLogic.STRONG, true))
+    }
+
+    @Test
     fun aStoredHomePreviewValueAlwaysWins() {
         assertTrue(DevicePerfLogic.homePreviewValue(true, DevicePerfLogic.WEAK, 0))
         assertFalse(DevicePerfLogic.homePreviewValue(false, DevicePerfLogic.STRONG, 2))

@@ -79,7 +79,9 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-643 | guide pages about Movies, Series, the lists and the menu | New defaults: grid, Movies and Series open their categories, menu with text |
 | T-644 | guide pages about Live TV categories | The genre categories are off by default; how to switch them on |
 | T-646 | pages about playback errors and stalling | New message "The server cannot jump and loads the title from the start"; what it means and what helps (wait, other source, download) |
-| T-647 | pages about playback errors and stalling | What the loading sign says: connecting, amount, percentage, "No data for n s" |
+| T-647 | pages about playback errors and stalling | What the loading sign says (T-652): "Connecting to the server", "Preparing the video", percentage with "Loading", "The server is taking longer to respond" |
 | T-648 | pages about playback errors, "Access denied" and maximum connections | The countdown after a refused connection: what it means (one connection per account), what helps (end the other device); the message after a minute |
+| T-649 | page about updating the playlist | A refresh waits while something plays; new titles appear after the player is closed |
+| T-651 | page about slow devices ("Device performance") | "Weak device" also ends the live preview on Home; "Automatic" keeps it off up to 2 GB; how to switch it on again |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

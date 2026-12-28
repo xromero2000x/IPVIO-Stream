@@ -514,7 +514,7 @@ private fun WithChannels(content: @Composable (all: List<Item>, live: List<Item>
 
 /** T-263: the screen stays awake while a playlist loads; `loading` is read here, so its changes do not recompose the root. */
 @Composable
-private fun PlaylistKeepAwake() = KeepScreenOn("playlist", PlaylistStore.loading)
+private fun PlaylistKeepAwake() = KeepScreenOn("playlist", PlaylistStore.loading && !PlaylistStore.resting)
 
 /**
  * T-069b: like a Box around [content]; with [hidden] the content stays composed (state, rows, images) but is neither

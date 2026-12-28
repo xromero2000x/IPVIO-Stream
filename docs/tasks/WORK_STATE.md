@@ -1,3 +1,23 @@
+## UPDATE 2026-12-28 - T-652 loading sign in plain words, branch `claude/vigilant-sagan-xy0u0z`
+
+- Percentage and sentences instead of megabytes, speeds and seconds; the circle turns while no percentage is real (`T-652-loading-sign-plain-words.md`).
+  Not device tested. Next free: T-653, B-974, TESTING T528.
+
+## UPDATE 2026-12-28 - T-649, T-650, T-651 done, branch `claude/vigilant-sagan-xy0u0z`
+
+- T-649: the playlist refresh rests while a title plays. T-650: the test build measures only when asked. T-651: live preview on Home and "Device
+  performance". Not device tested. Next free: T-652, B-974, TESTING T528.
+- Open from the audit: WD-02 (the next title right after another one is refused), WD-03 (files that cannot jump), WD-06 (4K); the TV guide does not rest.
+
+## UPDATE 2026-12-28 - Solution for A, D and E of the weak device audit, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/weak-devices-solution-2026-12-28.md`: ways compared, one recommended for each. No app code changed; waits for the approval of the repository owner.
+
+## UPDATE 2026-12-28 - Audit: weak devices, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/weak-devices-2026-12-28.md`: WD-01 to WD-09, proposal A to F. No app code changed; waits for the approval of the repository owner. T-646 to
+  T-648 are in `dev` and `main` (pull requests 11 and 12, merged without checks on the owner's decision, because GitHub started none).
+
 ## UPDATE 2026-12-28 - T-648: refused connections and repeated jumps, branch `claude/vigilant-sagan-xy0u0z`
 
 - Approved and done: `docs/tasks/T-648-refused-connection.md` (MJ-01, MJ-02). Not in it: MJ-03 (several presses as one jump), MJ-04. T-646 to T-648 are in the

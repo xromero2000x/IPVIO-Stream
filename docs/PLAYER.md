@@ -78,6 +78,7 @@ the list, host only as an 8-digit tag). `LiveTap` (OkHttp) and downloads do not 
 - Loading sign of movies and episodes (T-647): `PlayerLoadSign` asks `LoadSign.look` once (weak device) or twice a second. The percentage is the way to
   the target on a server that cannot jump (95 of 100), otherwise the buffer against what playback waits for (`OnDemandLoadControl.waitPercent`:
   5 s after a jump, 10 s after an empty buffer, the start threshold at the first start, or a full memory). Live and catch-up keep `PlayerLoading`.
+  T-652: the line is a sentence without numbers; below 1 %, without data for 5 s and when the buffer percentage stands still for 8 s the circle turns.
 - Refused connection (T-648, `ConnectionGate`, `GateDataSource`): directly around the HTTP source of the main player. For the file of a movie or an
   episode of the own provider that has answered before, 401, 403, 429, 458 and 509 are waited out on the loading thread (3, 5, 8, 12, 30 s), so the player
   keeps header and place; a restart would open two connections and be refused again. The pause that helped stays before further connections to

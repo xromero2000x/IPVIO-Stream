@@ -32,14 +32,14 @@ import androidx.compose.ui.unit.sp
 
 /**
  * T-647: loading sign of a movie or an episode: a circle that always moves while nothing is known and fills as soon as a percentage is, with one
- * line below. [look] is asked once ([LoadSignLogic.paceMs]) or twice a second; [message] is the text of a running new attempt. [visible]
+ * line below, a plain sentence (T-652). [look] is asked once ([LoadSignLogic.paceMs]) or twice a second; [message] is the text of a running new attempt. [visible]
  * is read here, so a seek does not recompose the player.
  */
 @Composable
-internal fun PlayerLoadSign(message: String?, modifier: Modifier = Modifier, visible: () -> Boolean = { true }, look: (Boolean) -> LoadLook) {
+internal fun PlayerLoadSign(message: String?, modifier: Modifier = Modifier, visible: () -> Boolean = { true }, look: () -> LoadLook) {
     val weak = DevicePerf.reduceVisuals
     var now by remember { mutableStateOf(LoadLook(LoadLook.Phase.CONNECTING)) }
-    LaunchedEffect(weak) { while (true) { now = look(weak); kotlinx.coroutines.delay(LoadSignLogic.paceMs(weak)) } }
+    LaunchedEffect(weak) { while (true) { now = look(); kotlinx.coroutines.delay(LoadSignLogic.paceMs(weak)) } }
     if (!rememberAfter(visible(), LoadingWaitLogic.PLAYER_SHOW_AFTER_MS)) return
     LoadSignBox(now, message, modifier)
 }
@@ -64,10 +64,9 @@ internal fun LoadSignBox(look: LoadLook, message: String?, modifier: Modifier = 
                 Text("$percent %", color = Tok.TextHi, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, style = TNUM, raw = true)
             }
         }
-        val amount = amountText(look)
-        val first = message?.let { Lang.tr(it) } ?: if (look.phase == LoadLook.Phase.FROM_START) Lang.tr(LOAD_FROM_START) else amount
+        val first = message?.let { Lang.tr(it) } ?: stateText(look)
         Text(first, color = Tok.TextHi, fontSize = 16.sp, textAlign = TextAlign.Center, style = TNUM, raw = true)
-        if (first != amount) Text(amount, color = PT.T2, fontSize = DS.TextSmall, textAlign = TextAlign.Center, style = TNUM, raw = true)
+        if (message != null) Text(stateText(look), color = PT.T2, fontSize = DS.TextSmall, textAlign = TextAlign.Center, style = TNUM, raw = true)
     }
 }
 
@@ -85,14 +84,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.arc(color: Color, s
     if (sweep > 0f) drawArc(color, -90f, sweep, false, at, s, style = Stroke(w, cap = StrokeCap.Round))
 }
 
-/** The line about the data. The numbers go in after the translation: a new text for every number would fill the memory of the translations. */
-internal fun amountText(look: LoadLook): String {
-    if (look.phase == LoadLook.Phase.CONNECTING) return Lang.tr(LOAD_CONNECTING)
-    if (look.phase == LoadLook.Phase.SILENT) return Lang.tr(LOAD_SILENT).replace("%1", look.silentS.toString())
-    if (look.phase == LoadLook.Phase.REFUSED) return Lang.tr(GATE_REFUSED).replace("%1", look.silentS.toString())
-    if (look.phase == LoadLook.Phase.PAUSE) return Lang.tr(GATE_PAUSE).replace("%1", look.silentS.toString())
-    val sep = java.text.DecimalFormatSymbols.getInstance(Lang.locale()).decimalSeparator
-    val mb = LoadSignLogic.number(look.tenths, sep)
-    val speed = look.speedTenths ?: return Lang.tr(LOAD_AMOUNT).replace("%1", mb)
-    return Lang.tr(LOAD_SPEED).replace("%1", mb).replace("%2", LoadSignLogic.number(speed, sep))
-}
+/** The sentence below the circle. A number goes in after the translation: a new text for every number would fill the memory of the translations. */
+internal fun stateText(look: LoadLook): String = Lang.tr(when (look.phase) {
+    LoadLook.Phase.CONNECTING -> LOAD_CONNECTING
+    LoadLook.Phase.PREPARING -> LOAD_PREPARING
+    LoadLook.Phase.RECEIVING -> LOAD_RUNNING
+    LoadLook.Phase.FROM_START -> LOAD_FROM_START
+    LoadLook.Phase.SILENT -> LOAD_SILENT
+    LoadLook.Phase.REFUSED -> GATE_REFUSED
+    LoadLook.Phase.PAUSE -> GATE_PAUSE
+}).replace("%1", look.silentS.toString())
