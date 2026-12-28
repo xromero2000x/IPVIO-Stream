@@ -1,3 +1,9 @@
+## UPDATE 2026-12-28 - T-649, T-650, T-651 done, branch `claude/vigilant-sagan-xy0u0z`
+
+- T-649: the playlist refresh rests while a title plays. T-650: the test build measures only when asked. T-651: live preview on Home and "Device
+  performance". Not device tested. Next free: T-652, B-974, TESTING T528.
+- Open from the audit: WD-02 (the next title right after another one is refused), WD-03 (files that cannot jump), WD-06 (4K); the TV guide does not rest.
+
 ## UPDATE 2026-12-28 - Solution for A, D and E of the weak device audit, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/audit/weak-devices-solution-2026-12-28.md`: ways compared, one recommended for each. No app code changed; waits for the approval of the repository owner.

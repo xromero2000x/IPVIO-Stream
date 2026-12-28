@@ -6,6 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TestBuildLogicTest {
+    @Test
+    fun aTestBuildMeasuresOnlyWhenAsked() {
+        assertFalse(TestBuildLogic.measures(allowed = true, askedFor = false))
+        assertTrue(TestBuildLogic.measures(allowed = true, askedFor = true))
+        assertFalse("never the build for users", TestBuildLogic.measures(allowed = false, askedFor = true))
+    }
+
     @Test fun debugAndBenchAreTestBuilds() {
         assertTrue(TestBuildLogic.allowed(true, "debug"))
         assertTrue(TestBuildLogic.allowed(false, "bench"))

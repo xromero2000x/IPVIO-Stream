@@ -1,5 +1,7 @@
 # Audit for a solution: refresh during a movie, test APK, slow TVs (2026-12-28)
 
+**Done as T-649 (A), T-650 (D) and T-651 (E).**
+
 The repository owner chose points A, D and E of `weak-devices-2026-12-28.md` and asked for a solution before any code. Read at `8cb057b5`. **No app code was
 changed.** Numbers are from one JVM run on the audit machine with the real list; they compare steps with each other and are no times for a TV.
 
@@ -33,7 +35,7 @@ Found on the way:
 
 ### Recommended: way 3
 
-- **Download:** opening the player ends it. After the player closes it starts again, or goes on where it was if the server allows that. A list that arrived whole is kept (12 hours, as today).
+- **Download:** opening the player ends it. After the player closes it starts again, or goes on where it was if the server allows that. A list that arrived whole is kept (12 hours, as today), except when the checks right after it were cut off.
 - **Read and write:** sleeps at the 54 points until the player closes, without the 10 s and 180 s limits, which stay for keys.
 - **Orders and search tables:** one more point before each step. A step that has begun ends first.
 - **Both refreshes** get this, and the one after coming back also gets the low priority and the pause for keys.

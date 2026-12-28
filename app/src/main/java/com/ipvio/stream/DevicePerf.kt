@@ -36,9 +36,11 @@ object DevicePerf {
     fun set(c: Context, m: Int) {
         val v = m.coerceIn(0, 2)
         if (v == mode) return
+        val was = mode
         mode = v
         profile = DevicePerfLogic.profile(v, tier)
         c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY, v).apply()
+        PlaybackPrefs.performanceChanged(c, was, v)   // T-651
         // New image cache size and decoder count; the old cache is emptied (images reload from the disk cache)
         val app = c.applicationContext
         runCatching {

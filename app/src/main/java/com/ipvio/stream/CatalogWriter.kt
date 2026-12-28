@@ -159,8 +159,9 @@ class CatalogWriter private constructor(
      * problem. [parsed] gives the language counts of the whole list, the parse report and the catch-up details; [epg] are
      * the EPG addresses the playlist is shown with (T-108d, the same list `pl_<key>.bin` stores). [all] (F10) = the parser
      * handed on every language (the database mode), [hidden] is then only the choice the window was made for.
+     * [rest] (T-649) is called between the steps, never inside a transaction: it may wait, or throw a cancel.
      */
-    fun finish(parsed: ParsedPlaylist, hidden: Set<String>, epg: List<String>, all: Boolean = false, pref: List<String> = emptyList()): Boolean {
+    fun finish(parsed: ParsedPlaylist, hidden: Set<String>, epg: List<String>, all: Boolean = false, pref: List<String> = emptyList(), rest: () -> Unit = {}): Boolean {
         if (failed || done) return false
         if (rows == 0) { fail("no titles"); return false }
         ordHidden = if (all) hidden.filterTo(HashSet()) { !LangTagLogic.isPseudo(it) } else emptySet()
@@ -168,9 +169,11 @@ class CatalogWriter private constructor(
         return try {
             if (inTx) commit()
             val t1 = SystemClock.elapsedRealtime()
-            writeRanks()
+            rest()
+            writeRanks(rest)
             val t2 = SystemClock.elapsedRealtime()
-            for (s in CatalogLogic.INDEXES) db.execSQL(s)
+            for (s in CatalogLogic.INDEXES) { rest(); db.execSQL(s) }
+            rest()
             db.execSQL("ANALYZE")
             val t3 = SystemClock.elapsedRealtime()
             writeMeta(parsed, hidden, epg, all)
@@ -193,6 +196,10 @@ class CatalogWriter private constructor(
             Diag.note(CatalogLogic.reportLine(rows, episodes, target.length(), insertMs, t2 - t1, t3 - t2))
             freeRowData()
             true
+        } catch (e: java.util.concurrent.CancellationException) {
+            done = false   // T-649: the refresh was stopped while it rested: the previous database stays
+            abort()
+            throw e
         } catch (e: Exception) {
             done = false
             fail(e.javaClass.simpleName)
@@ -204,7 +211,7 @@ class CatalogWriter private constructor(
      * One pass per sort order collects the ranks (rowid order of the sorted rows), then one pass in rowid order writes all
      * three, so every page of the table is written once and in order (measured: as fast as a separate rank table).
      */
-    private fun writeRanks() {
+    private fun writeRanks(rest: () -> Unit) {
         val ts = SystemClock.elapsedRealtime()
         // T-108 (F32): the title order and the title groups come from one sorted read (TITLE_PASS_SQL has the order of
         // rankQuery(TITLE): kind, lower-case title, row number); NEW and YEAR are sorted in memory from the numbers kept per row.
@@ -246,6 +253,7 @@ class CatalogWriter private constructor(
             db.endTransaction()
             up.close()
         }
+        rest()
         val to = SystemClock.elapsedRealtime()
         writeOrders(ranks, tp, mp)
         // T-108 (F31): where the rank step spends its time, for the next device measurement (numbers only)

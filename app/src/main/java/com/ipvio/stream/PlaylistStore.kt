@@ -593,12 +593,29 @@ object PlaylistStore {
         while (loadLock.isLocked && silentWaiting && w < 40) { delay(50); w++ }
     }
 
+    /** T-649: the refresh rests: a title plays. The list still counts as loading, but it does not keep the screen on. */
+    var resting by mutableStateOf(false)
+        private set
+
+    /**
+     * T-649: the silent refresh and a title. While it rests the lock counts as background work, so an action of the viewer (a playlist from the
+     * phone, a language change) ends the refresh instead of being refused; the next start does it again.
+     */
+    private val rest = RefreshRest(
+        playerOpen = { RefreshRest.playerOpen(AppNav.playing, Reminders.foreground) },
+        ended = { job?.isActive == false || dlAbort },
+        stopRequests = { runCatching { call?.cancel() }; runCatching { client.dispatcher.cancelAll() } },
+        onRest = { on -> resting = on; loadLock.become(if (on) LoadLockLogic.Owner.BACKGROUND else LoadLockLogic.Owner.LOAD) },
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + BgWork.guard)
+    )
+
     /**
      * T-318d: waits (blocking, on the refresh's own background thread) while keys are pressed. Called at the memory guards of the
      * parser (every 2,000 entries) and between download chunks. Only the silent refresh pauses; limits in [RefreshCalmLogic].
      */
     private fun pauseForKeys() {
         if (!silentRun) return
+        rest.step()   // T-649: a title plays
         var now = 0L
         try {
             while (true) {
@@ -761,7 +778,8 @@ object PlaylistStore {
     /** T-109e: the question asked during the download was cancelled: the running download stops at its next check. */
     @Volatile private var dlAbort = false
 
-    private fun cancelled() = job?.isActive == false || dlAbort
+    /** T-649: requests ended for the player look like a cancel to the load ([RefreshRest.requests] runs them again), never like a failure of the provider. */
+    private fun cancelled() = job?.isActive == false || dlAbort || rest.stopped
 
     private fun prefs(c: Context) = c.getSharedPreferences("ipvio", Context.MODE_PRIVATE)
 
@@ -1244,6 +1262,9 @@ object PlaylistStore {
      * The provider's order of the categories. T-549 (S2-13): a request that fails does not take the stored order of its categories
      * away; before, an order that was not delivered was stored as "none".
      */
+    /** [fetchOrder] of a refresh that rests while a title plays (T-649); a failed request is hidden there, so it is asked again. */
+    private suspend fun orderOf(c: Context, url: String): Map<String, Int> = rest.requests(again = true) { fetchOrder(c, url) }
+
     private fun fetchOrder(c: Context, url: String): Map<String, Int> {
         val m = XTREAM.find(url) ?: return emptyMap()
         val base = "${m.groupValues[1]}/player_api.php?username=${m.groupValues[2]}&password=${m.groupValues[3]}&action="
@@ -1530,6 +1551,7 @@ object PlaylistStore {
 
     /** T-108 (F36): a reload that reduced the in-memory list failed: the stored list (the previous window) is shown again. */
     private suspend fun restoreAfterSlim(c: Context, u: String) {
+        rest.end()   // T-649: the shown list comes back at once, also while a title plays
         if (slimmed == u) {
             slimmed = null
             // F40: after a cancel the load's job is cancelled, and the read guard of the stored list stopped at once on it
@@ -1752,11 +1774,17 @@ object PlaylistStore {
     // ------------------------------------------------------------------ Download
 
     /** Downloads the list into a file, with up to two retries on connection loss (resumed if the server allows it). */
-    private suspend fun downloadWithRetry(c: Context, u: String): Pair<File, Charset> {
+    private suspend fun downloadWithRetry(c: Context, u: String): Pair<File, Charset> = rest.requests { downloadTries(c, u) }
+
+    private suspend fun downloadTries(c: Context, u: String): Pair<File, Charset> {
         var last: IOException? = null
         for (attempt in 0 until 3) {
             try {
-                return download(c, u)
+                val got = download(c, u)
+                // T-649: ended for the player: some checks of the list take a missing answer for "nothing there", so it may lack movies or
+                // series. It is not used and not kept (an uploaded file has another name)
+                if (rest.stopped) { rawFile(c, u).delete(); infoFile(c, u).delete(); throw CancellationException("abgebrochen") }
+                return got
             } catch (e: IOException) {
                 if (cancelled()) throw CancellationException("abgebrochen")
                 if (!PlaylistLogic.retryable(e)) throw e
@@ -1944,6 +1972,7 @@ object PlaylistStore {
     private fun apiOrList(c: Context, u: String, acct: XtreamLogic.Acct): Pair<File, Charset> = try {
         downloadApi(c, u, acct)
     } catch (e: PlaylistError) {
+        if (cancelled()) throw CancellationException("abgebrochen")   // T-649: says nothing about the API
         if (e.incomplete) {
             prefs(c).edit().putBoolean(apiKey(u), false).apply()   // T-300: false, not removed (a missing key now means API first)
             downloadList(c, u)
@@ -2320,10 +2349,12 @@ object PlaylistStore {
                 val w = pipe.writer
                 val n = api.write(acct, w, cut)
                 w.close()
+                if (rest.stopped) throw CancellationException("abgebrochen")   // T-649: a part may be missing
                 if (n == 0) throw PlaylistError("Keine Sender in der Playlist gefunden.")
                 SeriesMod.save(c, key(u), acct.base, api.seriesMod)
                 PlaylistDiag.log("download(api)", "entries=$n chars=${pipe.chars} streamed")
                 entries.set(n)
+                rest.allReceived()   // T-649
                 pipe.finish()
             } catch (e: Throwable) {
                 pipe.fail(e)
@@ -2581,7 +2612,7 @@ object PlaylistStore {
             val t1 = SpeedLog.now()
             val epg = epgFor(url, parsed.epgUrls)
             val dbProf = LoadProfile.start("database")   // T-135: test builds only
-            val written = try { cw.finish(parsed, hidden, epg, all, LangVersions.pref()) } finally { dbProf?.finish(8) }
+            val written = try { cw.finish(parsed, hidden, epg, all, LangVersions.pref(), rest = { rest.step() }) } finally { dbProf?.finish(8) }
             if (written) {
                 // F45: the new database replaced the previous one of a database-mode playlist: the stored window is shown with
                 // it from now on (as the restore of F36 does in this session). Before, the marker was written only at the end of
@@ -3406,7 +3437,7 @@ object PlaylistStore {
         val p = b.parsed
         if (p.counts.isEmpty()) throw PlaylistError("Keine Sender in der Playlist gefunden.")
         val urls = epgFor(u, p.epgUrls)
-        val order = fetchOrder(c, u)
+        val order = orderOf(c, u)
         writeCache(c, u, p.items, urls, order, p.counts, p.bytes, b.hidden)
         Catchup.saveParsed(c, u, p.catchup)
         commitGz(c, u, gzTmp)
@@ -3814,6 +3845,7 @@ object PlaylistStore {
         pre = null   // T-047: an unused read-ahead must not keep the list in memory
         loading = false   // also on cancel: otherwise the loading state (and the screen keep-awake) would stay stuck
         silentRun = false   // T-318d
+        rest.end(); resting = false   // T-649
         heavy = false
         langAsk = null
         contentAsk = null
@@ -3879,8 +3911,12 @@ object PlaylistStore {
         if (loadStarted == 0L) loadStarted = System.currentTimeMillis()
         // T-093: the silent refresh at the start (stored list already on screen) runs at background priority, so the
         // screens stay smooth while the new list is downloaded and parsed. A load the user started keeps full speed.
-        val ok = withContext(if (usedCache && startup) BgWork.io else Dispatchers.IO) {
-            silentRun = silent
+        // T-649: the same for the refresh of coming back to the app and of the hourly job; both kinds rest while a title plays
+        val quiet = RefreshRest.quiet(silent, scheduled, rawChannels.isNotEmpty())
+        if (quiet && !silent) { pausedMs = 0L; pauses = 0 }
+        rest.begin(quiet)
+        val ok = withContext(if (quiet) BgWork.io else Dispatchers.IO) {
+            silentRun = quiet
             val before = sig(primaryItems)   // T-549 (S2-21): goes through the whole list, the start load comes from the main thread
             try {
                 // T-109e: an Xtream login that was just added asks at once (categories from the API), while the list downloads
@@ -3888,7 +3924,7 @@ object PlaylistStore {
                 val gzTmp = tmp(gzFile(c, u))
                 val newch = NewChannelsLogic.Collector()   // T-632
                 // T-274: a plain Xtream API load streams into the parse; null = the file path below (every question and retry is there)
-                val b = buildStreamed(c, u, ask, gzTmp, forceAsk, questionPending = xt != null, newch = newch) ?: run {
+                val b = rest.requests { buildStreamed(c, u, ask, gzTmp, forceAsk, questionPending = xt != null, newch = newch) } ?: run {
                     val (src, cs) = if (xt != null) downloadAsking(c, u, xt) else downloadWithRetry(c, u)
                     // T-303: the same text as the stored list, same languages: nothing to parse or to write again
                     val shown = usedCache || (primaryUrl == u && rawChannels.isNotEmpty())
@@ -3911,7 +3947,7 @@ object PlaylistStore {
                 downloadDone = true
                 val urls = epgFor(u, parsed.epgUrls)
                 phase = "Kategorien werden sortiert …"
-                val order = fetchOrder(c, u)
+                val order = orderOf(c, u)
                 phase = "Playlist wird gespeichert …"
                 writeCache(c, u, parsed.items, urls, order, parsed.counts, parsed.bytes, b.hidden)
                 if (b.db == null) saveTypeCounts(c, u, parsed.items)   // T-580 (S2-19): else [afterStore] writes the real ones, never those of the window
@@ -3982,7 +4018,8 @@ object PlaylistStore {
                 usedCache
             }
         }
-        if (silent) Diag.note(RefreshCalmLogic.endLine(pausedMs, pauses))
+        if (quiet) Diag.note(RefreshCalmLogic.endLine(pausedMs, pauses))
+        RefreshRest.line(rest.rests, rest.restedMs)?.let { Diag.note(it) }
         loading = false
         return ok
     }
@@ -4134,7 +4171,7 @@ object PlaylistStore {
                         val newch = NewChannelsLogic.Collector()   // T-632
                         val b = build(c, u, src, false, cs, false, gzTmp, db = db, newch = newch)
                         if (b.parsed.counts.isEmpty()) return@launch
-                        val order = fetchOrder(c, u)
+                        val order = orderOf(c, u)
                         // T-548: stopped meanwhile: the order can be cut short, and the stored copy keeps its own
                         if (cancelled()) throw CancellationException("abgebrochen")
                         writeCache(c, u, b.parsed.items, epgFor(u, b.parsed.epgUrls), order, b.parsed.counts, b.parsed.bytes, b.hidden)

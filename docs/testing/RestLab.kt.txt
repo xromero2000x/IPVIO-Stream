@@ -1,0 +1,104 @@
+// Laboratory for T-649: the real PlaylistStore with a provider on this computer; a title opens during each part of the refresh.
+// Used like SeekLab.kt.txt: copy it as RestLab.kt into <SHOT_DIR>/extra and run '*RestLab*Test'. The report goes to $SEEK_OUT/rest-<mode>.txt.
+package com.ipvio.stream
+
+import android.os.Looper
+import java.io.File
+import java.net.*
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+import kotlinx.coroutines.*
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+
+/** [api] false = player_api.php answers 403, so the list comes from get.php. [msPerPart]: pause after every 32 KB. */
+class ListServer(val api: Boolean) {
+    val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+    @Volatile var extra = 0; @Volatile var msPerPart = 0L
+    val paths = java.util.concurrent.ConcurrentLinkedQueue<String>(); private val t0 = System.currentTimeMillis()
+    fun now() = System.currentTimeMillis() - t0
+    val open = AtomicInteger(); val asked = AtomicInteger(); val big = AtomicInteger()
+    val url get() = "http://127.0.0.1:${ss.localPort}/get.php?username=u&password=p&type=m3u_plus&output=ts"
+    init { thread(isDaemon = true) { while (true) { val s = runCatching { ss.accept() }.getOrNull() ?: break; thread(isDaemon = true) { runCatching { serve(s) }; runCatching { s.close() } } } } }
+    private fun cats(n: String) = (1..5).joinToString(",", "[", "]") { """{"category_id":"$it","category_name":"$n $it","parent_id":0}""" }
+    private fun body(path: String): String? {
+        val movies = 6000 + extra; val b = "http://127.0.0.1:${ss.localPort}"
+        if (path.startsWith("/get.php")) return buildString {
+            append("#EXTM3U\n")
+            for (i in 1..300) append("#EXTINF:-1 tvg-id=\"c$i\" tvg-name=\"Channel $i\" tvg-logo=\"\" group-title=\"Live ${i % 5 + 1}\",Channel $i\n$b/u/p/$i\n")
+            for (i in 1..movies) append("#EXTINF:-1 tvg-id=\"\" tvg-name=\"Film $i (2020)\" tvg-logo=\"\" group-title=\"Films ${i % 5 + 1}\",Film $i (2020)\n$b/movie/u/p/${10_000 + i}.mp4\n")
+            for (i in 1..200) for (e in 1..10) append("#EXTINF:-1 tvg-id=\"\" tvg-name=\"Show $i S01 E$e\" tvg-logo=\"\" group-title=\"Shows ${i % 5 + 1}\",Show $i S01 E$e\n$b/series/u/p/${50_000 + i * 20 + e}.mp4\n")
+        }
+        if (!api) return null
+        return when {
+            "action=" !in path -> """{"user_info":{"username":"u","password":"p","auth":1,"status":"Active","max_connections":"1"},"server_info":{"url":"127.0.0.1"}}"""
+            "get_live_categories" in path -> cats("Live"); "get_vod_categories" in path -> cats("Films"); "get_series_categories" in path -> cats("Shows")
+            "get_live_streams" in path -> (1..300).joinToString(",", "[", "]") { """{"num":$it,"name":"Channel $it","stream_type":"live","stream_id":$it,"category_id":"${it % 5 + 1}"}""" }
+            "get_vod_streams" in path -> (1..movies).joinToString(",", "[", "]") { """{"num":$it,"name":"Film $it (2020)","stream_type":"movie","stream_id":${10_000 + it},"added":"1700000000","category_id":"${it % 5 + 1}","container_extension":"mp4"}""" }
+            "get_series" in path -> (1..200).joinToString(",", "[", "]") { """{"num":$it,"name":"Show $it","series_id":$it,"category_id":"${it % 5 + 1}","last_modified":"1700000000"}""" }
+            else -> "[]"
+        }
+    }
+    private fun serve(s: Socket) {
+        val r = s.getInputStream().bufferedReader(); val path = r.readLine()?.split(' ')?.getOrNull(1) ?: return
+        while (true) { val l = r.readLine() ?: return; if (l.isEmpty()) break }
+        val o = s.getOutputStream(); val b = body(path)?.toByteArray()
+        open.incrementAndGet(); asked.incrementAndGet(); paths.add("${now()}:${path.substringBefore("?")}${path.substringAfter("&action", "")}")
+        try {
+            if (b == null) { o.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return }
+            o.write("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n".toByteArray())
+            if (b.size > 100_000) big.incrementAndGet()
+            var i = 0; while (i < b.size) { val k = minOf(32_768, b.size - i); o.write(b, i, k); o.flush(); i += k; if (msPerPart > 0) Thread.sleep(msPerPart) }
+        } finally { open.decrementAndGet() }
+    }
+}
+
+abstract class RestLab {
+    private val out = StringBuilder(); private val c get() = RuntimeEnvironment.getApplication()
+    private fun until(ms: Long, what: () -> Boolean): Boolean { val end = System.currentTimeMillis() + ms; while (!what()) { if (System.currentTimeMillis() > end) return false; shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(5)); Thread.sleep(5) }; return true }
+    private fun pause(ms: Long) { until(ms) { false } }
+    private val movies get() = PlaylistStore.channels.count { it.kind == Kind.MOVIE }
+    private fun marker() = c.getSharedPreferences("ipvio", 0).all.filterKeys { it.startsWith("xt_api_") }.values.toString()
+
+    fun go(name: String, api: Boolean) = try { all(name, api) } finally { File(System.getenv("SEEK_OUT"), "rest-$name.txt").writeText(out.toString()) }
+
+    private fun all(name: String, api: Boolean) {
+        val srv = ListServer(api); val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        fun load(save: Boolean = false, scheduled: Boolean = false) = scope.async { PlaylistStore.load(c, srv.url, save, ask = false, scheduled = scheduled) }
+        Reminders.foreground = true; AppNav.playing = false; LangFilter.init(c)
+        val first = load(save = true); until(60_000) { first.isCompleted }
+        out.append("$name: first load ${first.getCompleted()}, $movies movies, marker ${marker()}, error ${PlaylistStore.error}\n")
+        val plain = load(); val tp = System.currentTimeMillis(); until(15_000) { plain.isCompleted }
+        out.append("reload by hand without a title: done=${plain.isCompleted} after ${System.currentTimeMillis() - tp} ms\n")
+        fun oneRun(what: String, slow: Long, viewer: Boolean = false, home: Boolean = false, opens: () -> Boolean) {
+            srv.extra += 10; srv.msPerPart = slow; srv.big.set(0); val m0 = marker(); val before = movies
+            val job = load(scheduled = true)
+            val hit = until(40_000) { opens() || job.isCompleted } && !job.isCompleted
+            AppNav.playing = true; srv.paths.clear(); val p0 = srv.now(); val t0 = System.currentTimeMillis()
+            if (home) Reminders.foreground = false
+            until(2_000) { srv.open.get() == 0 }; val closed = System.currentTimeMillis() - t0
+            pause(700); val asked = srv.asked.get(); pause(2_500)
+            out.append("$what: hit=$hit, provider free after $closed ms, new requests while playing ${srv.asked.get() - asked}, ${srv.paths.toList()} since $p0, resting=${PlaylistStore.resting}, done=${job.isCompleted}, channels shown ${PlaylistStore.channels.count { it.kind == Kind.LIVE }}\n")
+            if (viewer) {
+                srv.msPerPart = 0; val v = load(); val t = System.currentTimeMillis(); until(15_000) { v.isCompleted }
+                if (!v.isCompleted) { out.append("   HANGS, log ${Diag.history.takeLast(8).map { it.second }}\n"); Thread.getAllStackTraces().forEach { (t, st) -> if (st.any { "PlaylistStore" in it.className || "RefreshRest" in it.className }) out.append("   $t ${st.filter { "ipvio" in it.className }.take(8)}\n") } }
+                out.append("   viewer reload while the title plays: ${runCatching { v.getCompleted() }.getOrElse { it.javaClass.simpleName }} after ${System.currentTimeMillis() - t} ms, refresh stopped=${job.isCancelled || job.isCompleted}\n")
+            }
+            AppNav.playing = false; Reminders.foreground = true; srv.msPerPart = 0
+            val ok = until(60_000) { job.isCompleted }; pause(200)
+            out.append("   after the title: ended=$ok result=${runCatching { job.getCompleted() }.getOrElse { it.javaClass.simpleName }}, movies $before -> $movies (provider ${6000 + srv.extra}), whole list fetched ${srv.big.get()}x, marker same=${marker() == m0}, error ${PlaylistStore.error ?: PlaylistStore.refreshError}\n")
+        }
+        oneRun("during the download", 40) { srv.open.get() > 0 && srv.big.get() > 0 && PlaylistStore.bytesRead > 0 || srv.big.get() > 0 }
+        oneRun("at the first request", 40) { srv.open.get() > 0 }
+        fun tmp() = c.filesDir.walk().plus(c.getDatabasePath("x").parentFile?.walk() ?: emptySequence()).any { (it.name.contains("tmp")) && (it.name.endsWith(".db") || ".db" in it.name || "cat" in it.name) }
+        oneRun("while the database is written", 0) { tmp() }
+        oneRun("viewer acts", 0, viewer = true) { tmp() }
+        oneRun("app in the background", 0, home = true) { tmp() }
+        Diag.history.map { it.second }.filter { "ested" in it || it.startsWith("Refresh") || "stopped" in it }.forEach { out.append("   log: $it\n") }
+        scope.cancel()
+    }
+}
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [36]) @org.robolectric.annotation.SQLiteMode(org.robolectric.annotation.SQLiteMode.Mode.NATIVE)
+class RestLabListTest : RestLab() { @org.junit.Test fun list() = go("get.php", false) }
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [36]) @org.robolectric.annotation.SQLiteMode(org.robolectric.annotation.SQLiteMode.Mode.NATIVE)
+class RestLabApiTest : RestLab() { @org.junit.Test fun api() = go("api", true) }
