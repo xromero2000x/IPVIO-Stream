@@ -22,10 +22,14 @@ class BuiltPlayer(
     val baseTrackParams: TrackSelectionParameters,
     /** T-342b (b4): what the player read when it was built ([PlayerHandoverLogic.signature]). */
     val signature: String,
+    /** T-646: what the connections of this player have brought (stall watchdog, diagnostics). */
+    val traffic: TransferCount = TransferCount(),
+    /** T-648: waits when the provider refuses another connection of the playing movie or episode. */
+    val gate: ConnectionGate = ConnectionGate(),
     /** T-342b: `new`, `handover` or `kept` ([PlayerHandoverLogic]); written into the timing line. */
     val path: String = PlayerHandoverLogic.PATH_NEW
 ) {
-    fun withPath(p: String) = BuiltPlayer(player, loadControl, tsSplice, baseTrackParams, signature, p)
+    fun withPath(p: String) = BuiltPlayer(player, loadControl, tsSplice, baseTrackParams, signature, traffic, gate, p)
 }
 
 /**
@@ -41,14 +45,17 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
     val tsSplice = TsSpliceSwitch()
     // Own HTTP settings: follows redirects even from http to https (many IPTV servers do that)
     // and gives up after 10 s connect time or 15 s read time instead of waiting forever.
+    val traffic = TransferCount()
+    val gate = ConnectionGate()
     val plainHttp = DefaultHttpDataSource.Factory()
+        .setTransferListener(PlayerTransfer(traffic))   // T-646
         .setAllowCrossProtocolRedirects(true)
         .setConnectTimeoutMs(10_000)
         .setReadTimeoutMs(15_000)
     // T-235 (#104, #108): each request carries its playlist's User-Agent instead of the Android default (PlayerUaHttp)
     // T-379a: the playlist's own headers for the stream of this player (set by openStream)
     val headerHolder = StreamHeaderHolder()
-    val http = PlayerUaHttp.wrap(ctx, plainHttp, headerHolder)
+    val http = PlayerUaHttp.wrap(ctx, { GateDataSource(plainHttp.createDataSource(), gate) }, headerHolder)   // T-648
     // W-005/W-007: renderers wrapped for the subtitle and audio delay (no change while both are 0)
     val player = ExoPlayer.Builder(ctx, PlayerSync.wrap(SoftAudio.factory(ctx)))
         .setLoadControl(loadControl)
@@ -74,5 +81,5 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
     StreamHeaders.bind(player, headerHolder)
     ChannelOpenPerf.watch(player)   // T-342b (b1): test builds only
     PlaybackSummary.attach(player)   // T-379d: quality line per playback and summary in the report
-    return BuiltPlayer(player, loadControl, tsSplice, player.trackSelectionParameters, PlayerHandover.signature(ctx))
+    return BuiltPlayer(player, loadControl, tsSplice, player.trackSelectionParameters, PlayerHandover.signature(ctx), traffic, gate)
 }

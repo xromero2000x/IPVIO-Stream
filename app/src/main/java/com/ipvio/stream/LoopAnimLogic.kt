@@ -23,6 +23,16 @@ object LoopAnimLogic {
     /** Step length of a stepped loading bar or emblem: one step per second. */
     const val BAR_STEP_MS = 1000L
 
+    /** T-647: step of the sign that waits for a movie or an episode: 8 per second. */
+    const val WAIT_STEP_MS = 125L
+
+    /**
+     * T-647: a sign that says "still working" never stands still: steps where [mode] would switch the loop off, and also when the Android
+     * setting for animations is off ([systemOff]), which stops the smooth loop.
+     */
+    fun waitMode(motion: Int, lowMemory: Boolean, systemOff: Boolean): Mode =
+        if (systemOff || mode(motion, lowMemory) != Mode.SMOOTH) Mode.STEPPED else Mode.SMOOTH
+
     fun mode(motion: Int, lowMemory: Boolean): Mode = when {
         motion <= 0 -> Mode.OFF
         lowMemory -> Mode.STEPPED
