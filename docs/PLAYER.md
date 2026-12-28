@@ -79,6 +79,9 @@ the list, host only as an 8-digit tag). `LiveTap` (OkHttp) and downloads do not 
   the target on a server that cannot jump (95 of 100), otherwise the buffer against what playback waits for (`OnDemandLoadControl.waitPercent`:
   5 s after a jump, 10 s after an empty buffer, the start threshold at the first start, or a full memory). Live and catch-up keep `PlayerLoading`.
   T-652: the line is a sentence without numbers; below 1 %, without data for 5 s and when the buffer percentage stands still for 8 s the circle turns.
+- AVI (T-653, `AviIndexExtractor`, `AviIndexLogic`): the index stands at the end of the file. The wrapper looks at the first 64 KB; film data that reaches to the
+  end of the file means no index, whatever the header says. An index that is not announced is looked for behind the film data. The mark in the header is
+  corrected while Media3 reads it. Files that cannot jump: `cannotJump`, `refuseJump` and `KeptPlace` in the player (every format, movies and episodes).
 - Refused connection (T-648, `ConnectionGate`, `GateDataSource`): directly around the HTTP source of the main player. For the file of a movie or an
   episode of the own provider that has answered before, 401, 403, 429, 458 and 509 are waited out on the loading thread (3, 5, 8, 12, 30 s), so the player
   keeps header and place; a restart would open two connections and be refused again. The pause that helped stays before further connections to
