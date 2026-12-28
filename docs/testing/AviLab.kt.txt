@@ -1,0 +1,113 @@
+// Prototype and laboratory for docs/audit/no-jump-2026-12-28.md, not part of the app. Copy the two parts as AviProto.kt and KindLab.kt into
+// $SHOT_DIR/extra together with SeekLab.kt (docs/testing/SeekLab.kt.txt); SEEK_V = a file in the folder of the test movies.
+
+// ---- AviProto.kt
+package com.ipvio.stream
+import androidx.media3.common.C
+import androidx.media3.extractor.*
+import androidx.media3.extractor.avi.AviExtractor
+import java.io.EOFException
+/** Prototype for the analysis only. */
+@androidx.media3.common.util.UnstableApi
+class AviProto(private var d: Extractor, private val fresh: () -> Extractor) : Extractor {
+    private var length = -1L; private var mapped = false; private var looked = false; private var flag: Boolean? = null; private var probe = -1L; private var hops = 0
+    var checks = 0
+    override fun sniff(i: ExtractorInput) = d.sniff(i)
+    private lateinit var out: ExtractorOutput
+    override fun init(o: ExtractorOutput) { out = object : ExtractorOutput by o { override fun seekMap(m: SeekMap) { mapped = true; o.seekMap(m) } }; d.init(out) }
+    override fun release() = d.release()
+    override fun getUnderlyingImplementation(): Extractor = d.underlyingImplementation
+    override fun seek(p: Long, t: Long) { d.seek(p, t) }
+    private fun le(b: ByteArray, i: Int) = (b[i].toLong() and 255) or ((b[i + 1].toLong() and 255) shl 8) or ((b[i + 2].toLong() and 255) shl 16) or ((b[i + 3].toLong() and 255) shl 24)
+    private fun cc(b: ByteArray, i: Int) = String(b, i, 4, Charsets.ISO_8859_1)
+    private fun again(s: PositionHolder, f: Boolean): Int { flag = f; probe = -1; d.release(); d = fresh(); d.init(out); s.position = 0; return Extractor.RESULT_SEEK }
+    override fun read(i: ExtractorInput, s: PositionHolder): Int {
+        if (i.length > 0) length = i.length
+        if (!looked && i.position == 0L) { looked = true; look(i)?.let { probe = it } }
+        if (probe >= 0) return probe(i, s)
+        val input = if (flag != null && !mapped) Patched(i, flag!!) else i
+        try {
+            val r = d.read(input, s)
+            if (r == Extractor.RESULT_SEEK && !mapped && length > 0 && s.position + 8 > length) return again(s, false)
+            return r
+        } catch (e: EOFException) { if (!mapped) return again(s, false); return Extractor.RESULT_END_OF_INPUT }
+    }
+    /** where to look for an index the header does not mention, or null */
+    private fun look(i: ExtractorInput): Long? {
+        val b = ByteArray(65536); var n = 0
+        while (n < b.size) { val r = i.peek(b, n, b.size - n); if (r < 0) break; n += r }
+        i.resetPeekPosition()
+        if (n < 60 || cc(b, 24) != "avih") return null
+        val has = le(b, 44) and 0x10L != 0L
+        var p = 12
+        while (p + 12 <= n) { val z = le(b, p + 4)
+            if (cc(b, p) == "LIST" && cc(b, p + 8) == "movi") { val end = p + 8 + z
+                if (length > 0 && end + 8 > length) { if (has) flag = false; return null }
+                return if (has) null else end }
+            if (z > n) return null
+            p += 8 + z.toInt() }
+        return null
+    }
+    private fun probe(i: ExtractorInput, s: PositionHolder): Int {
+        if (i.position != probe) { s.position = probe; checks++; return Extractor.RESULT_SEEK }
+        val b = ByteArray(8); if (!i.readFully(b, 0, 8, true)) return again(s, false)
+        if (cc(b, 0) == "idx1") return again(s, true)
+        probe += 8 + le(b, 4); if (++hops > 4 || probe + 8 > length) return again(s, false)
+        s.position = probe; return Extractor.RESULT_SEEK
+    }
+    private class Patched(i: ExtractorInput, val f: Boolean) : ForwardingExtractorInput(i) {
+        override fun readFully(t: ByteArray, o: Int, l: Int) { val p = position; super.readFully(t, o, l); val k = 44 - p; if (k in 0 until l) { val x = o + k.toInt(); t[x] = (if (f) t[x].toInt() or 0x10 else t[x].toInt() and 0x10.inv()).toByte() } }
+    }
+    class Factory(val inner: ExtractorsFactory) : ExtractorsFactory { override fun createExtractors() = inner.createExtractors().mapIndexed { n, it -> if (it.underlyingImplementation is AviExtractor) AviProto(it) { inner.createExtractors()[n] } else it }.toTypedArray() }
+}
+
+// ---- KindLab.kt
+package com.ipvio.stream
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.*
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.decoder.DecoderInputBuffer
+import java.io.File
+import java.time.Duration
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+/** counts the samples a renderer of this type gets */
+@androidx.media3.common.util.UnstableApi
+class CountRenderer(private val type: Int) : BaseRenderer(type) {
+    private val b = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL); private var last = Long.MIN_VALUE; private var end = false; var n = 0; var first = -1L; var key = 0
+    fun zero() { n = 0; first = -1; key = 0 }
+    override fun getName() = "count$type"
+    override fun supportsFormat(f: Format) = RendererCapabilities.create(if (MimeTypes.getTrackType(f.sampleMimeType) == type) C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE)
+    override fun onPositionReset(p: Long, joining: Boolean, k: Boolean) { last = Long.MIN_VALUE; end = false; zero() }
+    override fun render(pos: Long, rt: Long) { while (!end && last < pos + 100_000) { b.clear(); if (readSource(formatHolder, b, 0).also { if (it == C.RESULT_NOTHING_READ) return } == C.RESULT_BUFFER_READ) { if (b.isEndOfStream) end = true else { last = b.timeUs; if (first < 0) first = b.timeUs; n++; if (b.isKeyFrame) key++ } } } }
+    override fun isReady() = last != Long.MIN_VALUE
+    override fun isEnded() = end
+}
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [36])
+@androidx.media3.common.util.UnstableApi
+class KindLabTest {
+    @Test fun kinds() {
+        val out = StringBuilder(); val c = RuntimeEnvironment.getApplication(); val d = File(System.getenv("SEEK_V")).parentFile!!
+        for (f in listOf("a.avi", "noflag.avi", "noindex.avi", "c/cut.avi", "c/half.avi", "c/idxnoflag.avi")) {
+            val srv = Server(File(d, f), true); val v = CountRenderer(C.TRACK_TYPE_VIDEO); val a = CountRenderer(C.TRACK_TYPE_AUDIO); var err = ""
+            val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(v, a) }).setLoadControl(Mem.loadControl(c).also { it.setOnDemand(true) })
+                .setMediaSourceFactory(DefaultMediaSourceFactory(c, TsSpliceExtractor.Factory(AviProto.Factory(CuelessMkvExtractor.Factory()), TsSpliceSwitch())).setDataSourceFactory(DefaultHttpDataSource.Factory()).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+            p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = e.errorCodeName + " " + (e.cause?.javaClass?.simpleName ?: "") } })
+            fun until(ms: Long, ok: () -> Boolean): Long { val t = System.currentTimeMillis(); while (System.currentTimeMillis() - t < ms && !ok()) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(10) }; return System.currentTimeMillis() - t }
+            p.setMediaItem(MediaItem.fromUri(srv.url)); p.playWhenReady = true; p.prepare()
+            val t = until(6_000) { p.playbackState == Player.STATE_READY || err != "" }; until(1_000) { false }
+            out.append("$f: state ${p.playbackState} after $t ms, seekable ${p.isCurrentMediaItemSeekable}, duration ${p.duration}, video ${v.n} (key ${v.key}), audio ${a.n}, err '$err', requests ${srv.log.size}\n")
+            p.seekTo(100_000); until(5_000) { p.playbackState == Player.STATE_READY }; until(500) { false }
+            out.append("   jump to 100 s: state ${p.playbackState}, at ${p.currentPosition / 1000} s, video from ${v.first / 1000} (${v.n}, key ${v.key}), audio from ${a.first / 1000} (${a.n}), err '$err'\n")
+            if (f.endsWith("half.avi") && err == "") { p.seekTo(0); p.setPlaybackSpeed(8f); until(20_000) { p.playbackState == Player.STATE_ENDED || err != "" }; out.append("   to the end: state ${p.playbackState} at ${p.currentPosition / 1000} s, err '$err'\n") }
+            out.append("   ${srv.log.toList()}\n")
+            p.release(); srv.ss.close()
+        }
+        File(System.getenv("SEEK_OUT"), "kinds.txt").writeText(out.toString())
+    }
+}

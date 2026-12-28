@@ -1,3 +1,7 @@
+## UPDATE 2026-12-28 - Analysis of files that cannot jump (WD-03), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/no-jump-2026-12-28.md`: proposal T-653, **waits for the approval of the repository owner**; no app code changed. T-649 to T-652 are in `main`.
+
 ## UPDATE 2026-12-28 - T-652 loading sign in plain words, branch `claude/vigilant-sagan-xy0u0z`
 
 - Percentage and sentences instead of megabytes, speeds and seconds; the circle turns while no percentage is real (`T-652-loading-sign-plain-words.md`).
