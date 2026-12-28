@@ -1,0 +1,91 @@
+// Laboratory for docs/audit/many-jumps-2026-12-28.md. Needs SeekLab.kt.txt next to it (EatRenderer); used in the same way.
+package com.ipvio.stream
+
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
+import java.io.RandomAccessFile
+import java.net.*
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+
+/** Counts the connections; [limit] at a time, a closed one still counts for [holdMs]. */
+class CountServer(val f: File, val range: Boolean, val rate: Long, val limit: Int, val holdMs: Long) {
+    val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")); val open = AtomicInteger(); val counted = AtomicInteger()
+    val opens = AtomicInteger(); val refused = AtomicInteger(); @Volatile var most = 0; @Volatile var silent = false
+    val url get() = "http://127.0.0.1:${ss.localPort}/movie/u/p/1.${f.extension}"
+    init { thread(isDaemon = true) { while (true) { val s = runCatching { ss.accept() }.getOrNull() ?: break; thread(isDaemon = true) { runCatching { serve(s) }; runCatching { s.close() } } } } }
+    private fun serve(s: Socket) {
+        val r = s.getInputStream().bufferedReader(); var from = 0L; r.readLine() ?: return
+        while (true) { val l = r.readLine() ?: return; if (l.isEmpty()) break; if (l.startsWith("Range:", true)) from = l.substringAfter("bytes=").substringBefore("-").trim().toLong() }
+        val o = s.getOutputStream(); opens.incrementAndGet()
+        if (counted.incrementAndGet() > limit) { counted.decrementAndGet(); refused.incrementAndGet(); o.write("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); return }
+        most = maxOf(most, open.incrementAndGet())
+        try {
+            val at = if (range) from else 0L; val n = f.length()
+            o.write(((if (range && from > 0) "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $from-${n - 1}/$n\r\n" else "HTTP/1.1 200 OK\r\n") + "Content-Length: ${n - at}\r\nConnection: close\r\n\r\n").toByteArray())
+            val a = RandomAccessFile(f, "r"); a.seek(at); val buf = ByteArray(16384); var due = System.nanoTime().toDouble()
+            a.use { while (true) {
+                while (silent) { Thread.sleep(50); if (s.getInputStream().available() < 0) return }
+                val k = a.read(buf); if (k < 0) break; o.write(buf, 0, k)
+                due = maxOf(due, System.nanoTime() - 5e7) + k * 1e9 / rate; val w = ((due - System.nanoTime()) / 1e6).toLong(); if (w > 0) Thread.sleep(w)
+            } }
+        } finally { open.decrementAndGet(); thread(isDaemon = true) { Thread.sleep(holdMs); counted.decrementAndGet() } }
+    }
+}
+
+@androidx.media3.common.util.UnstableApi
+abstract class JumpLab {
+    /** Weak device: the buffer plan of memory tier 0 with a heap of 192 MB. [gapS]: seconds between jumps, 0 = wait for the picture. */
+    fun run(name: String, file: String, jumps: List<Int>, gapS: Double, range: Boolean = true, rate: Long = 6_000_000L, limit: Int = 99, holdMs: Long = 0, silentFrom: Int = 999, limitS: Int = 70) {
+        val c = RuntimeEnvironment.getApplication(); val srv = CountServer(File(file), range, rate, limit, holdMs); val count = TransferCount()
+        val http = DefaultHttpDataSource.Factory().setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000).setTransferListener(PlayerTransfer(count))
+        val pl = Mem.bufferPlan(0); val bytes = BufferLogic.byteLimit(pl[4], 192L * 1024 * 1024)
+        val lc = OnDemandLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(pl[0], pl[1], pl[2], pl[3]).setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build(),
+            pl[1] * 1000L, bytes, pl[0] * 1000L, 192L * 1024 * 1024, pl[2].toLong(), pl[3].toLong()); lc.setOnDemand(true)
+        val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(EatRenderer()) }).setLoadControl(lc)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(c, CuelessMkvExtractor.Factory()).setDataSourceFactory(http).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+        val out = StringBuilder("== $name (byte limit ${bytes / 1_000_000} MB)\n"); var err: PlaybackException? = null
+        p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = e } })
+        val held = lc.javaClass.getDeclaredField("lastPlayer").apply { isAccessible = true }; val dl = lc.javaClass.getDeclaredField("delegate").apply { isAccessible = true }
+        fun mem() = (dl.get(lc) as DefaultLoadControl).getAllocator(held.get(lc) as androidx.media3.exoplayer.analytics.PlayerId).totalBytesAllocated
+        var maxMem = 0; var maxThreads = 0
+        fun step() { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(20); runCatching { maxMem = maxOf(maxMem, mem()) }; maxThreads = maxOf(maxThreads, Thread.activeCount()) }
+        p.setMediaItem(MediaItem.fromUri(srv.url)); p.playWhenReady = true; p.prepare()
+        val t0 = System.currentTimeMillis(); fun t() = (System.currentTimeMillis() - t0) / 1000.0
+        while (p.playbackState != Player.STATE_READY && t() < 20 && err == null) step()
+        out.append("start: picture after %.1f s\n".format(t())); var gave = false
+        // the stall watchdog of the player, with its state kept over the jumps as in PlayerScreen
+        val watch = DataWatch(); var since = 0L; var tries = 0; var tick = System.currentTimeMillis()
+        fun dog(j: Int) {
+            val now = System.currentTimeMillis(); if (now - tick < 5000) return; tick = now
+            val flowing = watch.arrived(count.total)
+            if (p.playbackState == Player.STATE_BUFFERING) {
+                if (since == 0L || flowing) { since = now; return }
+                when (PlayerRecoveryLogic.onStall(false, now - since, tries, 2)) {
+                    PlayerRecoveryLogic.Stall.RECONNECT -> { tries++; since = now; out.append("   %.0f s: \"Connection stalled\" ($tries/2) during jump $j\n".format(t())); val at = p.currentPosition; p.stop(); p.seekTo(at); p.prepare() }
+                    PlayerRecoveryLogic.Stall.GIVE_UP -> if (!gave) { gave = true; out.append("   %.0f s: the app gives up during jump $j\n".format(t())) }
+                    else -> {}
+                }
+            } else { since = 0L; if (p.playbackState == Player.STATE_READY) tries = 0 }
+        }
+        for ((i, at) in jumps.withIndex()) {
+            if (t() > limitS || err != null) break
+            if (i + 1 >= silentFrom) srv.silent = true
+            val j = t(); p.seekTo(at * 1000L); val last = i == jumps.lastIndex
+            while (t() < limitS && err == null) { step(); dog(i + 1); if (gapS > 0 && !last) { if (t() - j >= gapS) break } else if (p.playbackState == Player.STATE_READY) break }
+            out.append("jump ${i + 1} to $at s: " + (if (err != null) "ERROR " + ((err!!.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: err!!.errorCodeName)
+                else if (p.playbackState == Player.STATE_READY) "picture after %.1f s".format(t() - j) else "left after %.1f s without a picture".format(t() - j)) + ", place ${p.currentPosition / 1000}\n")
+            if (gapS == 0.0) repeat(20) { step() }
+        }
+        repeat(50) { step() }
+        out.append("connections: ${srv.opens} opened, ${srv.refused} refused, at most ${srv.most} at a time, ${srv.open} left open; buffer at most ${maxMem / 1_000_000} MB; threads at most $maxThreads; received ${count.total / 1_000_000} MB\n")
+        File(System.getenv("SEEK_OUT"), "$name.txt").writeText(out.toString()); p.release(); srv.ss.close()
+    }
+}

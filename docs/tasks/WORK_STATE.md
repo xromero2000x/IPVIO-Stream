@@ -1,3 +1,8 @@
+## UPDATE 2026-12-28 - Audit: many jumps on a weak device, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/many-jumps-2026-12-28.md`: MJ-01 to MJ-05, laboratory `docs/testing/JumpLab.kt.txt`. No app code changed. T-648 is extended there and waits
+  for the approval of the repository owner.
+
 ## UPDATE 2026-12-28 - T-647: loading sign of movies and episodes, branch `claude/vigilant-sagan-xy0u0z`
 
 - Approved and done: `docs/tasks/T-647-loading-sign.md`. T-646 and T-647 are on this branch, not merged, not device tested. T-648 (connections, movies
