@@ -80,5 +80,6 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-644 | guide pages about Live TV categories | The genre categories are off by default; how to switch them on |
 | T-646 | pages about playback errors and stalling | New message "The server cannot jump and loads the title from the start"; what it means and what helps (wait, other source, download) |
 | T-647 | pages about playback errors and stalling | What the loading sign says: connecting, amount, percentage, "No data for n s" |
+| T-648 | pages about playback errors, "Access denied" and maximum connections | The countdown after a refused connection: what it means (one connection per account), what helps (end the other device); the message after a minute |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

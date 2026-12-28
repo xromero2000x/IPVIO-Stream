@@ -46,7 +46,7 @@ internal fun PlayerLoadSign(message: String?, modifier: Modifier = Modifier, vis
 
 @Composable
 internal fun LoadSignBox(look: LoadLook, message: String?, modifier: Modifier = Modifier) {
-    val color = if (message != null || look.phase == LoadLook.Phase.SILENT) DS.Warning else Accent2
+    val color = if (message != null || look.phase == LoadLook.Phase.SILENT || look.phase == LoadLook.Phase.REFUSED) DS.Warning else Accent2
     Column(
         modifier.playerSurface().widthIn(min = 220.dp, max = 560.dp).padding(horizontal = 24.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -89,6 +89,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.arc(color: Color, s
 internal fun amountText(look: LoadLook): String {
     if (look.phase == LoadLook.Phase.CONNECTING) return Lang.tr(LOAD_CONNECTING)
     if (look.phase == LoadLook.Phase.SILENT) return Lang.tr(LOAD_SILENT).replace("%1", look.silentS.toString())
+    if (look.phase == LoadLook.Phase.REFUSED) return Lang.tr(GATE_REFUSED).replace("%1", look.silentS.toString())
+    if (look.phase == LoadLook.Phase.PAUSE) return Lang.tr(GATE_PAUSE).replace("%1", look.silentS.toString())
     val sep = java.text.DecimalFormatSymbols.getInstance(Lang.locale()).decimalSeparator
     val mb = LoadSignLogic.number(look.tenths, sep)
     val speed = look.speedTenths ?: return Lang.tr(LOAD_AMOUNT).replace("%1", mb)

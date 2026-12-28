@@ -43,7 +43,8 @@ object LoadSignLogic {
 
 /** One look at a wait; equal looks draw nothing anew. [speedTenths] is null when it is not shown (weak device, or below 0.1 MB/s). */
 data class LoadLook(val phase: Phase, val percent: Int? = null, val tenths: Long = 0L, val speedTenths: Long? = null, val silentS: Int = 0) {
-    enum class Phase { CONNECTING, RECEIVING, FROM_START, SILENT }
+    /** T-648: REFUSED and PAUSE count down in [silentS]. */
+    enum class Phase { CONNECTING, RECEIVING, FROM_START, SILENT, REFUSED, PAUSE }
 }
 
 /** Follows one wait of the player. All calls on the main thread. */
@@ -63,8 +64,12 @@ class LoadSign {
         samples.clear()
     }
 
-    /** [total] = bytes received by the player so far, [skip] = [TransferCount.skipPercent], [fill] = [LoadSignLogic.fill]. */
-    fun look(now: Long, total: Long, skip: Int?, fill: Int?, weak: Boolean): LoadLook {
+    /** [total] = bytes received by the player so far, [skip] = [TransferCount.skipPercent], [fill] = [LoadSignLogic.fill], [gate] = [ConnectionGate.waiting]. */
+    fun look(now: Long, total: Long, skip: Int?, fill: Int?, weak: Boolean, gate: GateWait? = null): LoadLook {
+        if (gate != null) {   // T-648: a wait on purpose is no silence of the line
+            last = total; lastAt = now; samples.clear()
+            return LoadLook(if (gate.refused) LoadLook.Phase.REFUSED else LoadLook.Phase.PAUSE, silentS = gate.seconds)
+        }
         if (total != last) { last = total; lastAt = now }
         samples.addLast(now to total)
         while (samples.size > 2 && now - samples[1].first >= LoadSignLogic.SPEED_MS) samples.removeFirst()

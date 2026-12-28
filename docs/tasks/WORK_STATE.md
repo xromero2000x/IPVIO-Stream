@@ -1,3 +1,8 @@
+## UPDATE 2026-12-28 - T-648: refused connections and repeated jumps, branch `claude/vigilant-sagan-xy0u0z`
+
+- Approved and done: `docs/tasks/T-648-refused-connection.md` (MJ-01, MJ-02). Not in it: MJ-03 (several presses as one jump), MJ-04. T-646 to T-648 are in the
+  open pull request 11 into `dev`; GitHub started no checks for it. Not device tested. Next free: T-649, B-971, TESTING T525.
+
 ## UPDATE 2026-12-28 - Audit: many jumps on a weak device, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/audit/many-jumps-2026-12-28.md`: MJ-01 to MJ-05, laboratory `docs/testing/JumpLab.kt.txt`. Worst case: `docs/testing/WorstLab.kt.txt`;

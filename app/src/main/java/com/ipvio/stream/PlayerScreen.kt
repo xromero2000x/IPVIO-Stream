@@ -216,6 +216,13 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     /** T-647: follows the wait of a movie or an episode for the loading sign. */
     val loadSign = remember(built) { LoadSign() }
     fun signBegins(w: LoadSignLogic.Wait) = loadSign.begin(w, System.currentTimeMillis(), built.traffic.total)
+    /** T-648: how long nothing arrives over several jumps. */
+    val quiet = remember { QuietLimit() }
+    /** T-648: [playUrl] opens as the current title; a refused connection is waited out for movies and episodes of the own provider only. */
+    fun gateOpens(playUrl: String) {
+        val own = !cur.live && PortalRetryLogic.ownProvider(cur.url, PlayerUaHttp.sources(ctx))
+        built.gate.title(if (own) cur.url else null, StreamHeaderLogic.split(playUrl).first)
+    }
     /** T-646: a jump that waits for its picture: since (ms, 0 = none), bytes and connections before it. */
     val jump = remember { longArrayOf(0L, 0L, 0L) }
     // T-543 (#504): an automatic reconnect of a portal item asks for a new address first (PortalRetryLogic)
@@ -710,6 +717,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         History.add(ctx, si.id)
         scrubTarget = -1L
         cur = PlayReq(si.title + " S" + ep.season + "E" + ep.num, v.url, si.id, false, 0L, cur.tmdbId, ep.season, ep.num)
+        gateOpens(v.url)
         if (!openStream(player, v.url, 0L, SubSearch.item(ctx, v.url, subKey()))) { msg = PlayerLogic.MSG_FORMAT; buffering = false; return }
         ping()
     }
@@ -814,6 +822,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         // T-379e: only an HLS live channel whose earlier playbacks stalled repeatedly near the live edge; everything else is unchanged
         val edgeMs = if (cur.live && cur.archive == null && HlsLogic.isHls(playUrl)) LiveEdgeLogic.memory.offsetFor(PlaybackSummaryLogic.tagOf(cur.itemId)) else -1L
         if (edgeMs > 0L) Diag.note(LiveEdgeLogic.line(edgeMs))
+        gateOpens(playUrl)
         return openStream(player, playUrl, startMs, item, edgeMs)
     }
 
@@ -881,7 +890,10 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 // T-543: a portal that does not answer a reconnect is a stall as well; the player itself is stopped then
                 val asking = renewal.running
                 // T-646: a movie, episode or catch-up show whose data still arrives is not stuck, however long it takes
-                val flowing = dataWatch.arrived(built.traffic.total) && (!cur.live || cur.archive != null)
+                // T-648: nor is a movie or an episode that waits on purpose until the provider lets it in again
+                val flowing = (dataWatch.arrived(built.traffic.total) && (!cur.live || cur.archive != null)) ||
+                    (!cur.live && built.gate.waiting(nowT) != null)
+                if (flowing) quiet.alive(nowT)
                 if (player.playWhenReady && (asking || (player.playbackState == Player.STATE_BUFFERING && !pError))) {
                     // Live: reconnect without limit (like a receiver), movie/series: twice (T-222: from "Automatic retries")
                     val wdMax = PlaybackTuningLogic.watchdogTries(PlaybackPrefs.retryLevel)
@@ -891,8 +903,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         else if (skip != null) { msg = skip; stuck = false } else if (msg != null && msg == skipShown[0]) msg = null
                         skipShown[0] = skip
                     }
-                    if (stallWatch[0] == 0L || flowing) stallWatch[0] = nowT
-                    else when (PlayerRecoveryLogic.onStall(cur.live, nowT - stallWatch[0], stallWatch[1].toInt(), wdMax)) {
+                    val tooLong = !cur.live && quiet.over(nowT)   // T-648
+                    if (!tooLong && (stallWatch[0] == 0L || flowing)) stallWatch[0] = nowT
+                    else when (if (tooLong) PlayerRecoveryLogic.Stall.GIVE_UP else PlayerRecoveryLogic.onStall(cur.live, nowT - stallWatch[0], stallWatch[1].toInt(), wdMax)) {
                         PlayerRecoveryLogic.Stall.WAIT -> {}
                         PlayerRecoveryLogic.Stall.GIVE_UP -> if (!stuck) {
                             Diag.note("Playback stalled: no data after " + stallWatch[1] + " reconnects (last jump: HTTP " + built.traffic.code + ")")
@@ -920,7 +933,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     }
                 } else {
                     stallWatch[0] = 0L
-                    if (player.playbackState == Player.STATE_READY) { stallWatch[1] = 0L; jump[0] = 0L }
+                    if (player.playbackState == Player.STATE_READY) { stallWatch[1] = 0L; jump[0] = 0L; quiet.alive(nowT) }
                 }
                 h.postDelayed(this, 5000)
             }
@@ -1025,7 +1038,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     if (cur.archive == null && DeadLinkLogic.counts(status, decoder, DeviceCaps.online(ctx))) DeadLinks.fail(ctx, cur.url, DeadLinkLogic.permanent(status))
                     if (switchSource(if (decoder) "Format nicht abspielbar" else "Quelle gestört", sameFirst = !decoder)) { pError = false; msg = null }
                     else if (cur.archive != null) { msg = "Diese Sendung ist im Archiv des Anbieters nicht abrufbar.  Zurück = Live-Sender."; stuck = true }
-                    else { msg = Lang.tr(playbackErrorText(e.errorCode, status, cur.live, TlsFallback.isHostMismatch(e), thirdParty = !providerHost)) + "  " + Lang.tr("Zurück mit der Zurück-Taste."); failed = msg.orEmpty() to HelpLinkLogic.playerCode(e.errorCode, status, TlsFallback.isHostMismatch(e), thirdParty = !providerHost); if (Boomer.enabled) boomerFail = true; stuck = true }
+                    else {
+                        // T-648: the title was being sent and then refused for a minute: the connections, not the login
+                        val shown = if (built.gate.exhausted && ConnectionGateLogic.limitStatus(status)) 458 else status
+                        msg = Lang.tr(playbackErrorText(e.errorCode, shown, cur.live, TlsFallback.isHostMismatch(e), thirdParty = !providerHost)) + "  " + Lang.tr("Zurück mit der Zurück-Taste.")
+                        failed = msg.orEmpty() to HelpLinkLogic.playerCode(e.errorCode, shown, TlsFallback.isHostMismatch(e), thirdParty = !providerHost); if (Boomer.enabled) boomerFail = true; stuck = true }
                 }
             }
             override fun onPlaybackStateChanged(state: Int) {
@@ -1035,6 +1052,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 if (buffering && readyOnce && System.currentTimeMillis() - lastSeekT > 1500) signBegins(LoadSignLogic.Wait.REFILL)
                 if (state == Player.STATE_READY) {
                     msg = null; retries = 0; boomerFail = false; stuck = false; limitWait = false
+                    built.gate.ready(); quiet.alive(System.currentTimeMillis())   // T-648
                     val net = built.traffic
                     if (jump[0] != 0L && net.opens.toLong() != jump[2])
                         Diag.note(StallDataLogic.jumpLine(net.code, net.fromStart, net.total - jump[1], System.currentTimeMillis() - jump[0]))
@@ -1086,6 +1104,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
                     lastSeekT = System.currentTimeMillis()
                     signBegins(if (readyOnce) LoadSignLogic.Wait.JUMP else LoadSignLogic.Wait.START)
+                    // T-648: a jump of the viewer gets its own time and attempts (a reconnect of the player seeks while it is stopped)
+                    if (!cur.live && player.playbackState != Player.STATE_IDLE) {
+                        quiet.jump(lastSeekT, stuck)
+                        stallWatch.fill(0L)
+                        if (stuck || isRetryText(msg)) { msg = null; stuck = false }
+                    }
                     // T-646: a reconnect on the way belongs to the same jump
                     if (jump[0] == 0L && readyOnce && (!cur.live || cur.archive != null)) {
                         jump[0] = lastSeekT; jump[1] = built.traffic.total; jump[2] = built.traffic.opens.toLong()
@@ -1268,7 +1292,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         loadControl.setOnDemand(!cur.live || cur.archive != null)
         tsSplice.on = cur.live && cur.archive == null
         readyOnce = false; stalls = emptyList()
-        stuck = false; stallWatch.fill(0L); jump[0] = 0L
+        stuck = false; stallWatch.fill(0L); jump[0] = 0L; quiet.alive(System.currentTimeMillis())
         signBegins(LoadSignLogic.Wait.START)
         limitWait = false
         retries = 0; msg = null; boomerFail = false; buffering = true; segs = emptyList(); pos = 0; dur = 0; buffered = 0
@@ -1728,7 +1752,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             PlayerLoadSign(msg.takeIf { retrying && !Boomer.enabled }, Modifier.align(midAlign), { flash == null && scrubTarget < 0 }) { weak ->
                 val net = built.traffic
                 loadSign.look(System.currentTimeMillis(), net.total, net.skipPercent(),
-                    loadControl.waitPercent(loadSign.wait, ((player.bufferedPosition - player.currentPosition) / player.playbackParameters.speed).toLong()), weak)
+                    loadControl.waitPercent(loadSign.wait, ((player.bufferedPosition - player.currentPosition) / player.playbackParameters.speed).toLong()), weak, built.gate.waiting(System.currentTimeMillis()))
             }
         } else if (buffering && msg == null && !showGuide) {
             PlayerLoading(Modifier.align(midAlign)) { flash == null && scrubTarget < 0 }   // the short confirmation has the same place

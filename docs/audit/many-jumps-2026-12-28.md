@@ -3,6 +3,8 @@
 Question of the repository owner: does it keep working on a weak device when one jumps a lot, for example minute 10 to 59 and then 30? Read and run at
 `9b9ac8a1` (with T-646 and T-647). **Findings only, no app code was changed.** Laboratory on a computer, **not a device**.
 
+**Update:** MJ-01 and MJ-02 are corrected with T-648 (`docs/tasks/T-648-refused-connection.md`); the text below is the state before.
+
 **Short answer:** the loading side holds. 40 jumps in a row left no memory and no connection behind. Two things can still stop a movie: a provider that
 refuses the new connection for a moment (MJ-01), and attempts that are counted across jumps (MJ-02).
 
