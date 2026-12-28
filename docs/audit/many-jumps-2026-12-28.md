@@ -42,6 +42,42 @@ refuses the new connection for a moment (MJ-01), and attempts that are counted a
 
 Points 1 and 2 matter most. Tests: JVM rules, the last two laboratory cases again, then a device.
 
+## Worst case for MJ-01 and MJ-02 (added the same day)
+
+`docs/testing/WorstLab.kt.txt`: the same engine with the movie of 16 Mbit/s and a server with **one** connection per account. The proposals exist only in
+that laboratory, not in the app. One run per case.
+
+**A refused restart opens two connections.** After `stop()` and `prepare()` the player reads the header of the file first and then opens the wanted place, right
+after closing the header connection. A provider that still counts the old connection refuses the second one again, every time: with pauses of 3, 5 and 8 s it ended
+after 19 s although the provider needed only 2 s. **Point 2 of the proposal above, as a restart of the player, would not have worked.**
+
+| MJ-01, case | Today | Pause and restart | Pause at the connection |
+|---|---|---|---|
+| Old connection counts for 2 s more | ends at once | never plays | plays after 5 s; later jumps 4 to 5 s, none refused |
+| 5 quick jumps after that | - | - | only the last place matters, no refusal |
+| Counts for 20 s more, 4 jumps meanwhile | - | not within 45 s | plays after 29 s, at the last place |
+| 25 s, and every refused request starts them anew | - | ends after 61 s | plays after 59 s (needs the pause of 30 s) |
+| Account taken by another device all the time | - | - | ends after 58 s with the message |
+
+"-" was not run. "Ends at once" was run with 2 s; the rule is the same for the other cases.
+
+| MJ-02, case: server silent, a jump every 10 s | Result |
+|---|---|
+| Today | attempts of old jumps count; buttons after 95 s |
+| Fresh clock and attempts for each jump, nothing else | **never any buttons**: 112 s of loading without an end |
+| Fresh for each jump, and at most 60 s without any data over all jumps | buttons after 65 s; a jump after that gets 30 s of its own |
+
+### Proposal that replaces points 1 and 2 (T-648, movies and episodes, weak and strong devices alike)
+
+1. **Waiting at the connection.** A data source around the HTTP source of the player waits out 401, 403, 429, 458 and 509 with pauses of 3, 5, 8, 12 and 30 s,
+   but only once the title had shown a picture. The player keeps its header and its place. A jump meanwhile changes the place and does not start a new request.
+2. **Learned pause.** The time that helped is kept before each further connection of this title, at most 30 s. It is forgotten with the title.
+3. **Fresh count for each jump** and the limit of 60 s without data over all jumps, then the buttons. Waiting on purpose does not count as silence.
+4. **The loading sign says so**: refused by the provider, next try in n s; after the last pause the message with the buttons.
+
+Risk: core of the player. A genuinely lapsed account is reported about a minute later when it lapses during a movie; a movie that never started is still reported at
+once. The learned pause costs its seconds at every jump. **Unverified:** how long the provider of the owner counts a closed connection, and with which code it refuses.
+
 ## On the device
 
 1. Movie, "Automatic": 10 jumps between far places with the digit keys, waiting for the picture each time.
