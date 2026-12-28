@@ -42,24 +42,49 @@ Yes, after a jump. Measured with the Media3 engine and a local server, one run e
 The percentage must never go back: the 5 s are part of the step after the way to the target. With a high bitrate the buffer can start earlier than 5 s (byte
 limit), then it jumps from, say, 70 % to the picture.
 
-## Proposal (T-647, needs approval: player, visible)
+## Proposal, second version (T-647, needs approval: player, visible)
 
-1. **The waiting circle always moves.** A waiting sign is information, not decoration. Weak device, flat style and "Motion: off": steps, 8 per second,
-   driven by the clock, so the Android scale does not matter either. Only while something is waited for. Placeholders, emblem and other movement stay still.
-2. **Percentage in the middle of the circle**, the ring fills with it. Read every half second. Shown only when it is known, never backwards.
-3. **One line below it:** "Connecting to the server", then amount and speed ("3.2 MB, 1.4 MB/s"), or "No data for 8 s". So a slow line and a dead one
-   can be told apart. New texts in 16 languages.
-4. **One sign for every wait:** the circle stays while "Connection stalled" is shown; the percentage of T-646 moves into it, without the warning sign.
-5. Live TV: only point 1. Zapping stays as calm as it is.
+Asked for by the repository owner on 28 Dec 2026: **movies and series only**, and every point for a weak and for a strong device. Live TV, catch-up and the
+circles on other pages stay exactly as they are; on a weak device they go on standing still. "Weak" is what the app decides today
+(`DevicePerf.reduceVisuals`): "Automatic" with up to 1.5 GB of memory or the low-memory flag, or "Weak device".
 
-Cost: on a weak device 8 small drawings per second while no film is decoded. T-310 measured about 13 per second for the endless animations as a problem,
-but during a playlist load, not in the player. A look at a weak device is needed.
+| # | Point | Weak device | Strong device |
+|---|---|---|---|
+| 1 | Circle moves while waiting | steps, 8 per second, by the clock | smooth; with "Motion: off" or the flat style the steps of the weak device |
+| 2 | Percentage known | the circle stops turning and fills, 1 new picture per second | fills, 2 new pictures per second |
+| 3 | Line below | whole megabytes ("8 MB received"), 1 per second | amount and speed ("8.4 MB, 1.4 MB/s"), 2 per second |
+| 4 | Nothing arrives for 5 s | warning colour and the seconds, 1 per second | the same |
+| 5 | Message such as "Connection stalled" | circle and message in one box | the same |
+| 6 | Percentage with high bitrates | the larger of film time (of 5 or 10 s) and filled memory: the small buffer (from 14 MB) can be full before 5 s are reached | film time alone is nearly always enough; the same formula |
 
-Considered and not proposed: only correcting the order in `mode` (4 steps per second look jerky, "Motion: off" would still stand still); a bar across the screen
-(covers the picture, DESIGN.md allows a bar only for known sizes); a remaining time in seconds (jumps with the speed of the line).
+- A percentage that stays on one value looks frozen again. Point 4 covers that: after 5 seconds without data the circle turns and counts the seconds.
+- The percentage never goes back within one wait, and stays below 100 until the picture is there.
+- Drawings per second (calculated, not measured): weak 8 while waiting and 1 with a percentage; strong 60 and 2. No film is decoded meanwhile.
+- One code path for both devices, only the pace and the text differ. The rules go into a `*Logic.kt` with JVM tests.
+- A draft of both versions was drawn with the parts of the app. It is a drawing, not the working player.
 
-Changes: B-321 and `DESIGN.md` 4.5 say today that the circle stands still; both have to be changed with it. Tests: rules in JVM tests, pictures of the
-player, then a device.
+Compared for the weak device:
+
+| Way | For | Against |
+|---|---|---|
+| A. No circle, only text and percentage | least work | nothing moves until the server answers, the present problem |
+| **B. Steps, then a filling circle (recommended)** | always something moves, 8 small drawings per second at most | steps are visible |
+| C. Smooth as on a strong device | best look | 60 drawings per second; T-310 removed exactly that |
+
+### Connections, movies and series only (VS-03 to VS-06 of `vod-seek-2026-12-26.md`)
+
+These depend on the provider, not on the device, so both scenarios are the same except for the wait between key presses.
+
+| Point | Weak device | Strong device |
+|---|---|---|
+| Pause before a reconnect: 3, 5, 8, 12 s, with a countdown in the circle | the same | the same |
+| 401, 403, 429, 458, 509 after the movie had played: wait and try again instead of ending | the same | the same |
+| Several presses become one jump | wait 900 ms after the last press | wait 700 ms (today 450 ms on both) |
+| No second request with another identifier once the stream has played | the same | the same |
+
+This is a task of its own (T-648). Recommended order: T-647 first, because its line shows what the provider does.
+
+Changes with T-647: B-321 and `DESIGN.md` 4.5 (exception for the player of movies and series). New texts in 16 languages. Then a look at a weak and a strong device.
 
 ## Until then
 

@@ -1,7 +1,7 @@
 ## UPDATE 2026-12-28 - Audit: loading circle of the player stands still, branch `claude/vigilant-sagan-xy0u0z`
 
-- `docs/audit/player-loading-2026-12-28.md`: PL-01 to PL-06. **No app code changed.** The proposal (T-647: moving circle, percentage, amount) waits for the
-  approval of the repository owner. T-646 is finished on this branch, not merged, not device tested. Next free: T-647, B-969, TESTING T523.
+- `docs/audit/player-loading-2026-12-28.md`: PL-01 to PL-06. **No app code changed.** Second version of the proposal: movies and series only, every point for a
+  weak and a strong device (T-647 circle and percentage, T-648 connections). It waits for the approval of the repository owner. T-646 is finished on this branch, not merged, not device tested. Next free: T-647, B-969, TESTING T523.
 
 ## UPDATE 2026-12-26 - T-646: long jumps in movies, branch `claude/vigilant-sagan-xy0u0z`
 
