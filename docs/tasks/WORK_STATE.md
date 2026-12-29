@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - Live TV audit, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/live-tv-2026-12-29.md`: Live TV on weak devices with French channels, 14 findings, `docs/testing/LiveLab.kt.txt`. No code changed, nothing approved. Proposals T-665 to T-670, recommended first T-665 and T-666.
+  T-655, T-663 and T-664 are merged into `dev` and `main` (b7ead820). Next free: T-671, B-983, TESTING T537.
+
 ## UPDATE 2026-12-29 - T-663 heavy picture, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-663-heavy-picture.md`: a smaller version when the decoder is too slow, another one when it shows nothing or does not name 10 bit. 4,915 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; `docs/testing/PictureLab.kt.txt`.
