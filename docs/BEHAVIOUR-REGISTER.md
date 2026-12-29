@@ -104,9 +104,9 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 
 ### B-002c Movies and Series: category search
 
-- Expected (T-330): in Categories, the magnifier (first button) is a wide pill with the text "Categories"; OK turns the same pill into the input field (placeholder "Categories", no extra row, no new button), not the global search. Typing filters groups and subgroups by name, case-insensitive; titles are not searched. A group stays when one of its subgroup names matches. Back closes the search and shows the Categories screen again. The global search stays on Home and in the main menu.
+- Expected (T-330, T-687): in Categories, the magnifier (first button) is a wide pill with the text "Title or category" ("Categories" in the hubs); OK turns the same pill into the input field (same placeholder, no extra row, no new button), not the global search. Typing filters groups and subgroups by name, case-insensitive; titles: B-1001. A group stays when one of its subgroup names matches. Back closes the search and shows the Categories screen again. The global search stays on Home and in the main menu.
 - Marker: `CatSearchLogic.filter` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
-- Test steps: Movies > Categories: the first button is a wide pill with the magnifier and "Categories". OK on it: the same spot becomes the input field with the keyboard, no row above the pills. Type "Comedy": matching groups and subgroups remain. Open one, then Back. Press Back with the search open: the full list returns. Repeat in Series. Home search still opens the global search.
+- Test steps: Movies > Categories: the first button is a wide pill with the magnifier and "Title or category". OK on it: the same spot becomes the input field with the keyboard, no row above the pills. Type "Comedy": matching groups and subgroups remain. Open one, then Back. Press Back with the search open: the full list returns. Repeat in Series. Home search still opens the global search.
 - Status: not device tested.
 
 ### B-003 Live TV: Left from the grid returns to the same category
@@ -1264,9 +1264,9 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 
 ### B-205 Categories: search button in the pill row (issue #225)
 
-- Expected: the Categories screen has a wide search pill ("Categories") as the first item of its pill row. OK on it opens the category search (changed by T-330, see B-002c); before T-330 it opened the global search. Left/Right and Up/Down reach it like the other pills. The text "Categories" is English only for now.
-- Marker: `SearchIconPill { searching = true }` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
-- Test steps (**not device tested**, Fire TV): 1. Movies > Categories: the search button is the first item of the pill row. 2. Move to it with Left from the first pill and press OK: the pill becomes the input field "Categories". 3. Back returns to the full categories list. 4. Same on Series and on Live TV categories (if shown there).
+- Expected: the Categories screen has a wide search pill ("Title or category", T-687) as the first item of its pill row. OK on it opens the category search (changed by T-330, see B-002c); before T-330 it opened the global search. Left/Right and Up/Down reach it like the other pills. The text "Categories" is English only for now.
+- Marker: `{ openKeyboard = true; searching = true }` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Test steps (**not device tested**, Fire TV): 1. Movies > Categories: the search button is the first item of the pill row. 2. Move to it with Left from the first pill and press OK: the pill becomes the input field. 3. Back returns to the full categories list. 4. Same on Series and on Live TV categories (if shown there).
 - Status: not device tested. Compile and run not done here; no JVM test, because the change is only a button that calls an existing navigation function.
 
 ### B-204 TV guide: provider categories in the Live TV order (issue #216, T-165)
@@ -2252,7 +2252,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `Row(Modifier.fillMaxWidth().returnLevel().horizontalScroll(rememberScrollState())` in `app/src/main/java/com/ipvio/stream/SettingsTabs.kt`   // second returnLevel removed in 27d5d8bc (Fire TV)
 - Marker: `modifier = Modifier.returnLevel().fillMaxSize()   // T-228: Right from the sidebar back to the card` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
 - Marker: `modifier = Modifier.returnLevel().fillMaxSize()   // T-228: Right from the sidebar back to the title` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
-- Marker: `LazyColumn(Modifier.returnLevel().width(if (Design.narrow) 150.dp else 250.dp).fillMaxHeight(), state = catState,` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `LazyColumn(Modifier.returnLevel().width(if (Design.narrow) 150.dp else 250.dp).fillMaxHeight()` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
 - Marker: `LazyColumn(Modifier.returnLevel().fillMaxWidth(), state = state, contentPadding = PaddingValues(bottom = sk(48)))` in `app/src/main/java/com/ipvio/stream/SearchScreen.kt`
 - Marker: `.returnLevel().verticalScroll(rememberScrollState()),   // T-228` in `app/src/main/java/com/ipvio/stream/DownloadUi.kt`
 - Test steps (**not device tested**, Fire TV, sidebar on the left; then once with the sidebar on the right and at the top): 1. Settings > View (a page with tabs): Down to the fourth row, Left into the sidebar, Down twice, Right: the cursor is on the fourth row (before: the row next to the icon). Same from a tab other than the first: Right lands on the open tab. 2. Settings start page: on a tile, Left, Right: the same tile (unchanged). 3. Movies > "All Movies": Down to the third row of the grid, a card in the third column, Left until the sidebar opens, Right: the same card. Repeat in the cinema view (title row). 4. Movies > Categories (list view): on a category in the middle, Left into the sidebar, Right: the same category (before: the category at the height of the icon). Left from the first column of the titles still goes to the category (B-001). Tile view: on a tile in the second row, Left until the sidebar, Right: the same tile. 5. Search "star": Down into a result row, Right three times, Left until the sidebar, Right: the same result card, not the search field. People row: the same person. 6. Downloads tab (one download needed): on the second row's button, Left, Right: the same button. 7. Home: a card in the second row, Left, Right: the same card (unchanged). 8. Pick another sidebar entry: the new screen opens with the cursor on its usual first element. 9. Live TV: Left from a channel to the category and to the sidebar, Right: as before (B-003 unchanged). 10. Search: from the search field Left to the sidebar, Right: the search field (old behaviour).
@@ -7009,3 +7009,33 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `!stands && pictures` in `app/src/main/java/com/ipvio/stream/NoPictureLogic.kt`
 - Test steps (**not device tested**, an old Xiaomi box and an old Fire TV stick): 1. A channel for an hour: no loading sign without a reason; Settings > Diagnostics shows no "Picture: stands" line. 2. A channel or a film whose picture is known to freeze: it comes back by itself after about 10 to 15 seconds. 3. A radio channel with a still for two minutes, a pause of a minute, the screen off and on: nothing happens. 4. Zap through ten channels, next episode: as before. 5. With rewind on, go back two minutes and watch: as before.
 - Status: **not device tested**. JVM `FrozenPictureLogicTest`, `NoPictureLogicTest`; `docs/testing/LiveLab.kt.txt`, `docs/testing/PictureLab.kt.txt` (tests `Freeze*`).
+
+### B-999 An incomplete list does not replace the good one (T-683)
+
+- Expected: when more than half (and at least 50) of the channels, movies or series are missing from a new download, all stored titles stay, a short message says so and Settings > Playlists names it. Three alike short lists over at least 24 hours are accepted; "Reload playlist from scratch" accepts at once. That button shows the previous list again, with the reason, when the download fails. Changing languages, content types or categories is never taken for a loss. Not for Stalker portals and files.
+- Marker: `checkLength(c, url, hidden,` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (bad == null) return ShortListLogic.State(scope, now)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (rawChannels.isEmpty()) withContext(NonCancellable) { storedAgain(c, u) }` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (e is PlaylistError && e.incomplete) throw e` in `app/src/main/java/com/ipvio/stream/XtreamPipeLogic.kt`
+- Test steps (**not device tested**, a weak box and a TV): 1. Start twice with the usual playlist: no message, new titles arrive as before. 2. Hide a language with many titles, then show it again: no message. 3. Network off, "Reload playlist from scratch": the previous list is there again with a red line. 4. Network on, the same: the list loads. 5. When the subscription of a test login ends: the titles stay, the message appears.
+- Status: **not device tested**. JVM `ShortListLogicTest`; `docs/testing/ShortListLab.kt.txt`.
+
+### B-1000 The playlists are not lost silently when the storage is full (T-684)
+
+- Expected: the app deletes stored pictures and writes the playlists again. When that fails too, a message appears and Settings > Playlists shows it until they are stored; it is tried again with every change and every return to the app.
+- Marker: `val done = ListWriteLogic.store(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (notStored) persistSoon(app)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (PlaylistStore.notStored) Text(ListWriteLogic.MSG` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Test steps (**not device tested**): 1. Fill the storage of a box, rename a playlist: at worst the message. 2. Free storage, leave the app with Home and come back: the line is gone; close and open the app: the new name is there.
+- Status: **not device tested**. JVM `ShortListLogicTest`, `PlaylistStoreWorkTest`.
+
+### B-1001 Movies and Series: the search of the category page finds titles (T-687)
+
+- Expected: from two letters on, "Movies found" and "Series found" stand at the top of the category list (in Series the other way round) with the number of hits, then the matching categories. While searching the number is "…". Best hit first; accents and small typing errors do not matter; private titles are not found. OK on such a row opens all hits, Right leads to the posters, "Done" on the keyboard to the row. After a title or an opened list the text, the hits and the cursor are there again; Back closes the search, the cursor stands on the category chosen before. A change of the area forgets the search.
+- Marker: `TitleFind.find(ctx, text)` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `CatMemory.search = if (searching)` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `foundRows + shown` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `FoundLogic.isFound(name))` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `val f = onBox || onText` in `app/src/main/java/com/ipvio/stream/Ui.kt`
+- Test steps (**not device tested**, a weak box and a TV): 1. Movies: OK on the bar, type a part of a title, "Done": the cursor is on "Movies found", its posters beside it. 2. Right, open a movie, Back: the same poster has the cursor, the text is still there. 3. Back, Back: the usual categories. 4. A name with a missing accent and one with a wrong letter. 5. Series the same. 6. A category name: it stands below the two rows. 7. Type quickly on the weakest box: the keyboard does not stall.
+- Status: **not device tested**. JVM `FoundLogicTest`; `docs/testing/TitleFindLab.kt.txt`.

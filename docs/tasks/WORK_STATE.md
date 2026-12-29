@@ -1,3 +1,22 @@
+## UPDATE 2026-12-29 - Titles in the search of Movies and Series (T-687), branch `claude/vigilant-sagan-xy0u0z`
+
+- The bar on the category page finds titles too; the search is kept on the way back; the ring of a text field no longer stays. 5,023 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; `docs/testing/TitleFindLab.kt.txt` 4 of 4 (SQLite look-up, list, series, tiles). Not device tested.
+- The repository owner ordered the merge into `main`; it takes T-683 and T-684 along (same branch). No release, version stays 1.5.8. Next free: T-689, B-1002, TESTING T555.
+
+## UPDATE 2026-12-29 - Audit: search for titles in Movies and Series, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/search-in-movies-2026-12-29.md`, no code. T-687 was ordered and coded (entry above); T-688 (search button in an opened category) is not ordered. Next free: T-689.
+
+## UPDATE 2026-12-29 - Keep the good list, storage full (T-683, T-684), branch `claude/vigilant-sagan-xy0u0z`
+
+- A much shorter list no longer replaces the stored titles; "from scratch" gives the previous list back when the download fails; a failed write of the playlists is repeated and shown. 5,016 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; `docs/testing/ShortListLab.kt.txt` (SQLite, local provider) 4 of 4. Not device tested. Not merged.
+- Waiting for approval: T-685 (undo for a deleted playlist), T-686 (protected backup by phone). Next free: T-687, B-1001, TESTING T554.
+
+## UPDATE 2026-12-29 - Audit: protection of the playlists
+
+- `docs/audit/playlist-protection-2026-12-29.md`: nine findings, proposals T-683 to T-686, no code. Wait for approval. Next free: T-687, B-999, TESTING T553.
+- Decision of the repository owner: the test signing key stays; PX-01 is closed.
+
 ## UPDATE 2026-12-29 - Jumps, names, sound (T-680, T-681, T-682)
 
 - Audit and solutions: `docs/audit/jumps-names-sound-2026-12-29.md`. Not device tested. Merged into `dev` and `main`. Next free: T-683, B-999, TESTING T553.

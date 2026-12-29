@@ -1,0 +1,134 @@
+// Laboratory for T-687 (titles in the search of the category page), not part of the app. Needs ShortListLab.kt.txt beside it (local
+// provider). Copy both to $SHOT_DIR/extra as .kt, then docs/redesign/tools/shots.sh OUT.png '*TitleFindLab*' f0 f1 f2 f3 f4 f5 f6 f7
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+/** The look-up through the real load, SQLite and key file. */
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [33])
+class TitleFindLabDbTest : ShortListLab() {
+    @Test fun theDatabaseGivesTheHits() {
+        val url = "$base/list.m3u"; start(url); assertTrue(load(url))
+        assertTrue(PlaylistStore.dbKey != null)
+        val f = run { TitleFind.find(ctx, "film 12") }
+        println("SHOT db: ${f.movies.map { it.title }}")
+        assertEquals("Film 12", f.movies.first().title); assertEquals(11, f.movies.size); assertEquals(0, f.series.size)
+        assertEquals("Film 77", run { TitleFind.find(ctx, "fulm 77") }.movies.first().title)
+        assertEquals(0, run { TitleFind.find(ctx, "channel") }.movies.size)
+    }
+}
+
+/** The page itself, driven by remote keys, with a large invented list in memory. */
+abstract class TitleFindPage {
+    protected open val tv = true
+    private val dog = kotlin.concurrent.thread(isDaemon = true) { Thread.sleep(170_000); System.err.println("SHOT gave up"); Runtime.getRuntime().halt(3) }
+    private lateinit var c: org.robolectric.android.controller.ActivityController<ComponentActivity>
+    protected var opened by mutableStateOf<Item?>(null)
+    protected var picked by mutableStateOf<Pair<String, List<Item>>?>(null)
+    protected var left = 0
+    protected val R = KeyEvent.KEYCODE_DPAD_RIGHT; protected val L = KeyEvent.KEYCODE_DPAD_LEFT; protected val D = KeyEvent.KEYCODE_DPAD_DOWN
+    protected val U = KeyEvent.KEYCODE_DPAD_UP; protected val OK = KeyEvent.KEYCODE_DPAD_CENTER; protected val BACK = KeyEvent.KEYCODE_BACK
+    protected fun pump(n: Int) = repeat(n) { Thread.sleep(25); ShadowLooper.idleMainLooper(120, TimeUnit.MILLISECONDS) }
+
+    protected fun open(series: Boolean = false, list: Boolean = true) {
+        val app = RuntimeEnvironment.getApplication()
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.software.leanback", tv)
+        Shadows.shadowOf(app.packageManager).setSystemFeature("android.hardware.touchscreen", !tv)
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(!tv)
+        DemoMode.enter()
+        val art = "file://" + java.io.File("../shot-art/art").canonicalPath
+        val words = listOf("Titanic", "Le Parrain", "Titans", "Up", "Avatar", "Amélie", "Rocky", "Le retour de Titan")
+        val m = (0 until 30_000).map { Item("m:$it", Kind.MOVIE, words[it % 8] + if (it < 8) "" else " ${it / 8}", 2000 + it % 20, "http://example.invalid/$it", "$art${it % 4}.png", "Genre${it % 60}") }
+        val s = (0 until 10_000).map { Item("s:$it", Kind.SERIES, (if (it % 500 == 0) "Titans " else "Serie ") + it, 2010, "http://example.invalid/s$it", "$art${it % 4}.png", "Serie${it % 40}") }
+        PlaylistStore.showDemo(m + s)
+        c = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val a = c.get()
+        CatPrefs.init(a); CatPrefs.set(a, list)
+        val wdp = a.resources.configuration.screenWidthDp; val hdp = a.resources.configuration.screenHeightDp
+        val factor = ThemeMath.uiFactor(Look.uiScale, wdp, hdp)
+        Design.k = if (tv) 960f / factor / Design.WIDTH else TouchLayoutLogic.scale(wdp.toFloat(), hdp.toFloat(), true)
+        val req = if (series) CatReq("Serien", emptyMap(), s.groupBy { it.group }, 0, area = CatOrder.SERIES) else CatReq("Filme", emptyMap(), m.groupBy { it.group }, 0, area = CatOrder.MOVIE)
+        AppSettings.set(a, false)
+        a.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density * factor, d.fontScale), LocalUiFactor provides factor, androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides SmoothSpec) {
+                Box(Modifier.fillMaxSize()) {
+                    androidx.activity.compose.BackHandler(opened != null || picked != null) { opened = null; picked = null }
+                    if (opened != null || picked != null) Box(Modifier.fillMaxSize().background(Color.DarkGray).clickable { })
+                    else CategoriesScreen(req, if (series) 2 else 1, { n, l, _, _ -> picked = n to l }, { opened = it }, { left++ }, { })
+                }
+            }
+        }
+        c.windowFocusChanged(true)
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        pump(30)
+        if (tv) views(a.window.decorView).firstOrNull { it.javaClass.simpleName == "AndroidComposeView" }?.requestFocus()
+        pump(20)
+    }
+    protected fun keys(vararg ks: Int) { for (k in ks) { for (e in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) c.get().dispatchKeyEvent(KeyEvent(e, k)); pump(10) } }
+    protected fun type(s: String) {
+        val map = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD)
+        for (e in map.getEvents(s.toCharArray())) { c.get().dispatchKeyEvent(e); pump(1) }
+    }
+    protected fun shot(n: String) { captureScreenRoboImage("build/shots/$n.png"); pump(3); println("SHOT $n: search=${CatMemory.search?.text} hits=${CatMemory.search?.found?.let { it.movies.size to it.series.size }} opened=${opened?.title} picked=${picked?.let { it.first to it.second.size }}") }
+    protected fun hits(text: String) { val end = System.nanoTime() + 15_000_000_000L; while (CatMemory.search?.found?.text != text && System.nanoTime() < end) pump(2); pump(10) }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class TitleFindLabListTest : TitleFindPage() {
+    @Test fun typeOpenAndComeBack() {
+        open(); shot("f0")
+        keys(R, L, U, OK); type("titan"); shot("f1"); hits("titan"); shot("f2")
+        keys(D); pump(10); keys(R); shot("f3")
+        keys(R, OK); val first = opened; shot("f4"); assertTrue(first != null && first.kind == Kind.MOVIE)
+        keys(BACK); pump(20); shot("f5"); assertEquals("titan", CatMemory.search?.text); keys(OK); assertEquals("the cursor is on the same title", first?.id, opened?.id)
+        keys(BACK); pump(20); keys(BACK); keys(OK); shot("f6"); assertEquals(FoundLogic.MOVIES, picked?.first)
+        keys(BACK); pump(20); assertEquals("titan", CatMemory.search?.text); shot("f8")
+        keys(BACK); pump(20); shot("f7"); assertEquals(null, CatMemory.search); assertEquals(0, left)
+        keys(OK); assertTrue("the cursor is on a category: ${picked?.first}", picked?.first?.startsWith("Genre") == true)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class TitleFindLabMixTest : TitleFindPage() {
+    @Test fun seriesFirstCategoriesAndNothing() {
+        open(series = true)
+        keys(R, L, U, OK); type("serie 3"); hits("serie 3"); shot("g0")
+        repeat(7) { keys(KeyEvent.KEYCODE_DEL) }; type("xqzwv"); hits("xqzwv"); shot("g1")
+        repeat(5) { keys(KeyEvent.KEYCODE_DEL) }; type("rocky 12"); hits("rocky 12"); shot("g2")
+        keys(KeyEvent.KEYCODE_ENTER); pump(20); shot("g3"); keys(OK); assertEquals("Done leads to the row with the hits", FoundLogic.MOVIES, picked?.first)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class TitleFindLabTileTest : TitleFindPage() {
+    @Test fun tiles() { open(list = false); shot("h0"); keys(R, U, L, L, OK); type("titanic"); hits("titanic"); shot("h1"); keys(D, OK); shot("h2"); assertEquals(FoundLogic.MOVIES, picked?.first) }
+}
