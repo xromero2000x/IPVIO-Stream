@@ -52,3 +52,55 @@ if comb lines are real, prefer a version that is not interlaced on that device.
 ## Order
 
 1. T-671, the only one with an effect for the viewer. 2. T-672, small, answers the open question. 3. LT-12: leave it.
+
+## Second round for LT-07: old Xiaomi boxes, old Fire TV sticks, Android TVs
+
+Devices, from public sources; the display modes they offer are **unverified** here.
+
+| Device | Android | What the app does today |
+|---|---|---|
+| Fire TV Stick 2nd gen (2016 to 2019) | 5.1 | the app can not be installed (`minSdk` 24) |
+| Fire TV Stick 4K 1st gen | 7.1 | "Only seamless" has no effect below Android 11; "Always" changes the display mode |
+| Fire TV Stick 3rd gen, Lite | 9 | same |
+| Mi Box S 1st gen | 8.1, 9, or 12 after the last update | 8.1 and 9: same. 12: "Always" also needs the system setting |
+| Android TVs | 8 to 12 and newer | as above by version; some may offer one mode only |
+
+More findings:
+
+| ID | Severity | Finding | Proof |
+|---|---|---|---|
+| FL-05 | medium | Below Android 11 the default "Only seamless" does nothing at all, so nearly all old devices judder on every French channel unless someone finds the setting | code |
+| FL-06 | medium | "Always" switches back at every close of the player: ten channels opened from the list give 20 black pictures | simulation, `restore` in `PlayerScreen.kt` |
+| FL-07 | low | Live MPEG-TS declares no rate, so the switch comes after the picture has appeared: picture, black, picture | class files, `FrameRateProbe` |
+| FL-08 | low, possible | A display switch can interrupt sound passed on to a receiver. An output error in the first 30 s would make T-655 decode that format in the app until it closes | code; whether a switch causes it is **unverified** |
+| FL-09 | info | When a box offers 60 Hz only, no app can help; its own display setting can sometimes be put on 50 Hz | forum reports |
+
+Simulation (rules of the app in a small script, 60 Hz output, TV offers 24 to 60 Hz), black pictures and channels that judder:
+
+| Evening | Today's default | "Always" today | Proposal | Box set to 50 Hz by hand |
+|---|---|---|---|---|
+| 20 channels by zapping | 0, all judder | 8, none | 2, none | 0, none |
+| 10 channels from the list | 0, all judder | 20, none | 2, none | 0, none |
+| One match | 0, judders | 2, none | 2, none | 0, none |
+
+Compared: (1) only correct "Always": still off for almost everybody. (2) Set the box to 50 Hz by hand: best picture for Live TV, but by hand on each device,
+and films with 24 pictures and 60 Hz content judder. (3) Switch without asking: a TV that stays black leaves the viewer helpless.
+(4) Compute pictures in between: far too heavy. (5) 50 Hz for Live TV, asked once, with a way back: recommended.
+
+Plan T-671 (needs approval):
+
+1. New choice "Live TV at 50 Hz" in "Match frame rate". New stored key, existing keys and values stay.
+2. Asked once per device at the first channel with 25 or 50 pictures, only when the display offers 50 Hz in the same size: try it. After the switch: keep it?
+   Without an answer in 15 s the old mode returns. No is final; the choice stays in the settings.
+3. One switch per evening: 50 Hz stays between channels and in the Live TV list, also when a channel's rate is unknown. Back to the system mode for films and series,
+   on leaving Live TV and in the background.
+4. After the first evening the switch comes while the channel loads, not after its picture.
+5. The display mode of the window is used from Android 7 on, also on 12 and newer, where Android's documentation names it for heavy switches on TVs.
+   That it works when the system setting forbids switching is **unverified**.
+6. Two seconds after the request the app reads the real mode. Not reached twice: it stops asking and says so in the report.
+7. For 5 s after a switch, a sound output error does not count for T-655 and slow pictures do not count for T-666.
+8. Report: rates offered, before, asked, reached. "Always" gets points 5 to 8 and 50 before 25 Hz.
+9. When 50 Hz is not offered: no question; the help text names the display setting of the box.
+
+Risk: medium, player area. Tests: the rules as pure logic on the JVM (all rows above), the player screen in the laboratory. Only a device shows the black
+picture, its length and the modes offered.
