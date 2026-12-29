@@ -2585,7 +2585,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 - Expected: with a playlist of about 57,000 live channels, Live TV, its genre rows, the Sports Hub, "Watch live", the search and switching parental control never block the screen: passes over the whole channel list (genre patterns, quality bundles, sports filter, search index, parental filter) run in the background. Until a result is ready the screen shows what it showed before for the same list, or nothing for that part (no genre rows, unbundled channels, the hub's loading text); it never shows a result of another list. Genre rows, bundles and sports channels are the same as before.
 - Marker: `value = live to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LiveGenre.split(live) }` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
-- Marker: `fun cached(items: List<Item>): Result? = cache.get(items)` in `app/src/main/java/com/ipvio/stream/LiveBundle.kt`
+- Marker: `fun cached(items: List<Item>, limit: Int = LiveVersionLogic.NO_LIMIT): Result? = cache.get(items)` in `app/src/main/java/com/ipvio/stream/LiveBundle.kt`
 - Marker: `value = live to withContext(Dispatchers.IO) { SportWatch.sportChannelsInBackground(live) }` in `app/src/main/java/com/ipvio/stream/SportChannels.kt`
 - Marker: `val hitsOrNull = SportWatch.hitsShown(g, hub.live)` in `app/src/main/java/com/ipvio/stream/SportWatch.kt`
 - Marker: `fun chansShown(g: SportData.Game): List<Item> = SportWatch.hitsShown(g, live)?.map { it.ch }.orEmpty()` in `app/src/main/java/com/ipvio/stream/SportHub.kt`
@@ -6779,7 +6779,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `if (cur.live || cur.archive != null || noPicture != null || noSound != null) return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `PictureMemory.app.knows(cur.itemId, cur.url, label) && otherVersion(opened = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `if (playWhenReady) { sleepExpired = false; soundOnly() }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `PlayerRecoveryLogic.pictureChoices(currentAlts().size)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PlayerRecoveryLogic.pictureChoices(currentAlts().size, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**, Fire TV): 1. A title that showed a black screen with sound: the message or another version appears. 2. Try all buttons with the remote; "External player" opens VLC when it is installed. 3. "Play sound only", leave, "Resume": the place is right. 4. Held title, "Back": it is not in "Continue
   watching" anew. 5. A radio channel: no message. 6. Settings > Diagnostics: "Video decoder: ...". 7. A normal movie and a 4K movie as before.
 - Status: **not device tested**. JVM `NoPictureLogicTest`, `PlayerRecoveryLogicTest`; the real player screen without decoders in a test environment.
@@ -6847,8 +6847,8 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Expected (movies and episodes; the automatic changes only with "Switch automatically on problems" on): 1. The film is loaded, but no picture comes for about 10 seconds: another version in the same language at the same place; without one the title is opened anew once, then "This device cannot show the picture of this title" with its buttons.
   "Play sound only" goes on without the picture. 2. The sound runs, but only stills are shown for about 15 seconds: a smaller version, once per title, never a larger one; without one the notice "The picture of this title is too heavy for this device". 3. The next episode, or the same title again, takes the smaller version at once until the
   app is closed. 4. A 10-bit picture the decoder does not name: another version of at most the same size, else it plays with a notice, once per series. A version the viewer took in the player menu is never left by itself, except when nothing is shown: then it is opened anew once and the message comes. Loading, jumps, a pause and
-  a screen that is off do not count. Live TV and catch-up are as before.
-- Marker: `if (slowPicture.look(ticks, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+  a screen that is off do not count. Catch-up is as before; Live TV: B-984.
+- Marker: `val slow = slowPicture.look(ticks, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `if (hungPicture.look(ticks, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `override fun onRenderedFirstFrame() { hungPicture.shown = true }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `lighterVersion(it, opened = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
@@ -6857,3 +6857,32 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Test steps (**not device tested**, Fire TV, a weak one): 1. A 4K movie that has an HD version and stutters badly: after about 15 seconds the notice names the smaller version and the film goes on at the same place. 2. The next episode of such a series starts with the smaller version. 3. Take 4K again in the player menu: it stays. 4. A 4K movie
   without another version: only the notice. 5. A title that stayed on the loading sign: another version or the message. 6. Ten normal movies, jumps of several minutes, a pause of a minute: nothing changes by itself. 7. Settings > Diagnostics: "Picture: ..." lines.
 - Status: **not device tested**. JVM `NoPictureLogicTest`; `docs/testing/PictureLab.kt.txt` (real player screen).
+
+### B-983 Live TV opens the version that fits the device (T-665)
+
+- Expected (with "Bundle channel qualities" on): 1. On a weak device (setting "Weak device", or "Automatic" with up to 2 GB), without a 4K screen or 4K decoder, or after 4K has stuttered several times, a channel row opens its best version up to Full HD. If only larger ones exist, the smallest of them. 2. All versions, also 4K, stay in the menu of the channel (hold OK) and in the player menu. 3. "With several sources" wins: "Always the highest" opens 4K, "At most HD" opens HD.
+  4. After a version was taken in the menu of the channel, Up and Down go to the neighbours of its row. Favorites, own lists, search and recent channels open the version they name. A strong device with a 4K TV is as before.
+- Marker: `val row = LiveVersionLogic.pick(sorted, limit)` in `app/src/main/java/com/ipvio/stream/LiveBundle.kt`
+- Marker: `PlaybackPrefs.liveLimit(ctx) }   // T-665` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Marker: `LiveVersionLogic.rowOf(zapSrc, cur.itemId` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Fire TV, a weak one): 1. Live TV, a channel with 4K and Full HD: the row names the Full HD version and plays it. 2. Hold OK: 4K is in the menu and plays. 3. Then Up and Down: the neighbours of this channel. 4. Settings > "With several sources" > "Always the highest": the row is the 4K version again. 5. Back from the player: the cursor is on the channel.
+- Status: **not device tested**. JVM `LiveVersionLogicTest`.
+
+### B-984 Help when the picture of a channel is too heavy (T-666)
+
+- Expected ("Switch automatically on problems" on): 1. Only stills for about 15 seconds because the decoder is too slow: a smaller version of the same channel with a notice, at most twice per visit. Without one: "The picture of this channel is too heavy for this device. There is no smaller quality." 2. Data is there but no picture comes for about 10 seconds: another version; without one the channel is opened anew once, then "This device cannot show the picture of this channel" with its buttons; Up and Down still change the channel.
+  3. The next visit to the channel opens the version that worked at once, until the app is closed. 4. A version the viewer took in the player menu stays; then only the notice comes. 5. A channel that sends few pictures itself (radio with a still) is left alone. Own fallback channels are never used for this. While the decoder is watched, no reconnect is made. Two pictures at once: no check.
+- Marker: `if (slow && late && cur.live) {` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `fun otherLive(nothing: Boolean): Boolean {` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `(cur.live && hungPicture.watching)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PictureMemory.app.insteadOf(cur.itemId, cur.url)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Fire TV, a weak one): 1. Take the 4K version of a channel from its menu (hold OK) that stutters badly: after about 15 seconds the notice, then the smaller version. 2. Go to another channel and back: the smaller one at once. 3. Take 4K in the player menu: it stays. 4. A radio channel with a still for two minutes: nothing changes. 5. Ten normal channels, zapping, a pause: nothing changes by itself. 6. Settings > Diagnostics: "Picture: ..." lines.
+- Status: **not device tested**. JVM `LiveVersionLogicTest`; `docs/testing/LiveLab.kt.txt` (real player screen).
+
+### B-985 French channel names and "Original version" (T-670)
+
+- Expected: 1. Versions of one channel are one row although the names differ in spaces or accents ("C NEWS" and "CNEWS", "13 EME RUE" and "13EME RUE", "LIGUE 1+ 2" and "LIGUE1 + 2"), also "BEIN SPORT 1" and "BEIN SPORTS 1". Numbers stay apart ("LIGUE 1+ 1" and "LIGUE 1+ 10"), and so does "+1" (one hour later). 2. The audio menu shows "Original version" for the code qaa and "Audio description" for qad.
+- Marker: `BEIN.replace(JOIN.replace(t, ""), "beinsport")` in `app/src/main/java/com/ipvio/stream/LiveBundle.kt`
+- Marker: `"qaa" -> TRACK_ORIGINAL` in `app/src/main/java/com/ipvio/stream/PlayerLogic.kt`
+- Test steps (**not device tested**): 1. Live TV, French sports: beIN 1 to 3 one row each, their menu has all versions. 2. Ligue 1+ 1 to 10: ten rows. 3. A film on a French channel with two sound tracks: the audio menu says "French" and "Original version".
+- Status: **not device tested**. JVM `FrenchChannelNamesTest`, `LiveBundleCountryTest`.

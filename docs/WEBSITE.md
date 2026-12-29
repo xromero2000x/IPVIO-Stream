@@ -90,5 +90,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-653 | pages about playback errors and jumping | "This file does not allow jumping": the file has no index; another source can help; the saved place stays |
 | T-649 | page about updating the playlist | A refresh waits while something plays; new titles appear after the player is closed |
 | T-651 | page about slow devices ("Device performance") | "Weak device" also ends the live preview on Home; "Automatic" keeps it off up to 2 GB; how to switch it on again |
+| T-665 | page about Live TV, page about slow devices | A weak device opens channels in Full HD at most; 4K is in the menu of the channel (hold OK); "Always the highest" opens 4K again |
+| T-666 | page about playback problems | Stuttering or missing picture of a channel: the app takes a smaller version by itself; the two messages and what to do |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

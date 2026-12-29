@@ -699,7 +699,7 @@ fun HomeScreen(
         // on a 4-core stick. The results are the same; Live TV opened at once still waits for the same lock.
         withContext(BgWork.io) {
             runCatching { LiveGenre.split(live) }
-            if (General.bundleLive) runCatching { LiveBundleLogic.bundle(live) }
+            if (General.bundleLive) runCatching { LiveBundleLogic.bundle(live, PlaybackPrefs.liveLimit(ctx)) }
         }
         withContext(BgWork.io) { runCatching { SportWatch.prewarm(live) } }   // T-337: runs the whole filter and waits for its lock, so not on the Default pool (BgWork.io is the IO pool at lower priority)
     }

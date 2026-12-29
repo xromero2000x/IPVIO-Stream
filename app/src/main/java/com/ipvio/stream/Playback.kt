@@ -151,6 +151,15 @@ object PlaybackPrefs {
         return QualityLogic.cap(quality, QualityLogic.deviceMax(DeviceCaps.displayHeight, DeviceCaps.hevc4k, learnedCap))
     }
 
+    /** T-665: the largest version a row of the channel list opens by itself (a rank of [LiveBundleLogic.rank]). */
+    fun liveLimit(c: Context): Int {
+        init(c)
+        val weak = LiveVersionLogic.weak(DevicePerf.mode, Mem.tier(c), Mem.totalMb(c))
+        if (weak || quality != QualityLogic.AUTO) return LiveVersionLogic.limit(quality, 0, weak)   // no look at the decoders needed
+        DeviceCaps.init(c)
+        return LiveVersionLogic.limit(quality, QualityLogic.deviceMax(DeviceCaps.displayHeight, DeviceCaps.hevc4k, learnedCap), false)
+    }
+
     fun setQuality(c: Context, v: Int) { quality = v.coerceIn(0, 3); prefs(c).edit().putInt("quality", quality).apply() }
     fun setFallback(c: Context, v: Boolean) { autoFallback = v; prefs(c).edit().putBoolean("fallback", v).apply() }
     fun setProbe(c: Context, v: Boolean) { probe = v; prefs(c).edit().putBoolean("probe", v).apply() }

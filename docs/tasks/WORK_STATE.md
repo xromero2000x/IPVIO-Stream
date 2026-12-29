@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - T-665, T-666, T-670 Live TV on weak devices, branch `claude/vigilant-sagan-xy0u0z`
+
+- The row of a channel is its best version up to Full HD on a weak device (T-665), a too heavy or missing picture leads to a smaller version or a message (T-666), French names and sound names (T-670). 4,932 unit tests, 0 failed, 3 skipped; debug and bench builds green.
+  Not device tested, no pull request yet. Open, not approved: T-667, T-668, T-669. Next free: T-671, B-986, TESTING T540.
+
 ## UPDATE 2026-12-29 - Live TV audit, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/audit/live-tv-2026-12-29.md`: Live TV on weak devices with French channels, 14 findings, `docs/testing/LiveLab.kt.txt`. No code changed, nothing approved. Proposals T-665 to T-670, recommended first T-665 and T-666.

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Live TV opens at most the Full HD version of a channel on a weak device; 4K stays in the menu of the channel (T-665). Weak means "Weak device", or up to 2 GB of memory with "Automatic".
+  The same goes for devices without a 4K screen or 4K decoder. "With several sources" > "Always the highest" brings 4K back. After a version was taken from the menu, Up and Down go to the
+  neighbours of that channel. Not device tested.
+- When the picture of a channel is too heavy, the app takes a smaller version of the channel by itself, or says that the picture is too heavy for the device (T-666). When a channel shows no picture
+  at all although data arrives, another version is taken instead of connecting again and again. "Switch automatically on problems" must be on. Not device tested.
+- Live TV recognises versions of one channel whose names differ in spaces or accents, such as "C NEWS" and "CNEWS", and "BEIN SPORT 1" and "BEIN SPORTS 1". The audio menu says "Original version"
+  and "Audio description" instead of "Qaa" and "Qad" (T-670). Not device tested.
 - Help when the picture is too heavy for the device (T-663), for movies and episodes: when only stills are shown for about 15 seconds the app takes a smaller version of the title at the same
   place, and the next episode starts with it. When a loaded film shows no picture at all, another version is taken after about 10 seconds instead of connecting to the same file again and
   again; without one the player says so and offers its buttons. A 10-bit picture the device does not support takes another version first. "Switch automatically on problems" must be on; a

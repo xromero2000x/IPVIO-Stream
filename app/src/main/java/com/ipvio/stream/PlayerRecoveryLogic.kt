@@ -37,8 +37,9 @@ object PlayerRecoveryLogic {
     fun takesFocus(open: Boolean, hasFocus: Boolean): Boolean = !open || !hasFocus
 
     /** T-654: a title whose picture this device cannot show; [sources] as in [choices]. */
-    fun pictureChoices(sources: Int): List<Choice> = buildList {
+    fun pictureChoices(sources: Int, previousChannel: Boolean = false): List<Choice> = buildList {
         if (sources > 1) add(Choice.SOURCE)
+        if (previousChannel) add(Choice.PREVIOUS_CHANNEL)   // T-666
         add(Choice.EXTERNAL)
         add(Choice.SOUND_ONLY)
         add(Choice.BACK)

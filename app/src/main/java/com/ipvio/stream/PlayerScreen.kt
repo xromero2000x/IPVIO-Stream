@@ -217,6 +217,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     /** T-654: addresses the viewer wants to hear without a picture, or that were told already. */
     val pictureTold = remember { HashSet<String>() }
     val slowPicture = remember { SlowPicture() }
+    val latePictures = remember { LatePictures() }   // T-666
     /** T-663: no first picture although the film is loaded; titles opened anew because of it; the title is held (0) or plays without its picture (1) for that reason. */
     val hungPicture = remember { HungPicture() }
     val hungTried = remember { HashSet<String>() }
@@ -224,6 +225,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     /** T-663: changes to another version for this title: too heavy (0), 10 bit (1); the version the viewer took in the menu stays. */
     val pictureTries = remember { intArrayOf(0, 0) }
     val byHand = remember { arrayOf("") }
+    val tookVersion = remember { HashSet<String>() }   // T-666: addresses of versions taken by themselves
     val deepTold = remember { HashSet<String>() }
     /** Counts up with "Try again": the current title is opened anew. */
     var openTick by remember { mutableIntStateOf(0) }
@@ -298,7 +300,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val btn = remember { Panel.entries.associateWith { FocusRequester() } }
 
     val curItem = remember(cur.itemId, liveAll, zapSrc) { liveAll.firstOrNull { it.id == cur.itemId } ?: zapSrc.firstOrNull { it.id == cur.itemId } }
-    val curIdx = remember(cur.itemId, zapSrc) { zapSrc.indexOfFirst { it.id == cur.itemId } }
+    val curIdx = remember(cur.itemId, zapSrc) { LiveVersionLogic.rowOf(zapSrc, cur.itemId, if (cur.live && General.bundleLive) curItem else null) }   // T-665: also the row of another version
     val step = AppSettings.seekStep * 1000L
     val firstFocus = if (cur.live) liveFirst else playBtn
 
@@ -418,11 +420,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     // Computed a moment after zapping so fast channel changes cost nothing.
     val liveSwitch = cur.live && cur.archive == null && PlaybackPrefs.autoFallback && PlaybackPrefs.liveFallback
     // T-532: liveOwn = addresses of the viewer's own fallback channels (in their order), empty with the switch off
-    val liveSources by produceState(emptyList<Variant>() to emptyList<String>(), cur.itemId, cur.live, liveAll, liveSwitch, LiveFallbacks.version) {
-        value = emptyList<Variant>() to emptyList()
+    val liveSources by produceState(LiveSources(), cur.itemId, cur.live, liveAll, liveSwitch, LiveFallbacks.version) {
+        value = LiveSources()
         if (!cur.live || liveAll.isEmpty()) return@produceState
         kotlinx.coroutines.delay(800)
-        val me = liveAll.firstOrNull { it.id == cur.itemId } ?: return@produceState
+        val me = liveAll.firstOrNull { it.id == cur.itemId }
+        if (me == null) { value = LiveSources(ready = true); return@produceState }
         val ownIds = if (liveSwitch) LiveFallbacks.of(ctx, me.id) else emptyList()
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             val same = LiveBundleLogic.qualities(me, liveAll)
@@ -433,10 +436,10 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             // A chosen channel that is no longer in the list is skipped
             val own = ownIds.mapNotNull { id -> liveAll.firstOrNull { it.id == id } }
             val extra = own.filter { o -> variants.none { it.url == o.url } }.map { Variant(it.url, it.title, it.quality, it.lang) }
-            (variants + extra) to own.map { it.url }
+            LiveSources(variants + extra, own.map { it.url }, variants, ready = true)
         }
     }
-    val liveAlts by remember { derivedStateOf { liveSources.first } }
+    val liveAlts by remember { derivedStateOf { liveSources.all } }
 
     /** Further sources of the running title: for a movie from the playlist, for series the sources of the episode. */
     fun currentAlts(): List<Variant> = when {
@@ -451,7 +454,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
     /** T-489: buttons of the message box when nothing more happens by itself. */
     fun stuckChoices() = when {
-        noPicture != null -> PlayerRecoveryLogic.pictureChoices(currentAlts().size)
+        noPicture != null -> PlayerRecoveryLogic.pictureChoices(currentAlts().size, cur.live && zapSrc.any { it.id == lastChId })
         noSound != null -> PlayerRecoveryLogic.soundChoices()
         else -> PlayerRecoveryLogic.choices(cur.live, currentAlts().size, zapSrc.any { it.id == lastChId },
             format = cur.archive == null && msg?.let { HelpLinkLogic.forPlayer(it, failed)?.code } == "format")   // T-664
@@ -470,8 +473,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         // T-222: live channels only with "Live TV: other quality on stutter" (PlaybackPrefs.liveFallback), never archive shows
         if (!PlaybackTuningLogic.mayFallback(PlaybackPrefs.autoFallback, PlaybackPrefs.liveFallback, cur.live, cur.archive != null)) return false
         // T-532: read from the state, not from the values captured when the player listeners were set up
-        val alts = if (cur.live) liveSources.first else currentAlts()
-        val ownUrls = if (cur.live) liveSources.second else emptyList()
+        val alts = if (cur.live) liveSources.all else currentAlts()
+        val ownUrls = if (cur.live) liveSources.own else emptyList()
         if (alts.size < 2) return false
         triedUrls.add(cur.url)
         val curI = alts.indexOfFirst { it.url == cur.url }.coerceAtLeast(0)
@@ -521,10 +524,32 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         return true
     }
 
+    /**
+     * T-666: another version of the channel that plays, because its picture shows [nothing] or is too heavy. Remembered until the app is closed.
+     * Only versions of this very channel, never an own fallback channel. true = switched.
+     */
+    fun otherLive(nothing: Boolean): Boolean {
+        if (!cur.live || cur.archive != null || !PlaybackPrefs.autoFallback || byHand[0] == cur.url) return false
+        val same = liveSources.same
+        val f = player.videoFormat
+        val limit = PlaybackPrefs.liveLimit(ctx)
+        val t = (if (nothing) LiveVersionLogic.other(same, cur.url, triedUrls, limit)
+            else LiveVersionLogic.lighter(same, cur.url, triedUrls, f?.width ?: 0, f?.height ?: 0, limit)) ?: return false
+        val from = same.firstOrNull { it.url == cur.url }
+        if (!nothing && from != null && LiveVersionLogic.rank(from) >= 7 && LiveVersionLogic.rank(t) < 7) PlaybackPrefs.note4kTrouble(ctx)
+        triedUrls.add(cur.url); tookVersion.add(t.url)
+        PictureMemory.app.playInstead(cur.itemId, cur.url, t.url)
+        stalls = emptyList()
+        cur = cur.copy(url = t.url, startMs = 0L, note = null)
+        notice = (if (nothing) NOT_PLAYABLE else "Ruckelt") + " – wechsle auf " + (t.quality ?: "andere Quelle")
+        return true
+    }
+
     /** T-654: a picture that cannot be shown and has no other version: the title is held with a message. */
     fun holdPicture(mime: String?) {
-        noPicture = NoPictureLogic.text(mime, false)
+        noPicture = NoPictureLogic.text(mime, cur.live)
         player.pause()
+        if (cur.live) player.stop()   // T-666: a held channel gives its connection back
         playing = false   // held before it ever played: the player reports no change
         notice = null     // it would lie over the message
         msg = noPicture; stuck = true
@@ -536,14 +561,18 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         val url = cur.url
         val label = curQuality()
         fun note(what: String) = Diag.note(NoPictureLogic.hangLine(f?.sampleMimeType, f?.width ?: 0, f?.height ?: 0, what))
-        if (byHand[0] != url && otherVersion()) {
+        if (cur.live && otherLive(nothing = true)) {   // T-666
+            msg = null; stuck = false
+            note("another version is played")
+        } else if (byHand[0] != url && otherVersion()) {
             PictureMemory.app.failed(cur.itemId, url, label)
             msg = null; stuck = false
             note("another version is played")
         } else if (hungTried.add(url)) {
             note("opened anew")
             signBegins(loadSign.wait)
-            reconnectStalled(player)
+            if (cur.live) { LiveTimeshift.stop(); player.stop(); player.clearMediaItems(); openTick++ }   // T-666
+            else reconnectStalled(player)
         } else {
             note("held")
             hungHeld[0] = true
@@ -579,11 +608,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 NoPictureLogic.tenBit(f.codecs, f.colorInfo?.lumaBitdepth ?: 0)) deepPicture(f)   // T-663
             return
         }
+        if (cur.live && cur.archive == null && !liveSources.ready && liveAll.isNotEmpty()) return   // T-666: again when the versions are known
         val url = cur.url
         fun note(other: Boolean) = Diag.note(NoPictureLogic.line(v, f?.sampleMimeType, f?.width ?: 0, f?.height ?: 0, other))
         if (channel) {
             pictureTold.add(url)
-            val other = switchSource(NOT_PLAYABLE)
+            val other = otherLive(nothing = true) || switchSource(NOT_PLAYABLE)
             if (!other) notice = NoPictureLogic.text(f?.sampleMimeType, true)
             note(other)
             return
@@ -629,6 +659,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
         }
         noPicture = null; noSound = null; msg = null; stuck = false
+        if (cur.live && player.playbackState == Player.STATE_IDLE) { buffering = true; LiveTimeshift.reconnect(player) }   // T-666
         player.play()
     }
 
@@ -1121,8 +1152,21 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 val ticks = android.os.SystemClock.elapsedRealtime()   // T-663: a box corrects its time of day after the start
                 // T-654: a decoder that is much too slow shows stills while the sound runs; told once, nothing is stopped
                 val shown = player.videoDecoderCounters?.let { it.ensureUpdated(); it.renderedOutputBufferCount }
-                if (slowPicture.look(ticks, player.currentPosition, shown ?: 0, shown != null && player.isPlaying && player.playbackParameters.speed == 1f &&
-                        !cur.live && !PlayerHandover.isPreviewing(player) && cur.url !in pictureTold, player.videoFormat?.frameRate ?: 0f, player.videoDecoderCounters?.skippedOutputBufferCount ?: 0)) {
+                val vc = player.videoDecoderCounters
+                val slow = slowPicture.look(ticks, player.currentPosition, shown ?: 0, shown != null && player.isPlaying && player.playbackParameters.speed == 1f &&
+                        (!cur.live || second == null) && !PlayerHandover.isPreviewing(player) && cur.url !in pictureTold, player.videoFormat?.frameRate ?: 0f, vc?.skippedOutputBufferCount ?: 0)
+                // T-666: a channel may send few pictures itself (radio with a still), so there they must also be late
+                val late = !cur.live || (vc != null && latePictures.late(vc.droppedBufferCount, vc.totalVideoFrameProcessingOffsetUs, vc.videoFrameProcessingOffsetCount))
+                if (slowPicture.fresh && vc != null) latePictures.mark(vc.droppedBufferCount, vc.totalVideoFrameProcessingOffsetUs, vc.videoFrameProcessingOffsetCount)
+                if (slow && late && cur.live) {
+                    val mime = player.videoFormat?.sampleMimeType
+                    val f = player.videoFormat
+                    pictureTold.add(cur.url)
+                    val smaller = LiveVersionLogic.lighter(liveSources.same, cur.url, emptySet(), f?.width ?: 0, f?.height ?: 0, LiveVersionLogic.NO_LIMIT) != null
+                    val other = pictureTries[0] < 2 && otherLive(nothing = false)
+                    if (other) pictureTries[0]++ else notice = if (smaller) CHANNEL_SLOW_SMALLER else CHANNEL_SLOW
+                    Diag.note(NoPictureLogic.slowLine(mime, slowPicture.pictures, slowPicture.seconds, other))
+                } else if (slow && !cur.live) {
                     pictureTold.add(cur.url)
                     // T-663: a smaller version, once per title; the one the viewer took stays
                     val f = player.videoFormat
@@ -1133,14 +1177,15 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 // T-663: enough is loaded, but no first picture comes: not the network, so no reconnects of the same file
                 val dc = player.videoDecoderCounters
                 val ahead = player.bufferedPosition - player.currentPosition
-                if (hungPicture.look(ticks, !cur.live && cur.archive == null && !opening[0] && !pError && noPicture == null && player.playWhenReady &&
-                        player.playbackState == Player.STATE_BUFFERING && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) && NoPictureLogic.enough(ahead, player.isLoading),
+                if (hungPicture.look(ticks, cur.archive == null && !opening[0] && !pError && noPicture == null && player.playWhenReady &&
+                        player.playbackState == Player.STATE_BUFFERING && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) && NoPictureLogic.enough(ahead, player.isLoading, cur.live),
                         dc?.let { it.renderedOutputBufferCount + it.skippedOutputBufferCount + it.droppedBufferCount } ?: 0)) pictureHangs()
                 // T-543: a portal that does not answer a reconnect is a stall as well; the player itself is stopped then
                 val asking = renewal.running
                 // T-646: a movie, episode or catch-up show whose data still arrives is not stuck, however long it takes
                 // T-648: nor is a movie or an episode that waits on purpose until the provider lets it in again
-                val flowing = (dataWatch.arrived(built.traffic.total) && (!cur.live || cur.archive != null)) ||
+                // T-666: nor is a channel whose decoder has enough data and shows nothing yet: a reconnect would only start that again
+                val flowing = (dataWatch.arrived(built.traffic.total) && (!cur.live || cur.archive != null)) || (cur.live && hungPicture.watching) ||
                     (!cur.live && built.gate.waiting(nowT) != null)
                 if (flowing) quiet.alive(nowT)
                 if (player.playWhenReady && (asking || (player.playbackState == Player.STATE_BUFFERING && !pError))) {
@@ -1193,7 +1238,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 // Live: remember picture size and frame rate per channel (shown in the channel list)
                 val lf = player.videoFormat
                 // T-532: the picture of an own fallback channel says nothing about this channel
-                if (cur.url !in liveSources.second) LiveQuality.put(ctx, cur.itemId, qualityName(maxOf(hh, w * 9 / 16)), if (lf != null && lf.frameRate > 0) Math.round(lf.frameRate) else 0)
+                if (cur.url !in liveSources.own && cur.url !in tookVersion) LiveQuality.put(ctx, cur.itemId, qualityName(maxOf(hh, w * 9 / 16)), if (lf != null && lf.frameRate > 0) Math.round(lf.frameRate) else 0)
                 return
             }
             val q = qualityName(maxOf(hh, w * 9 / 16))
@@ -1495,7 +1540,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     val failed = player.playerError != null
                     // T-157: the decoder was released in the background: prepare again (live: like after a network error)
                     val back = BackgroundReleaseLogic.onResume(released, cur.live, cur.archive != null)
-                    if (back != BackgroundReleaseLogic.Resume.NONE) {
+                    if (back != BackgroundReleaseLogic.Resume.NONE && !(cur.live && noPicture != null)) {   // T-666: a held channel stays held
                         released = false; retries = 0
                         Diag.note(BackgroundReleaseLogic.resumeNote(back))
                         reconnect(1, LiveRecoverLogic.Fault.STOPPED) { if (back == BackgroundReleaseLogic.Resume.RECONNECT_LIVE) LiveTimeshift.reconnect(player) else player.prepare() }
@@ -1576,6 +1621,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         if (hungHeld[1]) {
             hungHeld[1] = false
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).build()
+        }
+        // T-666: a version of this channel that was too heavy or showed nothing: the one that worked at once
+        if (cur.live && cur.archive == null && PlaybackPrefs.autoFallback && byHand[0] != cur.url) PictureMemory.app.insteadOf(cur.itemId, cur.url)?.let {
+            tookVersion.add(it)
+            cur = cur.copy(url = it)
+            return@LaunchedEffect
         }
         if (!cur.live && cur.archive == null && cur.url !in triedUrls && byHand[0] != cur.url) {
             val label = curQuality()
@@ -1804,6 +1855,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         triedUrls.clear()
         applyTrackPrefs()
     }
+    LaunchedEffect(liveSources) { if (cur.live && liveSources.ready) pictureCheck() }   // T-666: the check waited for the versions
     // #146: a second picture switches tunneling off, closing it switches it on again
     LaunchedEffect(second != null, cur.live, PlaybackPrefs.tunneling) { applyTunneling() }
     LaunchedEffect(notice) { if (notice != null) { delay(5000); notice = null } }
@@ -2776,6 +2828,9 @@ private fun ScrubCard(target: () -> Long, start: () -> Long, turbo: () -> Int, m
         }
     }
 }
+
+/** The other addresses of a channel: [all] = versions and own fallback channels for the menu, [own] = addresses of the latter, [same] = versions only (T-666). */
+private class LiveSources(val all: List<Variant> = emptyList(), val own: List<String> = emptyList(), val same: List<Variant> = emptyList(), val ready: Boolean = false)
 
 /**
  * T-235 (#104, #108): reconnect a stalled movie, episode or catch-up show. prepare() does nothing unless the player is
