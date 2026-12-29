@@ -19,7 +19,6 @@ class LiveRateLogicTest {
         private val home = list[system - 1]
         var cur = home; var clock = 0L; var black = 0; val notes = ArrayList<String>()
         private val jobs = LinkedHashMap<String, Pair<Long, () -> Unit>>()
-        override fun now() = clock
         override fun current() = cur
         override fun modes() = list
         override fun ask(id: Int) { if (!follows) return; val m = if (id == 0) home else list.first { it.id == id }; if (m != cur) { black++; cur = m } }
@@ -72,9 +71,31 @@ class LiveRateLogicTest {
         assertEquals(2, b.disk.bad); assertEquals(60f, b.hz)
     }
 
-    @Test fun leavingAfterAMinuteOrTwoIsNoBadSignButTheTryIsRepeated() {
-        val b = Box(full); b.watch(50f, 110_000); b.m.closed()
-        assertEquals(0, b.disk.bad); assertFalse(b.disk.ok); assertEquals(60f, b.hz)
+    @Test fun leavingAfterHalfAMinuteIsNoBadSignButTheTryIsRepeated() {
+        val b = Box(full)
+        repeat(5) { b.watch(50f, 55_000); assertEquals(50f, b.hz); b.m.closed(); assertEquals(60f, b.hz) }
+        assertEquals(0, b.disk.bad); assertFalse(b.disk.ok)
+    }
+
+    @Test fun onlyTwoBadSignsInARowCount() {
+        val b = Box(full)
+        repeat(4) {
+            b.watch(50f, 40_000); b.m.closed(); assertEquals(1, b.disk.bad)
+            b.watch(50f, 55_000); b.m.closed(); assertEquals("a picture was seen", 0, b.disk.bad)
+        }
+        b.watch(50f, 40_000); b.m.closed(); b.watch(50f, 40_000); b.m.closed(); assertEquals(2, b.disk.bad)
+        b.watch(50f, 60_000); assertEquals(60f, b.hz)
+    }
+
+    @Test fun switchingTheTvOffLaterInTheTryIsNoBadSign() {
+        val b = Box(full); b.watch(50f, 60_000); b.restart(); b.watch(50f, 30_000)
+        assertEquals(0, b.disk.bad); assertEquals(50f, b.hz)
+    }
+
+    @Test fun zappingToA60HzChannelDuringTheTryIsNoBadSign() {
+        val b = Box(full); b.watch(50f, 25_000); assertEquals(50f, b.hz)
+        b.watch(60f, 10_000); assertEquals(60f, b.hz); assertEquals(0, b.disk.bad); assertFalse(b.disk.trial)
+        b.m.closed(); assertEquals(0, b.disk.bad)
     }
 
     @Test fun zappingDuringTheTryDoesNotEndIt() {

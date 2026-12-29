@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Smoother Live TV: "Match frame rate" has the new value "Automatic", now the default. Where the TV offers 50 Hz, channels with 25 or 50 pictures a second play at 50 Hz by themselves. The picture goes black
-  for a moment once, not at every channel; films, series and other apps keep their usual mode. The first change comes after 20 seconds on a channel, and if you leave soon after it twice, the app stops
-  changing on this TV. "Only seamless" is the old behaviour (T-671). Not device tested.
+  for a moment once, not at every channel; films, series and other apps keep their usual mode. The first change comes after 20 seconds on a channel, and if you leave the player within 30 seconds of it twice in a row, the app stops
+  changing on this TV; zapping does not count. "Only seamless" is the old behaviour (T-671). Not device tested.
 - After a short break of the line a channel comes back sooner: the app no longer reconnects while data is arriving, and no longer waits for the larger buffer it learned for movies (T-667). Not device tested.
 - When your provider says that all connections are in use, Live TV waits calmly (3 to 30 seconds) instead of asking again at once, and says so. Quick zapping opens only the first and the last channel, and the
   old connection is closed first (T-668). A single change of channel starts 0.25 seconds later. Not device tested.

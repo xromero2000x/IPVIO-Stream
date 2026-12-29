@@ -10,7 +10,7 @@ European channels send 25 or 50 pictures a second, the boxes run at 60 Hz. The o
 
 1. "Match frame rate" has the new value "Automatic", the default for everybody whose setting was on and not "Always". For films and series it is the same as "Only seamless".
 2. `LiveRateMachine` (pure logic) and `LiveRate` (Android side): when the display offers 50 Hz in the size it shows, a channel or catch-up with 25 or 50 pictures gets it as the display mode of the window, on every Android version. It stays between channels and in the menus. A film, a series, leaving the app, or 5 s of a channel with 30 or 60 pictures give the usual mode back.
-3. The first change per display is a trial: after 20 s on one channel. Leaving within 60 s, or the end of the app in that time, is a bad sign; two of them end it for this display. After 3 minutes it counts as good. An unfinished trial always gives the mode back when the player closes.
+3. The first change per display is a trial: after 20 s on one channel. Leaving the player within 30 s, or the end of the app in that time, is a bad sign; two of them in a row end it for this display. Whoever stays longer has seen a picture: the count starts again. Zapping inside the player never counts. After 3 minutes it counts as good. An unfinished trial always gives the mode back when the player closes.
 4. Known and good: the change comes when the channel begins to load.
 5. A device that does not follow within 4 s is asked twice, then no more.
 6. For 6 s after a change the first error of the sound output does not count for T-655, and slow pictures do not count for T-654, T-663 and T-666.
@@ -20,7 +20,9 @@ European channels send 25 or 50 pictures a second, the boxes run at 60 Hz. The o
 
 ## Changed after the plan was shown
 
-The plan counted every channel left within 20 s after the first change. Looking through channels would then have switched the function off for good. So the first change waits until somebody stays on a channel, and the time for a bad sign is 60 s.
+The plan counted every channel left within 20 s after the first change. Looking through channels would then have switched the function off for good. So the first change waits until somebody stays on a channel, and the time for a bad sign was 60 s.
+
+Changed on the owner's order after the merge: 30 s instead of 60 s, and only two bad signs in a row. Opening channels from the list and going back after 20 to 80 seconds, twice on any two days, had switched the function off for good. Limit: a viewer who waits longer than 30 s in front of a black TV is not counted, and the app tries again the next time.
 
 **Affected files:** `LiveRateLogic.kt`, `LiveRate.kt`, `DictT671.kt` (new), `FrameRateModeLogic.kt`, `DisplayRate.kt`, `FrameRateProbe.kt`, `Playback.kt`, `PlaybackSummary.kt`, `PlayerBuild.kt`, `PlayerHandover.kt`, `PlayerScreen.kt`, `MainActivity.kt`, `SettingsHub.kt`, `SettingsReset.kt`, `Lang.kt`.
 
@@ -34,3 +36,5 @@ channel loads; a device that does not follow gets its mode back after 4 s; "neve
 covered by the unit tests.
 
 **Acceptance criteria and device steps:** B-989, T543. **Status:** done, not device tested.
+
+After this change: 4,968 unit tests, 0 failed, 3 skipped; debug and bench builds green; all check scripts clean. Not device tested.

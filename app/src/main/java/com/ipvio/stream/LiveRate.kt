@@ -25,7 +25,6 @@ object LiveRate {
     private val machine = LiveRateMachine(object : LiveRateMachine.Screen {
         private fun display() = act.get()?.window?.decorView?.display
         private fun prefs() = app!!.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        override fun now() = SystemClock.elapsedRealtime()
         override fun current() = display()?.mode?.let { DisplayRate.dMode(it) }
         override fun modes() = display()?.supportedModes?.map { DisplayRate.dMode(it) } ?: emptyList()
         override fun ask(id: Int) { act.get()?.window?.let { DisplayRate.setMode(it, id) } }
