@@ -1,6 +1,6 @@
-## UPDATE 2026-12-29 - Jumps, names, sound (T-680, T-681, T-682), branch `claude/vigilant-sagan-xy0u0z`
+## UPDATE 2026-12-29 - Jumps, names, sound (T-680, T-681, T-682)
 
-- Audit and solutions: `docs/audit/jumps-names-sound-2026-12-29.md`. Not device tested. Not merged. Next free: T-683, B-999, TESTING T553.
+- Audit and solutions: `docs/audit/jumps-names-sound-2026-12-29.md`. Not device tested. Merged into `dev` and `main`. Next free: T-683, B-999, TESTING T553.
 
 ## UPDATE 2026-12-29 - No black picture while watching (T-679)
 
