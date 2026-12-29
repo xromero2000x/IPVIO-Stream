@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Help when the picture is too heavy for the device (T-663), for movies and episodes: when only stills are shown for about 15 seconds the app takes a smaller version of the title at the same
+  place, and the next episode starts with it. When a loaded film shows no picture at all, another version is taken after about 10 seconds instead of connecting to the same file again and
+  again; without one the player says so and offers its buttons. A 10-bit picture the device does not support takes another version first. "Switch automatically on problems" must be on; a
+  version chosen in the player menu stays. Not device tested.
 - A movie, episode or channel no longer ends because the TV, the receiver or your device fails with its sound: the app decodes the sound itself and goes on at the same place (T-655). A
   receiver then gets no Dolby or DTS for this format until the app is closed. When there is no sound and no error, the audio menu has "No sound? Decode in the app", which switches on
   "Always decode in the app". That setting now also stops the compressed sound path of the device in every case. Not device tested.

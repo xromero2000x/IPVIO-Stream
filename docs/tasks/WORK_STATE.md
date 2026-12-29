@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - T-663 heavy picture, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-663-heavy-picture.md`: a smaller version when the decoder is too slow, another one when it shows nothing or does not name 10 bit. 4,915 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; `docs/testing/PictureLab.kt.txt`.
+  Not device tested, no pull request yet. All of `docs/audit/formats-plan-2026-12-29.md` is done. Next free: T-665, B-983, TESTING T537. Open: T-657, T-659.
+
 ## UPDATE 2026-12-29 - T-655 sound rescue, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-655-sound-rescue.md`: the decoder inside the app takes over when the TV or the device fails with the sound. 4,907 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; `docs/testing/RescueLab.kt.txt`.

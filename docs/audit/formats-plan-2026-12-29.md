@@ -20,6 +20,8 @@ Weak device: 0.2 s of processor time for 60 s of AC-3 5.1 on the test server; a 
 
 ## T-663 Help when the picture is too heavy (FR-05, FR-06, FR-07)
 
+**Done on 29 Dec 2026**, see `docs/tasks/T-663-heavy-picture.md` (step 2 waits 15 s instead of 10 s).
+
 | Step | What | Files |
 |---|---|---|
 | 1 | (c) Data are there, but no picture for 10 s: another version, else the message of T-654. Today the same file is connected again and again | `NoPictureLogic.kt`, `PlayerScreen.kt` |

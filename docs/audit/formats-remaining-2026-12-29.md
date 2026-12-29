@@ -1,6 +1,6 @@
 # Picture and sound formats: what is still wrong (29 Dec 2026)
 
-Ordered by the repository owner: which format errors remain after T-654 and T-656, with a solution for each, **for weak devices**. **Update:** T-660, T-661 and T-662 (FR-01, FR-02, FR-03, FR-09) and T-664 (FR-08, FR-10, FR-11) and T-655 (FR-04, FR-12) were approved and done the same day; the text below is the state before. Plan for the rest: `docs/audit/formats-plan-2026-12-29.md`. Read at `e8319196`.
+Ordered by the repository owner: which format errors remain after T-654 and T-656, with a solution for each, **for weak devices**. **Update:** T-660, T-661 and T-662 (FR-01, FR-02, FR-03, FR-09) and T-664 (FR-08, FR-10, FR-11) and T-655 (FR-04, FR-12) and T-663 (FR-05, FR-06, FR-07) were approved and done the same day; the text below is the state before. Plan for the rest: `docs/audit/formats-plan-2026-12-29.md`. Read at `e8319196`.
 Follows `formats-2026-12-29.md`. No real device and no real title of the provider: how many titles are affected is **unknown**.
 
 ## How it was checked
