@@ -541,3 +541,7 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T541 | Connection limit and calm zapping (T-668): `LiveWaitLogicTest`, `LiveRecoverLogicTest`; by hand `docs/testing/LiveLab.kt.txt`. Device steps: B-987 | exists; run with Gradle; not device tested |
 | T542 | Channels that send nothing, HLS list without an ending (T-669): `LiveWaitLogicTest`; by hand `docs/testing/LiveLab.kt.txt`. Device steps: B-988 | exists; run with Gradle; not device tested |
 | T543 | Live TV at 50 Hz (T-671): `LiveRateLogicTest` (first try, bad signs, zapping, films, 60 Hz channels, displays without 50 Hz, device that does not follow, other TV, background), `FrameRateModeLogicTest`; by hand `docs/testing/LiveLab.kt.txt`. Device steps: B-989 | exists; run with Gradle; not device tested |
+| T544 | Phone pages (T-673): `PhoneImportTest` (6 digits, requests of other pages, a foreign request is no attempt). Device steps: B-990 | exists; run with Gradle; not device tested |
+| T545 | Side menu on touch boxes (T-674): `TouchLayoutLogicTest`. Device steps: B-991 | exists; run with Gradle; not device tested |
+| T546 | ESPN addresses (T-675): `EspnLogicTest`. Device steps: B-992 | exists; run with Gradle; not device tested |
+| T547 | Trailer default (T-676): `TrailerDefaultLogicTest`, `ResetKeepsDefaultMarkersSourceTest`, `StyleLogicTest`. Device steps: B-993 | exists; run with Gradle; not device tested |

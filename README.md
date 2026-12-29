@@ -70,7 +70,7 @@ A very simple interface for people who should not need the whole app: channels, 
 
 ### Your phone as the remote
 
-Scan a QR code on the TV with your phone (same Wi-Fi, 4-digit code from the TV). No app needed on the phone.
+Scan a QR code on the TV with your phone (same Wi-Fi, 6-digit code from the TV). No app needed on the phone.
 
 - **Quick setup:** send an M3U link, an Xtream login or a playlist file from the phone to the TV. Typing a long login is not needed.
 - **Phone search:** search movies, series, live channels and sports games, and start them on the TV. Continue watching shows your progress.
@@ -234,7 +234,7 @@ Under *Settings > API keys > MDBList lists* you can add up to 10 public MDBList 
 - **API keys** are stored only on the device. The MDBList key is encrypted on the device and is not part of backups.
 - **MDBList** (optional): with a key, the app sends title IDs and list addresses to api.mdblist.com to get ratings and list items. Without a key nothing is sent.
 - **Xtream backup servers** receive the login of their playlist. Add only addresses you trust.
-- **Phone remote** pages use plain HTTP on your local network and are protected only by a 4-digit code. Use them only on your own, trusted Wi-Fi.
+- **Phone remote** pages use plain HTTP on your local network and are protected only by a 6-digit code. Use them only on your own, trusted Wi-Fi.
 - **Cleartext traffic** is allowed in the app, because many IPTV providers serve their streams over plain HTTP.
 - **VPN** (*Settings > General > VPN*, new in 1.4.8): there is no kill switch yet. If the tunnel drops, traffic continues without the VPN.
 - **Own DNS server** (*Settings > General > DNS server*): plain DNS sends the names of visited hosts unencrypted. Use an https address for encrypted lookups. The setting does not cover the video stream.

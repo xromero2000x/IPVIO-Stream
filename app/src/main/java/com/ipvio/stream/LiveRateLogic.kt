@@ -9,12 +9,12 @@ import com.ipvio.stream.FrameRateModeLogic.DMode
  * now, the app takes it for Live TV, once, and keeps it between channels and in the menus. Films and series get the usual mode back.
  *
  * The app can not see whether a TV stays black after the change. So the first change is a trial: it comes when a channel has been watched for a while, and
- * leaving that channel soon after it counts as a bad sign. Two bad signs end it for this display for good.
+ * leaving the player within [LiveRateLogic.SUSPECT_MS] counts as a bad sign. Two bad signs in a row end it for this display for good; a viewer who stays
+ * longer has seen a picture, and the count starts again.
  */
 class LiveRateMachine(private val s: Screen) {
     /** What the machine needs from the device. */
     interface Screen {
-        fun now(): Long
         fun current(): DMode?
         fun modes(): List<DMode>
         /** The mode the window asks for, 0 = none. */
@@ -28,13 +28,14 @@ class LiveRateMachine(private val s: Screen) {
     }
 
     /**
-     * What is known about the display [tv] ([LiveRateLogic.tv]): [ok] = 50 Hz was watched for a while, [bad] = trials that ended badly, [missed] = requests
-     * the device did not follow, [trial] = a trial runs (still set at the next start: the app ended in it), [europe] = the last channel had 25 or 50 pictures.
+     * What is known about the display [tv] ([LiveRateLogic.tv]): [ok] = 50 Hz was watched for a while, [bad] = trials in a row that ended badly, [missed] = requests
+     * the device did not follow, [trial] = a trial has just begun (still set at the next start: the app ended in it), [europe] = the last channel had 25 or 50 pictures.
      */
     data class Known(val tv: Int = 0, val ok: Boolean = false, val bad: Int = 0, val missed: Int = 0, val trial: Boolean = false, val europe: Boolean = false)
 
     private var known: Known? = null
-    private var trialAt = 0L
+    /** The first change is not confirmed yet ([SURE]); [Known.trial] is only set in its first [LiveRateLogic.SUSPECT_MS]. */
+    private var trying = false
 
     /** The app asked for 50 Hz and has not given it back. */
     var ours = false
@@ -89,18 +90,20 @@ class LiveRateMachine(private val s: Screen) {
             // Zapping past a 60 Hz channel changes nothing; staying on it does
             LiveRateLogic.Family.AMERICA -> if (ours) s.later(BACK, LiveRateLogic.BACK_MS) {
                 known?.let { put(it.copy(europe = false)) }
-                endTrial(); leave("channel with 30 or 60 pictures")
+                endTrial(left = false); leave("channel with 30 or 60 pictures")
             }
             LiveRateLogic.Family.OTHER -> {}
         }
     }
 
     private fun startTrial(id: Int) {
-        trialAt = s.now()
+        trying = true
         put(known!!.copy(trial = true))
         go(id)
+        s.later(SEEN, LiveRateLogic.SUSPECT_MS) { put(known!!.copy(trial = false, bad = 0)) }
         s.later(SURE, LiveRateLogic.SURE_MS) {
-            put(known!!.copy(ok = true, trial = false, bad = 0))
+            trying = false
+            put(known!!.copy(ok = true))
             s.note("Live TV at 50 Hz: watched for a while, stays on for this display")
         }
     }
@@ -115,26 +118,26 @@ class LiveRateMachine(private val s: Screen) {
                 if (known!!.missed > 0) put(known!!.copy(missed = 0))
                 s.note("Live TV at 50 Hz: display at ${LiveRateLogic.hz(cur)}")
             } else {
-                s.cancel(SURE)
+                trying = false; s.cancel(SEEN); s.cancel(SURE)
                 put(known!!.copy(missed = known!!.missed + 1, trial = false))
                 leave("the device did not follow")
             }
         }
     }
 
-    /** The trial ends before it was long enough. */
-    private fun endTrial() {
-        s.cancel(SURE)
+    /** The trial ends before it was long enough. [left] = the viewer left the player; zapping on to a channel with another rate is no bad sign. */
+    private fun endTrial(left: Boolean) {
+        if (!trying) return
+        trying = false; s.cancel(SEEN); s.cancel(SURE)
         val k = known ?: return
-        if (!k.trial) return
-        val soon = s.now() - trialAt < LiveRateLogic.SUSPECT_MS
-        put(k.copy(trial = false, bad = if (soon) k.bad + 1 else k.bad))
-        if (soon) s.note(LiveRateLogic.badLine(known!!.bad))
+        val bad = k.trial && left
+        put(k.copy(trial = false, bad = if (bad) k.bad + 1 else k.bad))
+        if (bad) s.note(LiveRateLogic.badLine(known!!.bad))
         leave("first try ended")
     }
 
     /** The player closes: 50 Hz stays for the menus and the next channel, but not in a trial. */
-    fun closed() { s.cancel(SETTLE); s.cancel(BACK); endTrial() }
+    fun closed() { s.cancel(SETTLE); s.cancel(BACK); endTrial(left = true) }
 
     /** The app goes to the background, or the setting was changed. */
     fun stopped() { closed(); leave("app left") }
@@ -151,18 +154,18 @@ class LiveRateMachine(private val s: Screen) {
     fun forget() { known = null; s.save(Known()) }
 
     private companion object {
-        const val SETTLE = "settle"; const val BACK = "back"; const val SURE = "sure"; const val CHECK = "check"
+        const val SETTLE = "settle"; const val BACK = "back"; const val SEEN = "seen"; const val SURE = "sure"; const val CHECK = "check"
     }
 }
 
 object LiveRateLogic {
     const val RATE = 50f
-    /** Bad signs, and requests without an effect, after which the app stops asking. */
+    /** Bad signs in a row, and requests without an effect, after which the app stops asking. */
     const val TRIES = 2
     /** A channel must have been watched this long before the first change, so that looking through channels is no trial. */
     const val SETTLE_MS = 20_000L
-    /** Leaving within this time after the first change is a bad sign. */
-    const val SUSPECT_MS = 60_000L
+    /** Leaving the player within this time after the first change is a bad sign; staying longer clears the bad signs before. */
+    const val SUSPECT_MS = 30_000L
     /** Watched this long after the first change: the picture is there. */
     const val SURE_MS = 180_000L
     /** A channel with 30 or 60 pictures gives 50 Hz back after this time. */

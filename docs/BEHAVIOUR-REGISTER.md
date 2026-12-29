@@ -296,7 +296,7 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 
 - Expected (T-085): the content modes on the phone page are English: "Live TV + movies & series", "Live TV only", "Movies & series only" (marker: `val modes = PhoneEditLogic.MODE_LABELS`).
 - Expected: the phone page also takes a Stalker portal (portal address and MAC address) and edits Stalker playlists with their own fields (28 Nov 2026).
-- Expected: "Edit with phone" appears next to "Reload active playlist" and below "Reload playlist from scratch". It shows an address and a four-digit code. On the phone the page "/edit" lists all playlists; name, address, content and backup servers can be saved with the code. Saving applies the change on the TV.
+- Expected: "Edit with phone" appears next to "Reload active playlist" and below "Reload playlist from scratch". It shows an address and a six-digit code. On the phone the page "/edit" lists all playlists; name, address, content and backup servers can be saved with the code. Saving applies the change on the TV.
 - Marker: `PillButton("Mit Handy bearbeiten", icon = AIcon.Phone) { phoneEdit = true }` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Marker: `"POST /edit/save" -> {` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
 - Test steps: Settings > Playlists: "Edit with phone", scan or type the address on the phone, enter the code: all playlists are listed. Change the name and the content of one playlist and save: the TV shows the new name after a moment. A wrong code is refused.
@@ -442,10 +442,10 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 
 ### B-041 Home: the big preview stays in every title row, smaller title, trailer on (T-103)
 
-- Expected: while the focus is in a movie or series row (also Continue watching, My list, Recently watched), the big preview shows the focused title with a smaller title (64 / 52 / 42 design points), the meta line and up to three description lines. Without TMDB pictures the provider's cover is shown. The trailer plays after 2 s unless "Trailer on the home screen" is switched off. The slideshow at the top keeps its buttons; quick tiles show no preview (Live TV row: see B-042).
+- Expected: while the focus is in a movie or series row (also Continue watching, My list, Recently watched), the big preview shows the focused title with a smaller title (64 / 52 / 42 design points), the meta line and up to three description lines. Without TMDB pictures the provider's cover is shown. The trailer plays after 2 s when "Trailer on the home screen" is on (T-676: off for new installs). The slideshow at the top keeps its buttons; quick tiles show no preview (Live TV row: see B-042).
 - Marker: `BillboardLogic.showsFor(row.key as? String, General.homeClassic)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Marker: `val tsz = BillboardLogic.titleSp(c.title.length)` in `app/src/main/java/com/ipvio/stream/Billboard.kt`
-- Marker: `trailerHome = p.getBoolean("trailer_home", true)` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Marker: `trailerHome = p.getBoolean("trailer_home", false)` in `app/src/main/java/com/ipvio/stream/General.kt`
 - Test steps: see `docs/tasks/T-103-home-preview-stage-1.md`.
 - Status: not device tested.
 
@@ -1471,7 +1471,7 @@ _Sports Hub layout changed by T-403, see B-480 to B-486; the markers below follo
 
 ### B-156 Phone page: access code dialog (no request without a code)
 
-- Expected: opening `/r` without `?code=` shows a dialog "Code from the TV:" with a 4-digit field before any request goes out. After the right code the page loads on its own. A wrong code shows "Wrong code. Enter the 4 digits shown on the TV." and asks again. Scanning the QR code (code in the address) shows no dialog. After 5 wrong tries the page says "Too many attempts. Wait one minute." The server rules are unchanged.
+- Expected: opening `/r` without `?code=` shows a dialog "Code from the TV:" with a 6-digit field before any request goes out. After the right code the page loads on its own. A wrong code shows "Wrong code. Enter the 4 digits shown on the TV." and asks again. Scanning the QR code (code in the address) shows no dialog. After 5 wrong tries the page says "Too many attempts. Wait one minute." The server rules are unchanged.
 - Marker: `function ask(wrong)` in `app/src/main/java/com/ipvio/stream/RemoteLogic.kt`
 - Marker: `return code?go():ask(false).then(go)` in `app/src/main/java/com/ipvio/stream/RemoteLogic.kt`
 - Test steps (**not device tested**): 1. Open the shown address without the code in a desktop browser: the dialog appears once. 2. Wrong code: message, dialog stays; right code: the page loads. 3. Reload in the same tab: no dialog. 4. Scan the QR code: no dialog.
@@ -1911,7 +1911,7 @@ _Switched off by T-637 (B-958); applies only while `AppUpdate.ENABLED` is true._
 
 ### B-218 Phone remote: API keys under Setup (T-219)
 
-- Expected (T-326a): on the phone remote page, the Setup tab has a row "API keys". It opens a page that asks only for the 4-digit code shown on the TV; the keys form for the TMDB, OMDb, OpenSubtitles and SubDL keys appears only after the code is typed (the code is not pre-filled from the browser). A wrong code shows "Wrong code" and no form; five wrong codes lock the page for one minute. "Send to TV" stores the keys on the TV; empty fields keep the stored key, keys the phone did not send stay as they are. The keys are never shown on the phone. Settings > API keys > "Enter on phone" works as before.
+- Expected (T-326a): on the phone remote page, the Setup tab has a row "API keys". It opens a page that asks only for the 6-digit code shown on the TV; the keys form for the TMDB, OMDb, OpenSubtitles and SubDL keys appears only after the code is typed (the code is not pre-filled from the browser). A wrong code shows "Wrong code" and no form; five wrong codes lock the page for one minute. "Send to TV" stores the keys on the TV; empty fields keep the stored key, keys the phone did not send stay as they are. The keys are never shown on the phone. Settings > API keys > "Enter on phone" works as before.
 - Marker: `s.onKeys = { keys -> main.post { appCtx?.let { Config.savePhoneKeys(it, keys) } } }` in `app/src/main/java/com/ipvio/stream/RemoteHub.kt`
 - Marker: `var ky=row(L.keys,null,null,function(){location.href='/keys'})` in `app/src/main/java/com/ipvio/stream/RemoteLogic.kt`
 - Marker: `"POST /keys/open" -> {` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
@@ -2658,7 +2658,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 ### B-293 Start-up focus: the sidebar stays closed until the first key; no focus move after it (T-285g)
 
 - Expected: at a start the sidebar does not open by itself: until the first D-pad, OK or Back key (volume, media and colour keys do not count; the OK on the start-up profile picker does not count) a focused sidebar entry stays in the closed bar, filled white, without the dark shade over the content. The first such key opens it as before. The start-up step moves the focus to "Watch now" as soon as the big picture is drawn (also the one picked from the stored covers), only until the first such key; after it nothing is moved again in this app run. Never on touch. "Always show labels" and the bar at the top are unchanged. The cached home rows wait at most 0.3 s for the stored covers, so rows, info and the big picture come in one frame.
-- Marker: `val opened = (focusIn && StartKeys.pressed && !ViewLive.active) ||` in `app/src/main/java/com/ipvio/stream/Sidebar.kt`
+- Marker: `demo || (focusIn && keyPressed && !preview && !touch)` in `app/src/main/java/com/ipvio/stream/TouchLayoutLogic.kt`
 - Marker: `if (opened && !SidebarPrefs.labels && !DevicePerf.reduceVisuals) Box(` in `app/src/main/java/com/ipvio/stream/Sidebar.kt`
 - Marker: `if (StartKeys.pressed) { HomeFlags.heroDone = true; return@LaunchedEffect }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Marker: `if (hidden || tab != 0 || touch || HomeFlags.heroDone || LastFocus.pending != null) return@LaunchedEffect` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
@@ -3432,7 +3432,7 @@ _Look superseded by B-621 (T-387: shared panel, key look, 35 percent dim); rows,
 
 ### B-379 Choose groups and languages of a new playlist on the phone (T-324)
 
-- Expected: after a playlist is added, the TV shows the content choice. On a TV a card shows "Choose on the phone" with a QR code, the address (`/choose`) and the 4-digit code, and the TV waits: it never decides on its own. The phone page opens with what the TV has chosen so far, so nothing is chosen twice. It has a search field (group name or language code), language quick filters with counts ("DE" matches as a whole word, so "DEUTSCH" is not shown for "DE"), "Select shown" and "Clear shown", one clear On/Off switch per group, a summary "x of y groups on" and one big "Done" button that stays visible. "Done" sends the choice to the TV, which loads the playlist. "Choose on the TV" closes the card and the TV's own screens work as before; the button "Choose on the phone" on both screens opens the card again. A wrong code, five failed attempts, a choice with nothing on, numbers outside the list and bodies over 256 KB are refused. Phones and tablets (touch size class) do not start the server: they choose on the device as before. The choice from Settings > Playlists > "Choose content" does not open the card by itself (the button is there).
+- Expected: after a playlist is added, the TV shows the content choice. On a TV a card shows "Choose on the phone" with a QR code, the address (`/choose`) and the 6-digit code, and the TV waits: it never decides on its own. The phone page opens with what the TV has chosen so far, so nothing is chosen twice. It has a search field (group name or language code), language quick filters with counts ("DE" matches as a whole word, so "DEUTSCH" is not shown for "DE"), "Select shown" and "Clear shown", one clear On/Off switch per group, a summary "x of y groups on" and one big "Done" button that stays visible. "Done" sends the choice to the TV, which loads the playlist. "Choose on the TV" closes the card and the TV's own screens work as before; the button "Choose on the phone" on both screens opens the card again. A wrong code, five failed attempts, a choice with nothing on, numbers outside the list and bodies over 256 KB are refused. Phones and tablets (touch size class) do not start the server: they choose on the device as before. The choice from Settings > Playlists > "Choose content" does not open the card by itself (the button is there).
 - Marker: `"GET /choose" -> {` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
 - Marker: `"POST /choose" -> {` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
 - Marker: `private fun PhoneChoiceCard(ip: String, server: PhoneImport, phoneOpen: Boolean, onClose: () -> Unit) {` in `app/src/main/java/com/ipvio/stream/ContentChoiceScreen.kt`
@@ -6919,7 +6919,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 
 ### B-989 Match frame rate: Automatic, Live TV at 50 Hz (T-671)
 
-- Expected: 1. "Match frame rate" has "Off", "Automatic" (default), "Only seamless" and "Always (short black picture)". 2. With "Automatic" on a TV or box that offers 50 Hz in the size it shows, channels and catch-up with 25 or 50 pictures play at 50 Hz: one short black picture, then no more between channels and in the menus. Films, series and leaving the app give the usual mode back. 3. The very first change comes after 20 seconds on a channel; leaving within a minute gives the old mode back, and after two such exits the app stops changing on this display. Later the change comes while the channel loads. 4. Without 50 Hz, on phones, or with frame rate changes off in the system: nothing changes. 5. The report says what the display offers, what was asked and what was reached.
+- Expected: 1. "Match frame rate" has "Off", "Automatic" (default), "Only seamless" and "Always (short black picture)". 2. With "Automatic" on a TV or box that offers 50 Hz in the size it shows, channels and catch-up with 25 or 50 pictures play at 50 Hz: one short black picture, then no more between channels and in the menus. Films, series and leaving the app give the usual mode back. 3. The very first change comes after 20 seconds on a channel; leaving the player before 3 minutes have passed gives the old mode back; two exits in a row within 30 seconds of the change end it for this display, a longer stay clears the count, zapping never counts. Later the change comes while the channel loads. 4. Without 50 Hz, on phones, or with frame rate changes off in the system: nothing changes. 5. The report says what the display offers, what was asked and what was reached.
 - Marker: `class LiveRateMachine(` in `app/src/main/java/com/ipvio/stream/LiveRateLogic.kt`
 - Marker: `if (foreground) LiveRate.opened(findActivity(ctx), cur.live || cur.archive != null)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `if (output && DisplayRate.settling() && soundFails[0] == 0)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
@@ -6928,3 +6928,34 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `fpsAuto = p.getBoolean("fps_auto", true)` in `app/src/main/java/com/ipvio/stream/Playback.kt`
 - Test steps (**not device tested**): 1. Old Xiaomi box and old Fire TV stick at 60 Hz: open a French channel and stay. After about 20 seconds the picture goes black for a moment, then a news ticker runs evenly; the TV's info display says 50 Hz. 2. Stay 4 minutes, zap through ten channels and open some from the list: no further black picture. 3. Open a film: the TV goes back once. 4. Press Home: other apps have their usual mode. 5. Open Live TV again: the change comes while the channel loads. 6. Settings > Diagnostics: lines "Live TV at 50 Hz". 7. With an amplifier and AC-3 5.1: the sound comes back after the change and the menu still names AC-3. 8. A box set to 60 Hz only: nothing happens. 9. "Only seamless": no change of the display on Android below 11.
 - Status: **not device tested**. JVM `LiveRateLogicTest`, `FrameRateModeLogicTest`; `docs/testing/LiveLab.kt.txt`.
+
+### B-990 Phone pages: code with 6 digits, requests of other web pages refused (T-673)
+
+- Expected: 1. Every phone page shows and asks for a code with 6 digits; the QR code still carries it, so scanning is enough. 2. A form or an upload that another web page makes the phone's browser send is answered with an error; nothing reaches the app and it does not count as a wrong code. 3. Five wrong codes lock the page for a minute, also when they are sent at the same time.
+- Marker: `fun foreignRequest(` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
+- Marker: `(100_000 + rnd.nextInt(900_000)).toString()` in `app/src/main/java/com/ipvio/stream/PhoneImport.kt`
+- Test steps (**not device tested**): 1. Phone remote: scan the QR code, search a title, start it. 2. Open the address by hand without the QR code: type the 6 digits. 3. Add a playlist from the phone, by address and as a file; choose the content on the phone. 4. API keys from the phone: open the page, store a key. 5. Download and restore a backup on the phone page. 6. Type five wrong codes: the page is locked for a minute.
+- Status: **not device tested**. JVM `PhoneImportTest`.
+
+### B-991 Side menu with a remote on boxes without the Android TV mark (T-674)
+
+- Expected: a box that does not call itself an Android TV gets the touch layout. There the side menu keeps its size when the cursor enters it, and every entry can be reached and opened with the remote. On TVs the menu opens as before.
+- Marker: `fun barOpens(` in `app/src/main/java/com/ipvio/stream/TouchLayoutLogic.kt`
+- Marker: `TouchLayoutLogic.barOpens(focusIn, StartKeys.pressed` in `app/src/main/java/com/ipvio/stream/Sidebar.kt`
+- Test steps (**not device tested**): 1. On such a box: Left into the menu, Down to "Settings", OK. 2. Right returns to the page. 3. On a Google TV and a Fire TV: the menu opens with its names as before.
+- Status: **not device tested**. JVM `TouchLayoutLogicTest`.
+
+### B-992 Sports Hub: the ESPN address that answers (T-675)
+
+- Expected: games, tables, teams, players, news and match details come from `site.web.api.espn.com`. "Top players" is asked for soccer only.
+- Marker: `private const val BASE = "https://site.web.api.espn.com/apis"` in `app/src/main/java/com/ipvio/stream/EspnLogic.kt`
+- Test steps (**not device tested**): 1. Sports Hub: games of today and a table appear. 2. Open a game, a team and a player. 3. League page of a soccer league: top players are listed.
+- Status: **not device tested**, the address was not asked from here. JVM `EspnLogicTest`.
+
+### B-993 Trailers are off for new installs (T-676)
+
+- Expected: after a new install "Play trailers automatically" and "Trailer on the home screen" are off; the "Trailer" button works as before. An install from before keeps both on, and every stored choice stays. "Reset all" and a new profile give "off".
+- Marker: `TrailerDefaultLogic.resolve(` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Marker: `it == TrailerDefaultLogic.DONE_KEY` in `app/src/main/java/com/ipvio/stream/General.kt`
+- Test steps (**not device tested**): 1. New install with a TMDB key: a movie page stays still, "Trailer" plays. 2. Switch both on, close the app, open it: still on. 3. Update over an older version: trailers play as before. 4. "Reset all": both off, also after another start.
+- Status: **not device tested**. JVM `TrailerDefaultLogicTest`, `ResetKeepsDefaultMarkersSourceTest`, `StyleLogicTest`.
