@@ -410,7 +410,7 @@ object RemoteHub {
                 val d = RemoteLogic.clampSkip(v.toIntOrNull() ?: 0) * 1000L
                 if (!onMain(false) {
                     val p = player
-                    if (p == null) false
+                    if (p == null || !(nowLive || p.isCurrentMediaItemSeekable)) false   // T-653: a file that cannot jump would start over
                     else {
                         val to = (p.currentPosition + d).coerceAtLeast(0)
                         val dur = p.duration
@@ -422,7 +422,7 @@ object RemoteHub {
             // T-382: the seek bar of the phone, "v" = position in seconds
             "seek" -> if (!onMain(false) {
                     val p = player
-                    val to = if (p == null || nowLive) null else RemoteNowLogic.seekMs(v.toLongOrNull(), p.duration.takeIf { it != C.TIME_UNSET } ?: 0L)
+                    val to = if (p == null || nowLive || !p.isCurrentMediaItemSeekable) null else RemoteNowLogic.seekMs(v.toLongOrNull(), p.duration.takeIf { it != C.TIME_UNSET } ?: 0L)
                     if (p != null && to != null) p.seekTo(to)
                     to != null
                 }) return idle
