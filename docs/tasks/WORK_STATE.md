@@ -1,6 +1,6 @@
-## UPDATE 2026-12-29 - No black picture while watching (T-679), branch `claude/vigilant-sagan-xy0u0z`
+## UPDATE 2026-12-29 - No black picture while watching (T-679)
 
-- The change to 50 Hz comes only when a channel opens. Not device tested. Not merged. Next free: T-680, B-996, TESTING T550.
+- The change to 50 Hz comes only when a channel opens. Not device tested. Merged into `dev` and `main`. Next free: T-680, B-996, TESTING T550.
 
 ## UPDATE 2026-12-29 - Slow line (T-678), with T-677 merged into `dev` and `main`
 
