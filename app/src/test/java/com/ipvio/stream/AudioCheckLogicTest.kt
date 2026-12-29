@@ -1,6 +1,7 @@
 package com.ipvio.stream
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,7 +41,7 @@ class AudioCheckLogicTest {
         assertEquals("AC-3", AudioCheckLogic.codec("audio/ac3"))
         assertEquals("E-AC-3", AudioCheckLogic.codec("audio/eac3"))
         assertEquals("E-AC-3", AudioCheckLogic.codec("audio/eac3-joc"))
-        assertEquals("AAC (LATM)", AudioCheckLogic.codec("audio/mp4a-latm"))
+        assertEquals("the player calls every AAC like that", "AAC", AudioCheckLogic.codec("audio/mp4a-latm"))
         assertEquals("AAC", AudioCheckLogic.codec("audio/aac"))
         assertEquals("MP2", AudioCheckLogic.codec("audio/mpeg-L2"))
         assertEquals("MP3", AudioCheckLogic.codec("audio/mpeg"))
@@ -84,5 +85,40 @@ class AudioCheckLogicTest {
         assertEquals("FFmpeg audio: available", AudioCheckLogic.ffmpegLine(true, null, null, null))
         assertEquals("FFmpeg audio: not available (ClassNotFoundException: x)", AudioCheckLogic.ffmpegLine(false, AudioCheckLogic.reasonOf("java.lang.ClassNotFoundException", "x"), null, null))
         assertEquals("FFmpeg audio: not available (unknown)", AudioCheckLogic.ffmpegLine(false, null, null, null))
+    }
+
+    // T-664: a movie or an episode without sound
+    private val OK = AudioCheckLogic.Verdict.OK
+    private val UNPLAYABLE = AudioCheckLogic.Verdict.UNPLAYABLE
+
+    @Test fun aMovieWithoutASoundTrackIsToldOnceTheFileIsKnown() {
+        assertTrue(AudioCheckLogic.titleSilent(false, 0, OK, false, ready = true))
+        assertFalse("the tracks may still come", AudioCheckLogic.titleSilent(false, 0, OK, false, ready = false))
+        assertTrue(AudioCheckLogic.titleSilent(false, 2, UNPLAYABLE, false, ready = false))
+        assertFalse(AudioCheckLogic.titleSilent(false, 1, OK, false, ready = true))
+        assertFalse("sound switched off on purpose", AudioCheckLogic.titleSilent(false, 0, OK, true, ready = true))
+    }
+
+    @Test fun aChannelKeepsItsOwnNotice() {
+        for (n in 0..2) assertFalse(AudioCheckLogic.titleSilent(true, n, UNPLAYABLE, false, ready = true))
+    }
+
+    @Test fun onlyATitleWithOtherSourcesIsHeld() {
+        assertTrue(AudioCheckLogic.holds(2, false)); assertFalse(AudioCheckLogic.holds(1, false)); assertFalse(AudioCheckLogic.holds(0, false))
+        assertFalse("Simple Mode has no list of sources", AudioCheckLogic.holds(3, true))
+    }
+
+    @Test fun theTitleTextsNameTheFormatWhenItIsKnown() {
+        assertEquals("$NO_SOUND_CODEC (DTS)", AudioCheckLogic.titleText("audio/vnd.dts"))
+        assertEquals(NO_SOUND, AudioCheckLogic.titleText(null)); assertEquals(NO_SOUND, AudioCheckLogic.titleText("audio/x-unknown"))
+        assertEquals("Sound: no sound track found", AudioCheckLogic.titleLine(null, 0, false))
+        assertEquals("Sound: no decoder for DTS, 2 track(s), another version is played", AudioCheckLogic.titleLine("audio/vnd.dts", 2, true))
+    }
+
+    @Test fun theTitleTextsExistInEveryLanguage() {
+        Lang.registerDictionaries()
+        for (key in listOf(AudioCheckLogic.titleText("audio/vnd.dts"), NO_SOUND, WITHOUT_SOUND)) for (code in I18nCore.CODES - "de")
+            assertTrue("$code $key", I18nCore.translate(key, I18nCore.CODES.indexOf(code)) != key)
+        assertEquals("This device cannot play the sound of this title (DTS)", I18nCore.translate(AudioCheckLogic.titleText("audio/vnd.dts"), 1))
     }
 }

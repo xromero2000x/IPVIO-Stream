@@ -39,7 +39,7 @@ object AudioCheckLogic {
             m.contains("eac3") || m.contains("e-ac-3") -> "E-AC-3"
             m.contains("ac3") || m.contains("ac-3") -> "AC-3"
             m.contains("ac4") -> "AC-4"
-            m.contains("mp4a-latm") -> "AAC (LATM)"
+            m.contains("unknown") -> "unknown"
             m.contains("mp4a") || m.contains("aac") -> "AAC"
             m.contains("mpeg-l2") -> "MP2"
             m.contains("mpeg-l1") -> "MP1"
@@ -53,6 +53,31 @@ object AudioCheckLogic {
             else -> m.substringAfter('/').take(16).ifBlank { "unknown" }
         }
     }
+
+    /**
+     * T-664: a movie or an episode that goes on without sound. [tracks] = number of sound tracks the reader found, [result] = [check] of them.
+     * [ready] = the player is ready, so all tracks of the file are known. Channels have their own notice ([notice]); a radio channel or a
+     * camera without sound is nothing to tell.
+     */
+    fun titleSilent(channel: Boolean, tracks: Int, result: Verdict, audioDisabled: Boolean, ready: Boolean): Boolean = when {
+        channel || audioDisabled -> false
+        tracks == 0 -> ready
+        else -> result == Verdict.UNPLAYABLE
+    }
+
+    /** T-664: what a silent title says; [mime] of its first sound track, null = it has none the reader knows. */
+    fun titleText(mime: String?): String {
+        val c = codec(mime)
+        return if (c == "unknown") NO_SOUND else "$NO_SOUND_CODEC ($c)"
+    }
+
+    /** T-664: whether a silent title is held with buttons: only when the viewer can choose another source. Simple Mode has no such list. */
+    fun holds(sources: Int, simple: Boolean): Boolean = sources > 1 && !simple
+
+    /** T-664: line for Diagnostics. */
+    fun titleLine(mime: String?, tracks: Int, other: Boolean): String =
+        "Sound: " + (if (tracks == 0) "no sound track found" else "no decoder for " + codec(mime) + ", $tracks track(s)") +
+            (if (other) ", another version is played" else "")
 
     private fun desc(t: Track): String =
         codec(t.mime) + (if (t.channels > 0) ", " + t.channels + " ch" else "") + (if (t.rate > 0) ", " + t.rate + " Hz" else "")

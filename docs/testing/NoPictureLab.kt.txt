@@ -1,0 +1,48 @@
+// Laboratory for T-654: the real player screen with real files on a device that can only decode H.264 pictures. Copy as NoPictureLab.kt into $SHOT_DIR/extra together
+// with SeekLab.kt.txt (server), then FMT_DIR=<files of docs/audit/formats-2026-12-29.md> docs/redesign/tools/shots.sh OUT.png '*NoPictureLabTest' np0 np1 np2 np3 np4 np5
+package com.ipvio.stream
+
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.view.KeyEvent
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.MediaCodecInfoBuilder
+import org.robolectric.shadows.ShadowMediaCodecList
+import java.io.File
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "de-w960dp-h540dp-land-television-xhdpi")
+class NoPictureLabTest : PlayerShotBase() {
+    private fun file(n: String) = Server(File(System.getenv("FMT_DIR"), n), true).url
+    private var last = 0
+    /** Key by key: what the player says and does. */
+    private fun watch(n: Int) {
+        val p = RemoteHub.player as? androidx.media3.exoplayer.ExoPlayer ?: return
+        val now = p.currentTracks.groups.size * 100 + p.playbackState * 10 + (if (p.playWhenReady) 1 else 0)
+        if (now != last) { last = now; println("SHOT   key $n at ${p.currentPosition}: tracks ${p.currentTracks.groups.size}, state ${p.playbackState}, plays ${p.playWhenReady}, picture ${p.videoFormat?.sampleMimeType}") }
+    }
+    private fun movie(id: String, url: String, alts: List<Variant> = emptyList()) = PlayReq("Nebel", url, id, false, 0L, alts = alts)
+
+    @Test fun shot() {
+        ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder().setName("test.avc.decoder").setCapabilities(MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
+            .setMediaFormat(MediaFormat.createVideoFormat("video/avc", 1920, 1080)).setColorFormats(intArrayOf(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible))
+            .setProfileLevels(arrayOf(MediaCodecInfo.CodecProfileLevel().apply { profile = MediaCodecInfo.CodecProfileLevel.AVCProfileHigh; level = MediaCodecInfo.CodecProfileLevel.AVCLevel51 })).build()).build())
+        seed(); beforeKey = ::watch
+        val wait = List(14) { W }; val ok = KeyEvent.KEYCODE_DPAD_CENTER
+        val hevc = file("hevc_aac.mkv"); val hevc2 = file("hevc_aac.mkv"); val avc = file("h264_aac_20.mp4")
+        fun two(a: String, b: String) = listOf(Variant(a, "A", "SD", "DE"), Variant(b, "B", "FHD", "DE"))
+        parts(false,
+            Part("np0", wait) { PlayerScreen(movie("a", hevc), emptyList(), live) {} },
+            Part("np1", wait + listOf(B, W, B, W, R)) { PlayerScreen(movie("b", hevc), emptyList(), live) {} },
+            Part("np5", wait + listOf(B, W, B, W, R, ok, W)) { PlayerScreen(movie("b", hevc), emptyList(), live) {} },
+            Part("np2", wait) { PlayerScreen(movie("c", hevc, two(hevc, hevc2)), emptyList(), live) {} },
+            Part("np3", wait) { PlayerScreen(movie("d", hevc, two(hevc, avc)), emptyList(), live) {} },
+            Part("np4", wait) { PlayerScreen(movie("e", avc), emptyList(), live) {} })
+        // the lines for Diagnostics
+        Diag::class.java.declaredFields.forEach { f -> f.isAccessible = true; val v = runCatching { f.get(Diag) }.getOrNull(); if (v is Iterable<*>) v.map { "$it" }.filter { "icture" in it || "decoder" in it }.forEach { println("SHOT diagnostics: $it") } }
+    }
+}

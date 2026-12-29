@@ -1,0 +1,122 @@
+// Laboratory for T-655, not part of the app: (1) the player engine with a TV that announces AC-3 and fails, (2) the real player screen on a device whose AC-3 decoder refuses to start.
+// Copy as RescueLab.kt into $SHOT_DIR/extra together with SeekLab.kt.txt (server). FMT_DIR = folder with ac3.mp4 (H.264, AC-3 5.1, 12 s); SEEK_OUT = results.
+// Then docs/redesign/tools/shots.sh OUT.png '*RescueLab*' rl0 rl1
+package com.ipvio.stream
+
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.os.Looper
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.media3.common.*
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.audio.*
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
+import java.nio.ByteBuffer
+import java.time.Duration
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.MediaCodecInfoBuilder
+import org.robolectric.shadows.ShadowMediaCodecList
+
+/** A TV that says it takes AC-3. [fails]: "open", "write" (after [after] us of sound) or "" (takes everything and may stay silent). */
+@androidx.media3.common.util.UnstableApi
+class TvSink(c: android.content.Context, val fails: String, val after: Long, val takes: Boolean = true) : ForwardingAudioSink(DefaultAudioSink.Builder(c).build()) {
+    var last = Long.MIN_VALUE; var first = Long.MIN_VALUE; var pieces = 0; private var mine = false; private var f: Format? = null
+    override fun supportsFormat(format: Format) = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
+    override fun getFormatSupport(format: Format) = if (format.sampleMimeType == MimeTypes.AUDIO_AC3 && takes) AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY else if (format.sampleMimeType == MimeTypes.AUDIO_RAW) AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY else AudioSink.SINK_FORMAT_UNSUPPORTED
+    override fun configure(c: AudioSink.AudioSinkConfig) { mine = true; f = c.format }
+    override fun handleBuffer(b: ByteBuffer, t: Long, n: Int): Boolean {
+        if (first == Long.MIN_VALUE) first = t
+        if (fails == "open") throw AudioSink.InitializationException("no", 0, f!!, false, null)
+        if (fails == "write" && t - first > after) throw AudioSink.WriteException(-6, f!!, false)
+        b.position(b.limit()); last = t; pieces++; return true
+    }
+    override fun getCurrentPositionUs(e: Boolean) = AudioSink.CURRENT_POSITION_NOT_SET
+    override fun hasPendingData() = last != Long.MIN_VALUE
+    override fun isEnded() = true
+    override fun play() {}; override fun pause() {}; override fun flush() { last = Long.MIN_VALUE }; override fun reset() { flush() }
+    override fun playToEndOfStream() {}; override fun handleDiscontinuity() {}
+}
+
+/** In the place of the decoder inside the app, whose native library does not run on a computer. */
+@androidx.media3.common.util.UnstableApi
+class AppDecoder(private val sink: AudioSink) : BaseRenderer(C.TRACK_TYPE_AUDIO) {
+    private val b = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL); private val h = FormatHolder(); private var last = Long.MIN_VALUE; private var end = false; var n = 0
+    override fun getName() = "FfmpegAudioRenderer"
+    override fun supportsFormat(f: Format) = RendererCapabilities.create(if (!MimeTypes.isAudio(f.sampleMimeType)) C.FORMAT_UNSUPPORTED_TYPE else if (f.sampleMimeType == MimeTypes.AUDIO_AC3 && sink.supportsFormat(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_RAW).setPcmEncoding(C.ENCODING_PCM_16BIT).setChannelCount(6).setSampleRate(48000).build())) C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_SUBTYPE)
+    override fun onPositionReset(p: Long, joining: Boolean, k: Boolean) { last = Long.MIN_VALUE; end = false }
+    override fun render(pos: Long, rt: Long) { while (!end && last < pos + 100_000) { b.clear(); when (readSource(h, b, 0)) { C.RESULT_NOTHING_READ -> return; C.RESULT_BUFFER_READ -> if (b.isEndOfStream) end = true else { last = b.timeUs; n++ } } } }
+    override fun isReady() = last != Long.MIN_VALUE
+    override fun isEnded() = end
+}
+
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [36]) @androidx.media3.common.util.UnstableApi
+class RescueLabEngineTest {
+    private fun one(name: String, fails: String, after: Long, help: Boolean, tell: Boolean = false, always: Boolean = false): String {
+        val c = RuntimeEnvironment.getApplication(); val srv = Server(File(System.getenv("FMT_DIR"), "ac3.mp4"), true); val out = StringBuilder("== $name\n")
+        val rule = SoundRescue().apply { this.always = always }; val tv = TvSink(c, fails, after); val sink = SoftAudio.output(tv, rule); val app = AppDecoder(sink)
+        val device = MediaCodecAudioRenderer(c, SoftAudio.deviceDecoders(MediaCodecSelector.DEFAULT, rule) { true }, null, null, sink)
+        val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(EatRenderer(), device, app) }).setLoadControl(Mem.loadControl(c).also { it.setOnDemand(true) })
+            .setMediaSourceFactory(DefaultMediaSourceFactory(c).setDataSourceFactory(DefaultHttpDataSource.Factory())).build()
+        var tries = 0; var fails1 = 0; val done = HashSet<String>()
+        p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) {
+            val x = e as ExoPlaybackException; val m = "audio/ac3"
+            val step = if (help) SoundRescueLogic.step(true, e.errorCode == 5002, 2_000, fails1, rule.inApp(m), m in done, true) else SoundRescueLogic.Step.USUAL
+            out.append("  error ${e.errorCode} of ${x.rendererName} at ${p.currentPosition} ms -> $step\n")
+            if (step == SoundRescueLogic.Step.RESCUE) { rule.add(m); done += m; p.prepare() } else { fails1 = 1; if (step == SoundRescueLogic.Step.GIVE_BACK) rule.remove(m); if (tries++ < 3) p.prepare() }
+        } })
+        fun until(ms: Long, ok: () -> Boolean) { val t = System.currentTimeMillis(); while (System.currentTimeMillis() - t < ms && !ok()) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(5) } }
+        p.setMediaItem(MediaItem.fromUri(srv.url)); p.seekTo(3_000); p.playWhenReady = true; p.prepare()
+        until(4_000) { p.currentPosition > 5_000 && p.playbackState == Player.STATE_READY }
+        if (tell) { out.append("  before: TV ${tv.pieces} pieces, app ${app.n}, ${srv.log.size} connections\n"); rule.add("audio/ac3"); p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setMaxAudioBitrate(Int.MAX_VALUE - 1).build(); until(1_000) { false } }
+        out.append("  end: state ${p.playbackState} at ${p.currentPosition} ms, TV ${tv.pieces} pieces, app ${app.n}, ${srv.log.size} connections\n"); p.release(); srv.ss.close(); return out.toString()
+    }
+    @Test fun engine() {
+        File(System.getenv("SEEK_OUT"), "rescue.txt").writeText(one("TV fails when opened, as before T-655", "open", 0, false) + one("TV fails when opened", "open", 0, true) +
+            one("TV fails after 1.5 s of sound", "write", 1_500_000, true) + one("silent TV, viewer uses the audio menu", "", 0, true, tell = true) + one("silent TV, Always decode in the app", "", 0, true, always = true) + one("TV works", "", 0, true))
+    }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi")
+class RescueLabScreenTest : PlayerShotBase() {
+    private fun codec(name: String, f: MediaFormat, p: Int) = ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder().setName(name).setCapabilities(MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder().setMediaFormat(f)
+        .apply { if (name.startsWith("test.avc")) setColorFormats(intArrayOf(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)) }
+        .setProfileLevels(arrayOf(MediaCodecInfo.CodecProfileLevel().apply { profile = p; level = MediaCodecInfo.CodecProfileLevel.AVCLevel51 })).build()).build())
+    private var last = ""
+    private fun watch(n: Int) {
+        val p = RemoteHub.player as? ExoPlayer ?: return
+        val now = "tracks ${p.currentTracks.groups.map { it.getTrackFormat(0).sampleMimeType + (if (it.isSelected) "" else " NOT PLAYED") }}, state ${p.playbackState}, error ${p.playerError?.errorCodeName}"
+        if (now != last) { last = now; println("SHOT   key $n at ${p.currentPosition}: $now") }
+    }
+    @Test fun shot() {
+        codec("test.avc.decoder", MediaFormat.createVideoFormat("video/avc", 1920, 1080), MediaCodecInfo.CodecProfileLevel.AVCProfileHigh); codec("test.ac3.decoder", MediaFormat.createAudioFormat("audio/ac3", 48000, 6), 1)
+        org.robolectric.shadows.ShadowMediaCodec.addDecoder("test.ac3.decoder", org.robolectric.shadows.ShadowMediaCodec.CodecConfig(4096, 4096, object : org.robolectric.shadows.ShadowMediaCodec.CodecConfig.Codec {
+            override fun process(i: ByteBuffer, o: ByteBuffer) {}
+            override fun onConfigured(f: MediaFormat?, s: android.view.Surface?, c: android.media.MediaCrypto?, flags: Int): Unit = throw IllegalArgumentException("lab: refused")
+        }))
+        seed(); beforeKey = ::watch
+        @Suppress("UNCHECKED_CAST") (SoftAudio::class.java.getDeclaredField("decodes").apply { isAccessible = true }.get(SoftAudio) as MutableMap<String, Boolean>)["audio/ac3"] = true
+        val srv = Server(File(System.getenv("FMT_DIR"), "ac3.mp4"), true); val wait = List(14) { W }
+        parts(false, Part("rl0", wait) { PlayerScreen(PlayReq("Nebel", srv.url, "a", false, 0L), emptyList(), live) {} },
+            Part("rl1", wait) {
+                val c = androidx.compose.ui.platform.LocalContext.current; val ver = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                val p = androidx.compose.runtime.remember {
+                    val sink = TvSink(c, "", 0); ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(EatRenderer(), AppDecoder(sink)) }).build().apply {
+                        setMediaItem(MediaItem.fromUri(srv.url)); prepare(); addListener(object : Player.Listener { override fun onTracksChanged(t: Tracks) { ver.intValue++ } }) }
+                }
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) { TracksPanel(p, ver.intValue, {}, androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }, androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }, {}, {}, {}, onSilent = {}) }
+            })
+        println("SHOT rule for AC-3: ${SoundRescue.app.inApp("audio/ac3")}"); SoundRescue.app.set(false)
+        Diag::class.java.declaredFields.forEach { f -> f.isAccessible = true; val v = runCatching { f.get(Diag) }.getOrNull(); if (v is Iterable<*>) v.map { "$it" }.filter { "Sound:" in it || "Playback:" in it || "FFmpeg" in it }.forEach { println("SHOT diagnostics: $it") } }
+    }
+}

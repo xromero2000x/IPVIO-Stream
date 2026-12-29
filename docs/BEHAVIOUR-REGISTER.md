@@ -2507,7 +2507,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `class TsSpliceExtractor(` in `app/src/main/java/com/ipvio/stream/TsSpliceExtractor.kt`
 - Marker: `fun map(t: Track, rawUs: Long): Long` in `app/src/main/java/com/ipvio/stream/TsSpliceLogic.kt`
 - Marker: `tsSplice.on = cur.live && cur.archive == null` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory()), tsSplice)` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(files)), tsSplice, dtsInTs)` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Test steps (**not device tested**, Fire TV and Android TV): 1. Plain `.ts` live channels, "Rewind live TV" off. Watch a channel from a provider that switches sources or restarts encoders (a Tuliprox failover group, or a stream that is restarted by hand) for an hour: at a source switch the picture keeps moving with the sound, no still picture while the sound plays; Diagnostics shows a `Live TS: timestamps jumped ...` line per jump. 2. Healthy channels for 30 minutes (SD, HD, an HEVC one, a radio-like stream with audio only, a channel with two audio languages): no `Live TS:` line, picture and lip sync as before, channel zapping as fast as before. 3. Movie, episode and catch-up show (also `.ts` files): start, seek, skip as before; no `Live TS:` line. 4. HLS channel: as before. 5. "Rewind live TV" on, pause for a minute, resume, rewind: no stutter or jump at the pause and resume. 6. Provider ends the stream (B-276): the copy continues without a `Live TS:` line at the join. 7. A recording and its replay: as before.
 - (R-18) Diagnostics gets a line for the first 3 jumps of a connection only; the rest is one line "Live TS: N more timestamp jumps smoothed over, not listed" when the connection ends or restarts. The smoothing itself is unchanged.
 - Status: not device tested. JVM test `TsSpliceLogicTest` 27/27 run with the bundled Kotlin 2.0.21 compiler and JUnit 4.13.2. `TsSpliceExtractor` and its wiring in `PlayerScreen` are not compiled here (no Android SDK; CI builds them): **unverified**. That Media3's TS reader keeps one time base after a jump, and which sample times it hands over, is taken from the reference and the Media3 sources, not measured.
@@ -3919,7 +3919,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `object AudioCheckLogic` in `app/src/main/java/com/ipvio/stream/AudioCheckLogic.kt`
 - Marker: `object SoundModeLogic` in `app/src/main/java/com/ipvio/stream/SoundModeLogic.kt`
 - Marker: `fun silentAudioCheck()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `private class NoPassthroughSink(sink: AudioSink) : ForwardingAudioSink(sink)` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `private class NoPassthroughSink(sink: AudioSink, private val rescue: SoundRescue) : ForwardingAudioSink(sink)` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
 - Marker: `var soundMode by mutableIntStateOf(SoundModeLogic.AUTO)` in `app/src/main/java/com/ipvio/stream/Playback.kt`
 - Test steps (**not device tested**): 1. Open Settings > Diagnostics after the first channel: a line "FFmpeg audio: ..." exists. 2. Play any channel for 10 s: "Audio decoder" and "Audio output" lines exist. 3. Play a channel with AC-3 sound on the TV speakers and then over HDMI/ARC: sound, or the notice plus a "Sound: no playable audio track" line. 4. Switch "Sound output" to "Always decode in the app", start the channel again: sound, and the output line says PCM. 5. Switch back to Automatic: output as in step 2. 6. Home preview still has no sound and no notice.
 - Status: **not device tested**, **not compiled**. The `ForwardingAudioSink.getFormatSupport` override and the `AnalyticsListener` audio methods were written from memory of the Media3 API (sources of 1.11.1 not reachable): unverified until the build.
@@ -5336,7 +5336,7 @@ _Since T-637 there is no "Updates" tile, page or row in About (B-958). The rest 
 - Expected: a movie or episode that buffers on after the last automatic reconnect shows "The provider has stopped sending data." with "Try again", "Other source" (only with more than one source) and "Back". Final playback errors, an unavailable archive show and a portal that gives no address show the same buttons; live channels also "Previous channel" when there is one. The focus is on "Try again"; it opens the title anew at the place reached (live: the live picture). Left and Right move between the buttons; at the two ends, and with Up and Down, the keys keep their meaning in the player. When data arrives after all, the message disappears by itself. Live channels go on reconnecting without limit. When a Stalker portal gives no address for a channel, the channel before stops. In Boomer mode there are no buttons. Since T-543 a live channel that never starts shows the buttons while the reconnects go on (B-823).
 - Marker: `PlayerRecoveryLogic.Stall.GIVE_UP -> if (!stuck) {` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `stuck && !Boomer.enabled -> stuckFocus.requestFocus()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `fun choices(live: Boolean, sources: Int, previousChannel: Boolean): List<Choice>` in `app/src/main/java/com/ipvio/stream/PlayerRecoveryLogic.kt`
+- Marker: `fun choices(live: Boolean, sources: Int, previousChannel: Boolean, format: Boolean = false): List<Choice>` in `app/src/main/java/com/ipvio/stream/PlayerRecoveryLogic.kt`
 - Test steps: 1. Movie, then cut the provider for good: after the retries the message with the buttons appears. Restore the provider, OK: the movie goes on where it was. 2. Channel that no longer exists: message with buttons, nothing plays, Back leaves. 3. Stalker portal, zap to a channel for which the portal gives no address: message, the channel before is silent. 4. Left at "Try again" on a live channel: channel list; Right at the last button: TV guide.
 - Status: steps 1 to 3 emulator tested (Android TV, mock provider, 23 Dec 2026); step 4, "Other source", "Previous channel" and a real device **not tested**.
 ### B-793 Titles found later on a portal stay in the viewer's lists (T-511)
@@ -6748,10 +6748,112 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 ### B-974 Files that cannot jump (T-653)
 
 - Expected: an AVI whose header announces an index that is missing, and an incomplete AVI, start and play (before: an error without a picture). An AVI whose index is there but not announced can jump. A good AVI is read with the same requests as before. A movie or an episode whose file cannot jump stays where it is on Left, Right, holding them, the time bar, the digits 1 to 9, "Skip intro" and the phone remote; the player says "This file does not allow jumping" (Simple Mode shows no text). Digit 0 still starts it over. "Resume" of such a title begins at 0 with a message, and the stored place stays until playback has passed it; another source or "Try again" goes on at the stored place. An incomplete file that ends early is not marked as watched. Settings > Diagnostics gets a line "AVI: ..." and "Jump: not possible in this file (avi)" without an address. Live TV and catch-up are unchanged on the TV.
-- Marker: `AviIndexExtractor.Factory(CuelessMkvExtractor.Factory())` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(files))` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `fun cannotJump() = !cur.live && cur.archive == null && readyOnce && !player.isCurrentMediaItemSeekable` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `val p = kept.toSave(cur.url, cur.startMs, now0, player.isCurrentMediaItemSeekable) ?: return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `kept.endedAt(cur.url, cur.startMs, pos)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `kept.endedAt(cur.url, cur.startMs, last)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `!(nowLive || p.isCurrentMediaItemSeekable)` in `app/src/main/java/com/ipvio/stream/RemoteHub.kt`
 - Test steps (**not device tested**, Fire TV): 1. Several episodes that are AVI files: each starts; jump to the middle. 2. Settings > Diagnostics: look for "AVI:" and "Jump: not possible". 3. For a title with such a line: Right, the time bar, digit 5: it plays on, the message appears. 4. Such a title with a stored place: "Resume", watch a minute, leave: the place is still the old one. 5. MKV and MP4: jumps and "Resume" as before.
 - Status: **not device tested**. JVM `AviIndexLogicTest`, `NoJumpLogicTest`; Media3 engine with a local server (`docs/testing/AviLab.kt.txt`).
+
+### B-975 Sound of AVI files (T-656)
+
+- Expected: AVI files with AC-3 (also 5.1 with the "extensible" header), MP3 or MP2 sound are heard from the start and after a jump, in step with the picture, however the sound is cut in the file and with or without
+  an index. When no sound frame shows up in the first part, the sound goes on as it comes. An AVI is read as an AVI also when its address does not end in ".avi". Other names of DivX, XviD and H.264 in the header are understood.
+  Diagnostics names a sound or picture format that cannot be read. MKV, MP4 and TS are read as before.
+- Marker: `fix = AviSoundLogic.look(b, n)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `a.filter(::isAvi).map` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `sounds.values.forEach { it.jumped() }` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `if (sizeAt(b, p + size) < head)` in `app/src/main/java/com/ipvio/stream/AviSoundLogic.kt`
+- Test steps (**not device tested**, Fire TV): 1. Five episodes that are AVI files: sound from the start, lips in step. 2. Jump to the middle and back: sound and lips again. 3. With a receiver: an AVI with 5.1 still arrives as Dolby. 4. An MKV and an MP4 as before.
+- Status: **not device tested**. JVM `AviSoundLogicTest`; Media3 engine and libavcodec (`docs/testing/AviSoundLab.kt.txt`).
+
+### B-976 A picture the device cannot show (T-654)
+
+- Expected: a movie or an episode whose picture has no decoder (or that has no picture the reader knows) is not played with a black screen. With "Switch automatically on problems" on, another version in the same language is taken at the same place, also a
+  larger one up to what the device shows well, AVI last; the next episode of the same series takes it at once until the app is closed. Without one the title is held and the player says "This device cannot show the picture of this title (HEVC)" with
+  "Other source" (when there is one), "External player", "Play sound only" and "Back"; Play means sound only. Nothing is stored while it is held. A channel goes on with a notice; a radio channel gets none. A decoder that shows only stills is told once
+  (B-982), nothing is stopped. Simple Mode shows its own message instead. Diagnostics gets a "Picture: ..." line and the name of the video decoder.
+- Marker: `fun pictureCheck(ready: Boolean = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `pictureCheck(ready = true)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (cur.live || cur.archive != null || noPicture != null || noSound != null) return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PictureMemory.app.knows(cur.itemId, cur.url, label) && otherVersion(opened = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (playWhenReady) { sleepExpired = false; soundOnly() }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PlayerRecoveryLogic.pictureChoices(currentAlts().size)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Fire TV): 1. A title that showed a black screen with sound: the message or another version appears. 2. Try all buttons with the remote; "External player" opens VLC when it is installed. 3. "Play sound only", leave, "Resume": the place is right. 4. Held title, "Back": it is not in "Continue
+  watching" anew. 5. A radio channel: no message. 6. Settings > Diagnostics: "Video decoder: ...". 7. A normal movie and a 4K movie as before.
+- Status: **not device tested**. JVM `NoPictureLogicTest`, `PlayerRecoveryLogicTest`; the real player screen without decoders in a test environment.
+
+### B-977 All pictures of an AVI are shown in order (T-660)
+
+- Expected: AVI films with B pictures (most XviD and DivX files, H.264) play as smoothly as other films, from the start, after a jump and in "packed" files. DTS sound in an AVI is whole. Pictures the reader cannot judge keep the time they had.
+- Marker: `AviPictureTrack(t, picture)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `if (packed && size <= Mpeg4Logic.EMPTY && first != B && order.owed)` in `app/src/main/java/com/ipvio/stream/AviPictureTrack.kt`
+- Marker: `AviSoundLogic.Sound.DTS -> if (int(b, at) == DTS_MARK)` in `app/src/main/java/com/ipvio/stream/AviSoundTrack.kt`
+- Test steps (**not device tested**, Fire TV): 1. An AVI episode with a moving camera: as smooth as in VLC. 2. Jump forward and back several times: picture and sound go on together. 3. A normal MKV and MP4 as before.
+- Status: **not device tested**. JVM `PictureOrderLogicTest`, `AviSoundLogicTest`; `docs/testing/OrderLab.kt.txt` with `order-check.py`.
+
+### B-978 MKV films made from an AVI have a picture (T-662)
+
+- Expected: an MKV whose picture is XviD, DivX or MPEG-4 in the way of an AVI is played by the MPEG-4 decoder of the device. Without a decoder the message of B-976 names the format. Other MKV files are not changed.
+- Marker: `pictures.track(output, id, type)` in `app/src/main/java/com/ipvio/stream/CuelessMkvExtractor.kt`
+- Marker: `format.sampleMimeType == MimeTypes.VIDEO_UNKNOWN || format.sampleMimeType == MimeTypes.VIDEO_DIVX` in `app/src/main/java/com/ipvio/stream/MkvPictures.kt`
+- Test steps (**not device tested**, Fire TV): 1. An older MKV that showed "This device cannot show the picture of this title": it plays, or the message names the format. 2. Jump in it. 3. A normal MKV with subtitles as before.
+- Status: **not device tested**. JVM `MkvPictureLogicTest`.
+
+### B-979 AVI files over 1 GB play to their end (T-661)
+
+- Expected: an AVI in several parts plays from the first to the last part without a break and can jump everywhere, also with "Resume". A film whose data end more than a minute and 5 % before the announced end stops there at once, without a still picture for the rest; it is not marked
+  as watched, and the place reached is stored.
+- Marker: `AviPartsReader(it, tracks, length, note)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `NoJumpLogic.cutShort(last / 1000, m.durationUs / 1000)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `kept.length(cur.url, cur.startMs, w.uid, w.durationMs)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `kept.fullOf(cur.url, cur.startMs, player.duration.coerceAtLeast(0L))` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Fire TV): 1. A long AVI film (over 1 GB): jump near its end, picture and sound are there and together. 2. Leave there and "Resume". 3. Let it end: marked as watched. 4. Series on AVI: the next episode starts at the end as before.
+- Status: **not device tested**. JVM `AviPartsLogicTest`, `NoJumpLogicTest`; `docs/testing/EndLab.kt.txt`, `docs/testing/OrderLab.kt.txt`.
+
+### B-980 A movie without sound or in an unreadable format is told clearly (T-664)
+
+- Expected: a movie or an episode without sound the player can play is told once. With "Switch automatically on problems" on, another version is taken at the same place first, at most two. Then the title is held with "Other source", "External player", "Play without sound" and "Back" when it
+  has other sources, else a notice says "No readable sound was found in this title" or "This device cannot play the sound of this title (DTS)" while it plays. Play means without sound. Nothing is stored while it is held. A movie or an episode the player cannot read (old FLV and MPG) also offers
+  "External player". DTS sound in TS files of movies and episodes is played. Channels and catch-up keep their texts and read TS as before.
+- Marker: `fun soundCheck(ready: Boolean = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (cur.url == opened) soundCheck(ready = true)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `noSound != null -> PlayerRecoveryLogic.soundChoices()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `format = cur.archive == null && msg?.let` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `tsSplice.title = !cur.live && cur.archive == null` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (tsSplice.title) DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS else 0` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `if (since.at(at) < SILENT_BYTES) return` in `app/src/main/java/com/ipvio/stream/TsSpliceExtractor.kt`
+- Test steps (**not device tested**, Fire TV): 1. A movie that was silent: a message, another version or its sound. 2. Try all buttons of the box with the remote. 3. An old FLV or MPG that does not open: "External player" opens VLC when it is installed. 4. A normal movie and an episode with AC-3 and AAC: no message.
+  5. Live TV: zap through ten channels and play a catch-up show, sound as before.
+- Status: **not device tested**. JVM `AudioCheckLogicTest`, `PlayerRecoveryLogicTest`, `TsSpliceLogicTest`; `docs/testing/SoundLab.kt.txt`.
+
+### B-981 The app decodes the sound itself when the TV or the device fails (T-655)
+
+- Expected: when the TV, the receiver or the decoder of the device reports an error with the sound, the title or channel goes on at the same place with the decoder inside the app and says "Sound error – the app now decodes the sound itself". This holds for the sound format until the app is closed. Sound that had
+  played for 30 seconds, or breaks for the first time, gets the ordinary retry first, so a receiver that was switched off keeps Dolby. If the app fails too, the rules from before apply. For silence without an error the audio menu has "No sound? Decode in the app" (AC-3, E-AC-3, DTS, TrueHD; only with "Sound
+  output" on Automatic): the sound changes at once and "Always decode in the app" is switched on in the settings.
+- Marker: `if (soundRescue(e, liveNow, readyBefore)) return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `onSilent = remember(tracksVer, PlaybackPrefs.soundMode)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `setMediaCodecSelector(deviceDecoders(MediaCodecSelector.DEFAULT))` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `override fun supportsFormat(format: Format): Boolean = !blocked(format)` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `SoundRescue.app.set(SoundModeLogic.blockPassthrough(v))` in `app/src/main/java/com/ipvio/stream/Playback.kt`
+- Test steps (**not device tested**, Fire TV): 1. A movie with AC-3 5.1 and one with DTS: sound; with a receiver still Dolby or DTS. 2. Switch the receiver off and on during the movie: sound returns, still Dolby. 3. A movie that used to end because of its sound goes on with the notice. 4. Audio menu > "No sound? Decode in the app":
+  the sound goes on without loading, the setting "Sound output" says "Always decode in the app", the line is gone from the menu. 5. Back to Automatic in the settings, start a movie: as in step 1. 6. Ten channels as before.
+- Status: **not device tested**. JVM `SoundRescueLogicTest`, `Media3ContractTest`; `docs/testing/RescueLab.kt.txt`.
+
+### B-982 Help when the picture is too heavy (T-663)
+
+- Expected (movies and episodes; the automatic changes only with "Switch automatically on problems" on): 1. The film is loaded, but no picture comes for about 10 seconds: another version in the same language at the same place; without one the title is opened anew once, then "This device cannot show the picture of this title" with its buttons.
+  "Play sound only" goes on without the picture. 2. The sound runs, but only stills are shown for about 15 seconds: a smaller version, once per title, never a larger one; without one the notice "The picture of this title is too heavy for this device". 3. The next episode, or the same title again, takes the smaller version at once until the
+  app is closed. 4. A 10-bit picture the decoder does not name: another version of at most the same size, else it plays with a notice, once per series. A version the viewer took in the player menu is never left by itself, except when nothing is shown: then it is opened anew once and the message comes. Loading, jumps, a pause and
+  a screen that is off do not count. Live TV and catch-up are as before.
+- Marker: `if (slowPicture.look(ticks, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (hungPicture.look(ticks, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `override fun onRenderedFirstFrame() { hungPicture.shown = true }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `lighterVersion(it, opened = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `byHand[0] = a.url` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `NoPictureLogic.tenBit(f.codecs, f.colorInfo?.lumaBitdepth ?: 0)) deepPicture(f)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Fire TV, a weak one): 1. A 4K movie that has an HD version and stutters badly: after about 15 seconds the notice names the smaller version and the film goes on at the same place. 2. The next episode of such a series starts with the smaller version. 3. Take 4K again in the player menu: it stays. 4. A 4K movie
+  without another version: only the notice. 5. A title that stayed on the loading sign: another version or the message. 6. Ten normal movies, jumps of several minutes, a pause of a minute: nothing changes by itself. 7. Settings > Diagnostics: "Picture: ..." lines.
+- Status: **not device tested**. JVM `NoPictureLogicTest`; `docs/testing/PictureLab.kt.txt` (real player screen).
