@@ -39,12 +39,27 @@ class LiveRateLogicTest {
         val hz get() = cur.refresh
     }
 
-    private fun good(rates: List<Float> = full) = Box(rates).also { it.watch(50f, 300_000); it.m.stopped(); it.black = 0; assertTrue(it.disk.ok) }
+    private fun good(rates: List<Float> = full) = Box(rates).also { it.watch(50f, 25_000); it.watch(50f, 300_000); it.m.stopped(); it.black = 0; assertTrue(it.disk.ok) }
 
-    @Test fun theFirstChangeComesWhenAChannelIsReallyWatched() {
+    /** A display on which a channel has been watched: the next one brings the first change. */
+    private fun seen() = Box(full).also { it.watch(50f, 25_000); assertEquals(0, it.black) }
+
+    @Test fun thePictureNeverGoesBlackWhileAChannelIsWatched() {
+        val r = java.util.Random(5)
+        for (first in listOf(Box(full), good())) repeat(300) {
+            first.m.opened(true)
+            val before = first.black
+            first.pass(500); first.m.rate(listOf(25f, 50f, 60f, 29.97f, 24f)[r.nextInt(5)]); first.pass(listOf(2_000L, 12_000L, 40_000L, 400_000L)[r.nextInt(4)])
+            assertEquals(before, first.black)
+            if (r.nextInt(4) == 0) first.m.closed()
+        }
+    }
+
+    @Test fun theFirstChangeComesWithTheNextChannelAfterOneThatWasWatched() {
         val b = Box(full)
-        b.watch(50f, 10_000); assertEquals(60f, b.hz)
-        b.pass(15_000); assertEquals(50f, b.hz)
+        b.watch(50f, 10_000); b.m.opened(true); assertEquals("too short", 60f, b.hz)
+        b.watch(50f, 3_600_000); assertEquals("not while it is watched", 60f, b.hz)
+        b.m.opened(true); assertEquals(50f, b.hz)
         assertFalse(b.disk.ok); assertTrue(b.disk.trial)
         b.pass(180_000); assertTrue(b.disk.ok); assertFalse(b.disk.trial)
         b.m.closed(); assertEquals("stays in the menus", 50f, b.hz)
@@ -57,49 +72,49 @@ class LiveRateLogicTest {
     }
 
     @Test fun aBlackTvIsGivenUpAfterTwoTries() {
-        val b = Box(full)
-        repeat(2) { b.watch(50f, 30_000); assertEquals(50f, b.hz); b.m.closed(); assertEquals("the picture is back at once", 60f, b.hz) }
+        val b = seen()
+        repeat(2) { b.watch(50f, 20_000); assertEquals(50f, b.hz); b.m.closed(); assertEquals("the picture is back at once", 60f, b.hz) }
         assertEquals(2, b.disk.bad); b.black = 0
         repeat(5) { b.watch(50f, 100_000); b.m.closed(); b.restart() }
         assertEquals(0, b.black)
     }
 
     @Test fun pullingThePlugDuringTheTryIsABadSign() {
-        val b = Box(full); b.watch(50f, 30_000); assertTrue(b.disk.trial)
-        b.restart(); b.watch(50f, 1_000); assertEquals(1, b.disk.bad); assertFalse(b.disk.trial)
+        val b = seen(); b.watch(50f, 20_000); assertTrue(b.disk.trial)
+        b.restart(); b.watch(50f, 1_000); assertEquals(1, b.disk.bad)
         b.pass(25_000); b.restart(); b.watch(50f, 60_000)
         assertEquals(2, b.disk.bad); assertEquals(60f, b.hz)
     }
 
     @Test fun leavingAfterHalfAMinuteIsNoBadSignButTheTryIsRepeated() {
-        val b = Box(full)
+        val b = seen()
         repeat(5) { b.watch(50f, 55_000); assertEquals(50f, b.hz); b.m.closed(); assertEquals(60f, b.hz) }
         assertEquals(0, b.disk.bad); assertFalse(b.disk.ok)
     }
 
     @Test fun onlyTwoBadSignsInARowCount() {
-        val b = Box(full)
+        val b = seen()
         repeat(4) {
-            b.watch(50f, 40_000); b.m.closed(); assertEquals(1, b.disk.bad)
+            b.watch(50f, 20_000); b.m.closed(); assertEquals(1, b.disk.bad)
             b.watch(50f, 55_000); b.m.closed(); assertEquals("a picture was seen", 0, b.disk.bad)
         }
-        b.watch(50f, 40_000); b.m.closed(); b.watch(50f, 40_000); b.m.closed(); assertEquals(2, b.disk.bad)
+        b.watch(50f, 20_000); b.m.closed(); b.watch(50f, 20_000); b.m.closed(); assertEquals(2, b.disk.bad)
         b.watch(50f, 60_000); assertEquals(60f, b.hz)
     }
 
     @Test fun switchingTheTvOffLaterInTheTryIsNoBadSign() {
-        val b = Box(full); b.watch(50f, 60_000); b.restart(); b.watch(50f, 30_000)
+        val b = seen(); b.watch(50f, 60_000); b.restart(); b.watch(50f, 30_000)
         assertEquals(0, b.disk.bad); assertEquals(50f, b.hz)
     }
 
     @Test fun zappingToA60HzChannelDuringTheTryIsNoBadSign() {
-        val b = Box(full); b.watch(50f, 25_000); assertEquals(50f, b.hz)
-        b.watch(60f, 10_000); assertEquals(60f, b.hz); assertEquals(0, b.disk.bad); assertFalse(b.disk.trial)
+        val b = seen(); b.watch(50f, 5_000); assertEquals(50f, b.hz)
+        b.watch(60f, 10_000); assertEquals(50f, b.hz); b.m.opened(true); assertEquals(60f, b.hz); assertEquals(0, b.disk.bad); assertFalse(b.disk.trial)
         b.m.closed(); assertEquals(0, b.disk.bad)
     }
 
     @Test fun zappingDuringTheTryDoesNotEndIt() {
-        val b = Box(full); b.watch(50f, 30_000)
+        val b = seen(); b.watch(50f, 30_000)
         repeat(20) { b.watch(25f, 10_000) }
         assertTrue(b.disk.ok); assertEquals(1, b.black)
     }
@@ -121,15 +136,16 @@ class LiveRateLogicTest {
         val b = good(); b.watch(50f, 60_000); b.m.closed()
         b.m.opened(false); assertEquals(60f, b.hz)
         b.pass(60_000); assertEquals(2, b.black)
-        val fresh = Box(full); fresh.watch(50f, 30_000); fresh.m.opened(false); assertEquals(60f, fresh.hz); assertFalse(fresh.disk.trial)
+        val fresh = seen(); fresh.watch(50f, 30_000); fresh.m.opened(false); assertEquals(60f, fresh.hz); assertFalse(fresh.disk.trial)
     }
 
-    @Test fun aChannelWith60PicturesGets60HzWhenItIsWatched() {
+    @Test fun afterAChannelWith60PicturesTheNextOneGets60Hz() {
         val b = good(); b.watch(50f, 20_000)
         b.watch(59.94f, 3_000); b.watch(50f, 20_000); assertEquals("only passed by", 1, b.black)
-        b.watch(60f, 20_000); assertEquals(60f, b.hz)
-        b.m.closed(); b.m.opened(true); assertEquals("the next one is not guessed", 60f, b.hz)
-        b.pass(500); b.m.rate(25f); assertEquals(50f, b.hz)
+        b.watch(60f, 20_000); assertEquals("not while it is watched", 1, b.black)
+        b.m.closed(); b.m.opened(true); assertEquals(60f, b.hz)
+        b.pass(500); b.m.rate(25f); b.pass(10_000); assertEquals(60f, b.hz)
+        b.m.opened(true); assertEquals(50f, b.hz)
     }
 
     @Test fun nothingHappensWithout50HzOrWhenTheDisplayFits() {
@@ -150,12 +166,12 @@ class LiveRateLogicTest {
 
     @Test fun anotherTvStartsAnew() {
         val b = Box(full, disk = Known(LiveRateLogic.tv(Box(listOf(60f, 50f)).list), bad = 2))
-        b.watch(50f, 30_000); assertEquals(50f, b.hz); assertEquals(0, b.disk.bad)
+        b.watch(50f, 30_000); b.watch(50f, 30_000); assertEquals(50f, b.hz); assertEquals(0, b.disk.bad)
     }
 
     @Test fun choosingAutomaticAgainForgetsBadSigns() {
-        val b = Box(full); repeat(2) { b.watch(50f, 30_000); b.m.closed() }
-        b.m.forget(); b.watch(50f, 30_000); assertEquals(50f, b.hz)
+        val b = seen(); repeat(2) { b.watch(50f, 20_000); b.m.closed() }
+        assertEquals(2, b.disk.bad); b.m.forget(); b.watch(50f, 30_000); b.watch(50f, 10_000); assertEquals(50f, b.hz)
     }
 
     @Test fun backgroundAndReturn() {

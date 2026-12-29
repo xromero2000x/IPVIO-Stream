@@ -6,9 +6,9 @@ import com.ipvio.stream.FrameRateModeLogic.DMode
  * T-671: Live TV at 50 Hz by itself ("Match frame rate: Automatic"). Pure logic without Android, covered by LiveRateLogicTest; [LiveRate] is its Android side.
  *
  * European channels send 25 or 50 pictures a second, most boxes run at 60 Hz: moving pictures judder. When the display offers 50 Hz in the size it shows
- * now, the app takes it for Live TV, once, and keeps it between channels and in the menus. Films and series get the usual mode back.
+ * now, the app takes it for Live TV when a channel opens, once, and keeps it between channels and in the menus. Films and series get the usual mode back.
  *
- * The app can not see whether a TV stays black after the change. So the first change is a trial: it comes when a channel has been watched for a while, and
+ * The app can not see whether a TV stays black after the change. So the first change is a trial: it comes with the next channel after one that has been watched for a while, and
  * leaving the player within [LiveRateLogic.SUSPECT_MS] counts as a bad sign. Two bad signs in a row end it for this display for good; a viewer who stays
  * longer has seen a picture, and the count starts again.
  */
@@ -29,7 +29,7 @@ class LiveRateMachine(private val s: Screen) {
 
     /**
      * What is known about the display [tv] ([LiveRateLogic.tv]): [ok] = 50 Hz was watched for a while, [bad] = trials in a row that ended badly, [missed] = requests
-     * the device did not follow, [trial] = a trial has just begun (still set at the next start: the app ended in it), [europe] = the last channel had 25 or 50 pictures.
+     * the device did not follow, [trial] = a trial has just begun (still set at the next start: the app ended in it), [europe] = the last channel that was watched had 25 or 50 pictures.
      */
     data class Known(val tv: Int = 0, val ok: Boolean = false, val bad: Int = 0, val missed: Int = 0, val trial: Boolean = false, val europe: Boolean = false)
 
@@ -67,34 +67,35 @@ class LiveRateMachine(private val s: Screen) {
         return LiveRateLogic.fifty(cur, modes)
     }
 
-    /** Another title begins to load. [live] = a channel or its catch-up. */
+    /**
+     * Another title begins to load. [live] = a channel or its catch-up. T-679: the only moment at which a channel changes the display, so the picture
+     * never goes black while somebody watches. The channels before decide ([Known.europe]).
+     */
     fun opened(live: Boolean) {
         s.cancel(SETTLE); s.cancel(BACK)
         if (!live) { closed(); leave("film or series"); return }
-        if (ours) return
+        if (ours) {
+            if (!known!!.europe) { endTrial(left = false); leave("channel with 30 or 60 pictures") }
+            return
+        }
         val id = target() ?: return
-        // Known and good: now, while the channel still loads
-        if (known!!.ok && known!!.europe) go(id)
+        if (!known!!.europe) return
+        if (known!!.ok) go(id) else startTrial(id)
     }
 
-    /** The channel that plays has [fps] pictures a second. */
+    /** The channel that plays has [fps] pictures a second: remembered for the next one that opens. */
     fun rate(fps: Float) {
         s.cancel(SETTLE); s.cancel(BACK)
         when (LiveRateLogic.family(fps)) {
-            LiveRateLogic.Family.EUROPE -> {
-                val id = target()
-                known?.let { put(it.copy(europe = true)) }
-                if (id == null) return
-                if (known!!.ok) go(id) else s.later(SETTLE, LiveRateLogic.SETTLE_MS) { target()?.let { startTrial(it) } }
-            }
+            // On a new display only a channel that was really watched counts, so that looking through channels is no trial
+            LiveRateLogic.Family.EUROPE -> if (known(s.modes()).ok || ours) europe(true) else s.later(SETTLE, LiveRateLogic.SETTLE_MS) { europe(true) }
             // Zapping past a 60 Hz channel changes nothing; staying on it does
-            LiveRateLogic.Family.AMERICA -> if (ours) s.later(BACK, LiveRateLogic.BACK_MS) {
-                known?.let { put(it.copy(europe = false)) }
-                endTrial(left = false); leave("channel with 30 or 60 pictures")
-            }
+            LiveRateLogic.Family.AMERICA -> s.later(BACK, LiveRateLogic.BACK_MS) { europe(false) }
             LiveRateLogic.Family.OTHER -> {}
         }
     }
+
+    private fun europe(on: Boolean) = put(known(s.modes()).copy(europe = on))
 
     private fun startTrial(id: Int) {
         trying = true
@@ -162,13 +163,13 @@ object LiveRateLogic {
     const val RATE = 50f
     /** Bad signs in a row, and requests without an effect, after which the app stops asking. */
     const val TRIES = 2
-    /** A channel must have been watched this long before the first change, so that looking through channels is no trial. */
+    /** A channel must have been watched this long before the next one may bring the first change, so that looking through channels is no trial. */
     const val SETTLE_MS = 20_000L
     /** Leaving the player within this time after the first change is a bad sign; staying longer clears the bad signs before. */
     const val SUSPECT_MS = 30_000L
     /** Watched this long after the first change: the picture is there. */
     const val SURE_MS = 180_000L
-    /** A channel with 30 or 60 pictures gives 50 Hz back after this time. */
+    /** A channel with 30 or 60 pictures watched this long: the next one that opens gets the usual mode. */
     const val BACK_MS = 5_000L
     /** The device must have followed by then. */
     const val CHECK_MS = 4_000L
