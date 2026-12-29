@@ -63,6 +63,7 @@ Order, visibility and position: **Settings > Menu**. At the top right: quick set
 | Up goes to the next channel | **Settings > Live TV & guide** | off | – |
 | Genre categories in Live TV | **Settings > Live TV & guide** | on | – |
 | One row for all qualities of a channel | **Settings > Live TV & guide > Bundle channel qualities** | on | Same channel name |
+| Largest version a row opens (T-665) | **With several sources**, **Device performance** | Full HD on a weak device, otherwise the best | "Bundle channel qualities" on |
 | Favorites, own lists, sorting | Hold OK | – | – |
 | Start channel | Hold OK > **Set as start channel** | none | – |
 | Preview in the TV guide | **Settings > Live TV & guide** | off | Second connection |

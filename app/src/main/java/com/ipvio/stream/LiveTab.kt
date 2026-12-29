@@ -270,13 +270,14 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     }
     // Quality variants of one channel as a single row (not in favorites, own lists, recordings or while filling a list)
     val bundleOn = General.bundleLive && sel != FAV_CAT && sel != "REC" && curList == null && addTo == null
+    val fits = remember(PlaybackPrefs.quality, PlaybackPrefs.learnedCap, DevicePerf.mode) { PlaybackPrefs.liveLimit(ctx) }   // T-665: the row is the version that suits the device; the others are in the menu of the channel
     // T-277: a small list is bundled at once; a big one (all channels, a big genre) in the background, and until it is ready
     // the unbundled channels of the same list show. The result carries its list, so no row of the previous category stays.
-    val bundleNow = remember(IdentityKey(rawList), bundleOn) {
-        if (!bundleOn) null else if (rawList.size <= LiveBundleLogic.CACHE_MIN) LiveBundleLogic.bundle(rawList) else LiveBundleLogic.cached(rawList)
+    val bundleNow = remember(IdentityKey(rawList), bundleOn, fits) {
+        if (!bundleOn) null else if (rawList.size <= LiveBundleLogic.CACHE_MIN) LiveBundleLogic.bundle(rawList, fits) else LiveBundleLogic.cached(rawList, fits)
     }
-    val bundledFor by produceState<Pair<Any, LiveBundleLogic.Result>?>(bundleNow?.let { rawList to it }, IdentityKey(rawList), bundleOn) {
-        if (bundleOn && bundleNow == null) value = rawList to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LiveBundleLogic.bundle(rawList) }
+    val bundledFor by produceState<Pair<Any, LiveBundleLogic.Result>?>(bundleNow?.let { rawList to it }, IdentityKey(rawList), bundleOn, fits) {
+        if (bundleOn && bundleNow == null) value = rawList to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LiveBundleLogic.bundle(rawList, fits) }
     }
     val bundled = if (!bundleOn) null else bundleNow ?: ListWorkLogic.forInput(bundledFor, rawList)
     val list = bundled?.list ?: rawList

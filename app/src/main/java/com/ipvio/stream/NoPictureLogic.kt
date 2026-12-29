@@ -65,8 +65,8 @@ object NoPictureLogic {
         }
     }
 
-    /** T-663: enough of the film is here to show a picture: [aheadMs] loaded, or nothing more is being loaded. */
-    fun enough(aheadMs: Long, loading: Boolean): Boolean = aheadMs >= 5_000 || (!loading && aheadMs >= 500)
+    /** T-663: enough of the film is here to show a picture: [aheadMs] loaded, or nothing more is being loaded. T-666: a channel arrives in real time only. */
+    fun enough(aheadMs: Long, loading: Boolean, channel: Boolean = false): Boolean = aheadMs >= (if (channel) 2_000 else 5_000) || (!loading && aheadMs >= 500)
 
     fun hangLine(mime: String?, width: Int, height: Int, what: String): String =
         "Picture: the decoder shows nothing (" + format(mime).ifEmpty { "unknown" } + (if (width > 0) " ${width}x$height" else "") + "), " + what
@@ -113,12 +113,25 @@ class PictureMemory {
     private val bad = LinkedHashSet<String>()
     private val heavy = LinkedHashMap<String, Int>()
     private val told = LinkedHashSet<String>()
+    private val instead = LinkedHashMap<String, String>()
     private fun key(id: String, url: String, quality: String?) = id + "|" + NoPictureLogic.ending(url) + "|" + quality.orEmpty()
     @Synchronized fun failed(id: String, url: String, quality: String? = null) { bad += key(id, url, quality); if (bad.size > 200) bad.remove(bad.first()) }
     @Synchronized fun knows(id: String, url: String, quality: String? = null): Boolean = key(id, url, quality) in bad
     @Synchronized fun tooHeavy(id: String, quality: String?, rank: Int) { heavy[id + "|" + quality.orEmpty()] = rank; if (heavy.size > 200) heavy.remove(heavy.keys.first()) }
     /** The rank of the picture that was too heavy, or null. */
     @Synchronized fun heavyRank(id: String, quality: String?): Int? = heavy[id + "|" + quality.orEmpty()]
+    /** T-666: channel [id]: [to] is played instead of the address [url]. Never a circle. */
+    @Synchronized fun playInstead(id: String, url: String, to: String) {
+        var u: String? = to
+        while (u != null) { if (u == url) return; u = instead[id + "|" + u] }
+        instead[id + "|" + url] = to
+        if (instead.size > 200) instead.remove(instead.keys.first())
+    }
+    /** T-666: the address to play for [url] of the channel [id], or null when it is fine. */
+    @Synchronized fun insteadOf(id: String, url: String): String? {
+        var u = instead[id + "|" + url] ?: return null
+        while (true) u = instead[id + "|" + u] ?: return u
+    }
     /** True the first time only: a series is told once. */
     @Synchronized fun tell(id: String): Boolean = told.add(id).also { if (told.size > 200) told.remove(told.first()) }
 
@@ -141,14 +154,18 @@ class SlowPicture {
     var pictures = 0; private set
     var seconds = 0; private set
 
+    /** T-666: a new window begins (or began just now): the time for other counters to start with it. */
+    var fresh = false; private set
+
     fun reset() { at = 0L }
 
     /** [fps] of the film, 0 or less = unknown. True = too slow. */
     fun look(nowMs: Long, posMs: Long, shownPictures: Int, playing: Boolean, fps: Float, skippedPictures: Int = 0): Boolean {
+        fresh = false
         if (!playing) { at = 0L; return false }
         val t = nowMs - at
         val moved = posMs - pos
-        fun anew() { at = nowMs; pos = posMs; shown = shownPictures; skipped = skippedPictures }
+        fun anew() { fresh = true; at = nowMs; pos = posMs; shown = shownPictures; skipped = skippedPictures }
         val piece = nowMs - lastAt
         val inPiece = shownPictures - lastShown
         lastAt = nowMs; lastShown = shownPictures
@@ -171,6 +188,9 @@ class HungPicture {
     private var done = 0
     /** The first picture since the title opened or the viewer jumped is there. */
     @Volatile var shown = false
+
+    /** T-666: the decoder has had enough data for a while and brought nothing yet: not the network. */
+    val watching: Boolean get() = at != 0L
 
     fun reset() { at = 0L; shown = false }
 

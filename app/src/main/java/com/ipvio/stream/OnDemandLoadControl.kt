@@ -37,7 +37,9 @@ class OnDemandLoadControl(
     private val maxHeapBytes: Long = 0L,
     /** T-647: start and refill thresholds of [delegate] in ms, only to say how far a wait is. */
     private val startMs: Long = 0L,
-    private val refillMs: Long = 0L
+    private val refillMs: Long = 0L,
+    /** T-667: reserve with which a live channel goes on after a gap ([LiveRefill.refillMs]), 0 = the rule of [delegate] alone. */
+    private val liveRefillMs: Long = 0L
 ) : LoadControl {
     @Volatile private var lastPlayer: PlayerId? = null
 
@@ -133,7 +135,9 @@ class OnDemandLoadControl(
         val started = VodBufferLogic.startedFor(startedUid, uid)
         val reserve = VodBufferLogic.reserveUs(onDemand, started, parameters.playWhenReady, parameters.rebuffering, maxBufferUs)
         val allocated = if (reserve > 0L) delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong() else 0L
-        val go = if (VodBufferLogic.reserveMet(reserve, parameters.bufferedDurationUs, parameters.playbackSpeed, allocated, VodBufferLogic.byteCap(byteLimit))) {
+        val go = if (LiveRefill.enough(!onDemand && !preview, parameters.rebuffering, liveRefillMs * 1000L, parameters.bufferedDurationUs, parameters.playbackSpeed)) {
+            true   // T-667
+        } else if (VodBufferLogic.reserveMet(reserve, parameters.bufferedDurationUs, parameters.playbackSpeed, allocated, VodBufferLogic.byteCap(byteLimit))) {
             delegate.shouldStartPlayback(parameters)
         } else {
             // Reserve not buffered yet. Ask the delegate with an empty buffer: it only says yes then if its own byte limit is

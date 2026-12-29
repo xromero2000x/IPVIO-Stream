@@ -1,0 +1,203 @@
+package com.ipvio.stream
+
+import com.ipvio.stream.FrameRateModeLogic.DMode
+
+/**
+ * T-671: Live TV at 50 Hz by itself ("Match frame rate: Automatic"). Pure logic without Android, covered by LiveRateLogicTest; [LiveRate] is its Android side.
+ *
+ * European channels send 25 or 50 pictures a second, most boxes run at 60 Hz: moving pictures judder. When the display offers 50 Hz in the size it shows
+ * now, the app takes it for Live TV, once, and keeps it between channels and in the menus. Films and series get the usual mode back.
+ *
+ * The app can not see whether a TV stays black after the change. So the first change is a trial: it comes when a channel has been watched for a while, and
+ * leaving that channel soon after it counts as a bad sign. Two bad signs end it for this display for good.
+ */
+class LiveRateMachine(private val s: Screen) {
+    /** What the machine needs from the device. */
+    interface Screen {
+        fun now(): Long
+        fun current(): DMode?
+        fun modes(): List<DMode>
+        /** The mode the window asks for, 0 = none. */
+        fun ask(id: Int)
+        fun load(): Known
+        fun save(k: Known)
+        fun note(line: String)
+        /** Runs [run] in [ms]; a later call with the same [key] replaces it. */
+        fun later(key: String, ms: Long, run: () -> Unit)
+        fun cancel(key: String)
+    }
+
+    /**
+     * What is known about the display [tv] ([LiveRateLogic.tv]): [ok] = 50 Hz was watched for a while, [bad] = trials that ended badly, [missed] = requests
+     * the device did not follow, [trial] = a trial runs (still set at the next start: the app ended in it), [europe] = the last channel had 25 or 50 pictures.
+     */
+    data class Known(val tv: Int = 0, val ok: Boolean = false, val bad: Int = 0, val missed: Int = 0, val trial: Boolean = false, val europe: Boolean = false)
+
+    private var known: Known? = null
+    private var trialAt = 0L
+
+    /** The app asked for 50 Hz and has not given it back. */
+    var ours = false
+        private set
+
+    private fun put(k: Known) { if (k != known) { known = k; s.save(k) } }
+
+    /** The knowledge about the display that is there now; another TV or another box setting starts anew. */
+    private fun known(modes: List<DMode>): Known {
+        val tv = LiveRateLogic.tv(modes)
+        val first = known == null
+        var k = known ?: s.load()
+        if (k.tv != tv) k = Known(tv)
+        else if (first && k.trial) {   // the app was ended during a trial: the viewer may have pulled the plug
+            k = k.copy(trial = false, bad = k.bad + 1)
+            s.note(LiveRateLogic.badLine(k.bad))
+        }
+        put(k)
+        return k
+    }
+
+    /** The 50 Hz mode to change to, or null: not offered, not needed, or given up for this display. */
+    private fun target(): Int? {
+        if (ours) return null
+        val cur = s.current() ?: return null
+        val modes = s.modes()
+        val k = known(modes)
+        if (k.bad >= LiveRateLogic.TRIES || k.missed >= LiveRateLogic.TRIES) return null
+        return LiveRateLogic.fifty(cur, modes)
+    }
+
+    /** Another title begins to load. [live] = a channel or its catch-up. */
+    fun opened(live: Boolean) {
+        s.cancel(SETTLE); s.cancel(BACK)
+        if (!live) { closed(); leave("film or series"); return }
+        if (ours) return
+        val id = target() ?: return
+        // Known and good: now, while the channel still loads
+        if (known!!.ok && known!!.europe) go(id)
+    }
+
+    /** The channel that plays has [fps] pictures a second. */
+    fun rate(fps: Float) {
+        s.cancel(SETTLE); s.cancel(BACK)
+        when (LiveRateLogic.family(fps)) {
+            LiveRateLogic.Family.EUROPE -> {
+                val id = target()
+                known?.let { put(it.copy(europe = true)) }
+                if (id == null) return
+                if (known!!.ok) go(id) else s.later(SETTLE, LiveRateLogic.SETTLE_MS) { target()?.let { startTrial(it) } }
+            }
+            // Zapping past a 60 Hz channel changes nothing; staying on it does
+            LiveRateLogic.Family.AMERICA -> if (ours) s.later(BACK, LiveRateLogic.BACK_MS) {
+                known?.let { put(it.copy(europe = false)) }
+                endTrial(); leave("channel with 30 or 60 pictures")
+            }
+            LiveRateLogic.Family.OTHER -> {}
+        }
+    }
+
+    private fun startTrial(id: Int) {
+        trialAt = s.now()
+        put(known!!.copy(trial = true))
+        go(id)
+        s.later(SURE, LiveRateLogic.SURE_MS) {
+            put(known!!.copy(ok = true, trial = false, bad = 0))
+            s.note("Live TV at 50 Hz: watched for a while, stays on for this display")
+        }
+    }
+
+    private fun go(id: Int) {
+        ours = true
+        s.note("Live TV at 50 Hz: display at ${LiveRateLogic.hz(s.current())}, offers ${LiveRateLogic.offers(s.current(), s.modes())} Hz, asked for 50" + if (known!!.trial) ", first try" else "")
+        s.ask(id)
+        s.later(CHECK, LiveRateLogic.CHECK_MS) {
+            val cur = s.current()
+            if (cur != null && FrameRateModeLogic.multiple(cur.refresh, LiveRateLogic.RATE) > 0) {
+                if (known!!.missed > 0) put(known!!.copy(missed = 0))
+                s.note("Live TV at 50 Hz: display at ${LiveRateLogic.hz(cur)}")
+            } else {
+                s.cancel(SURE)
+                put(known!!.copy(missed = known!!.missed + 1, trial = false))
+                leave("the device did not follow")
+            }
+        }
+    }
+
+    /** The trial ends before it was long enough. */
+    private fun endTrial() {
+        s.cancel(SURE)
+        val k = known ?: return
+        if (!k.trial) return
+        val soon = s.now() - trialAt < LiveRateLogic.SUSPECT_MS
+        put(k.copy(trial = false, bad = if (soon) k.bad + 1 else k.bad))
+        if (soon) s.note(LiveRateLogic.badLine(known!!.bad))
+        leave("first try ended")
+    }
+
+    /** The player closes: 50 Hz stays for the menus and the next channel, but not in a trial. */
+    fun closed() { s.cancel(SETTLE); s.cancel(BACK); endTrial() }
+
+    /** The app goes to the background, or the setting was changed. */
+    fun stopped() { closed(); leave("app left") }
+
+    private fun leave(why: String) {
+        s.cancel(CHECK)
+        if (!ours) return
+        ours = false
+        s.ask(0)
+        s.note("Live TV at 50 Hz: given back ($why)")
+    }
+
+    /** "Automatic" was chosen in the settings: bad signs of the past do not count any more. */
+    fun forget() { known = null; s.save(Known()) }
+
+    private companion object {
+        const val SETTLE = "settle"; const val BACK = "back"; const val SURE = "sure"; const val CHECK = "check"
+    }
+}
+
+object LiveRateLogic {
+    const val RATE = 50f
+    /** Bad signs, and requests without an effect, after which the app stops asking. */
+    const val TRIES = 2
+    /** A channel must have been watched this long before the first change, so that looking through channels is no trial. */
+    const val SETTLE_MS = 20_000L
+    /** Leaving within this time after the first change is a bad sign. */
+    const val SUSPECT_MS = 60_000L
+    /** Watched this long after the first change: the picture is there. */
+    const val SURE_MS = 180_000L
+    /** A channel with 30 or 60 pictures gives 50 Hz back after this time. */
+    const val BACK_MS = 5_000L
+    /** The device must have followed by then. */
+    const val CHECK_MS = 4_000L
+
+    enum class Family { EUROPE, AMERICA, OTHER }
+
+    fun family(fps: Float): Family = when (FrameRateProbeLogic.snap(fps.toDouble())) {
+        25f, 50f -> Family.EUROPE
+        29.97f, 30f, 59.94f, 60f -> Family.AMERICA
+        else -> Family.OTHER   // 23.976 and 24 fit neither 50 nor 60 Hz
+    }
+
+    /** The 50 Hz mode of the size shown now, or null when there is none or the display fits already (50 or 100 Hz). */
+    fun fifty(current: DMode, modes: List<DMode>): Int? =
+        if (FrameRateModeLogic.multiple(current.refresh, RATE) > 0) null
+        else modes.firstOrNull { it.width == current.width && it.height == current.height && FrameRateModeLogic.multiple(it.refresh, RATE) == 1 }?.id
+
+    /** A number for the set of modes the device and its TV offer together. */
+    fun tv(modes: List<DMode>): Int =
+        modes.map { "${it.width}x${it.height}@${Math.round(it.refresh * 100)}" }.distinct().sorted().joinToString().hashCode()
+
+    /** "Automatic" on a TV or box; [systemNever] = the viewer switched the change off in the system settings (Android 12 and newer). */
+    fun allowed(mode: FrameRateModeLogic.Mode, mobile: Boolean, systemNever: Boolean): Boolean =
+        mode == FrameRateModeLogic.Mode.AUTO && !mobile && !systemNever
+
+    fun hz(m: DMode?): String = m?.let { "${it.width}x${it.height}@${number(it.refresh)}" } ?: "?"
+
+    fun offers(current: DMode?, modes: List<DMode>): String =
+        modes.filter { current != null && it.width == current.width && it.height == current.height }.map { it.refresh }.sorted().map { number(it) }.distinct().joinToString(" ")
+
+    private fun number(f: Float) = String.format(java.util.Locale.US, "%.2f", f).trimEnd('0').trimEnd('.')
+
+    fun badLine(bad: Int): String =
+        "Live TV at 50 Hz: left soon after the change ($bad of $TRIES)" + if (bad >= TRIES) ", stays off for this display" else ""
+}

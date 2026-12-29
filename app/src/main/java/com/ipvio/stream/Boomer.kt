@@ -144,14 +144,14 @@ private class BRow(val id: String, val label: String, val tiles: List<BTile>)
 
 /** Rows of the home screen: the shown areas in their order, areas without content are left out. */
 private fun buildRows(
-    d: BoomerData, favs: List<String>, hist: List<String>, watch: List<String>, entries: List<Entry>,
+    d: BoomerData, favs: List<String>, hist: List<String>, watch: List<String>, entries: List<Entry>, liveLimit: Int,
     onPlay: (Item, List<Item>) -> Unit, onVod: (Item) -> Unit, onResume: (Entry, Item) -> Unit
 ): List<BRow> = BoomerLogic.shown(BoomerLayout.order, BoomerLayout.hidden).mapNotNull { id ->
     val tiles = when (id) {
         BoomerLogic.TV -> {
             // Quality duplicates (HD/FHD/SD of the same channel) are merged unless the user picked tiles by hand
             val all = BoomerLogic.tiles(d.live, favs, hist, Boomer.custom, byId = d.liveById)
-            val ch = if (Boomer.custom.isEmpty() && General.bundleLive) LiveBundleLogic.bundle(all).list else all
+            val ch = if (Boomer.custom.isEmpty() && General.bundleLive) LiveBundleLogic.bundle(all, liveLimit).list else all
             ch.mapIndexed { i, c -> BTile("c" + c.id, c.title, c.logo, i + 1) { onPlay(c, ch) } }
         }
         BoomerLogic.RESUME -> entries.mapNotNull { e -> d.byId[e.itemId]?.takeIf { it.kind != Kind.LIVE }?.let { e to it } }.distinctBy { it.second.id }.take(20)
@@ -190,7 +190,7 @@ internal fun BoomerHome(
     val d = data
     val picked = Boomer.custom.toList() to Boomer.vod.toList()
     val rows = remember(d, favs, hist, picked, watch, entries, BoomerLayout.order, BoomerLayout.hidden, General.bundleLive, onPlay, onVod, onResume) {
-        if (d == null) emptyList() else buildRows(d, favs, hist, watch, entries, onPlay, onVod, onResume)
+        if (d == null) emptyList() else buildRows(d, favs, hist, watch, entries, PlaybackPrefs.liveLimit(ctx), onPlay, onVod, onResume)
     }
     val start = remember(rows) { BoomerLogic.startCell(rows.map { r -> r.id to r.tiles.map { it.key } }, Boomer.lastTile, hist.map { "c$it" }) }
 
