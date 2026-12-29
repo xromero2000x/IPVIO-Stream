@@ -82,9 +82,9 @@ class NoPictureLogicTest {
     // ---- T-663 ----
 
     /** [counts] = pictures shown at each look, one look every 5 seconds. */
-    private fun looks(vararg counts: Int, skipped: (Int) -> Int = { 0 }): Int {
+    private fun looks(vararg counts: Int, dropped: (Int) -> Int = { 0 }, skipped: (Int) -> Int = { 0 }): Int {
         val s = SlowPicture()
-        return counts.indices.firstOrNull { s.look(1_000 + it * 5_000L, it * 5_000L, counts[it], true, 25f, skipped(it)) } ?: -1
+        return counts.indices.firstOrNull { s.look(1_000 + it * 5_000L, it * 5_000L, counts[it], true, 25f, skipped(it), dropped(it)) } ?: -1
     }
 
     @Test
@@ -93,8 +93,8 @@ class NoPictureLogicTest {
     }
 
     @Test
-    fun aPictureThatFreezesCountsButNotTheScreenThatIsOff() {
-        assertEquals(6, looks(0, 125, 250, 375, 375, 375, 375)); assertEquals("screen off: all are skipped", -1, looks(0, 125, 250, 375, 375, 375, 375) { it * 125 })
+    fun aPictureThatStandsIsLeftToTheNewDecoder() {
+        assertEquals("T-677: it stands, it is not slow", -1, looks(0, 125, 250, 375, 375, 375, 375)); assertEquals("all come too late: slow", 6, looks(0, 125, 250, 375, 375, 375, 375, dropped = { it * 125 })); assertEquals("screen off: all are skipped", -1, looks(0, 125, 250, 375, 375, 375, 375) { it * 125 })
         assertEquals("a sound file with one still", -1, looks(1, 1, 1, 1, 1, 1, 1))
     }
 

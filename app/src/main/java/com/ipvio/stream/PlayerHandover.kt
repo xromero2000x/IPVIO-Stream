@@ -166,6 +166,7 @@ object PlayerHandover {
         }.isSuccess
         if (!reset) return false
         takenPlayers.remove(p)
+        b.videoDecoders.opens(null)   // T-677
         releaseKept("replaced")
         kept = b.withPath(PlayerHandoverLogic.PATH_NEW)
         return true

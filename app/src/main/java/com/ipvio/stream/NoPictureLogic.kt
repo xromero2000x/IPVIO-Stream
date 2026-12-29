@@ -142,6 +142,7 @@ class PictureMemory {
  * T-654: a decoder that is much too slow: the sound runs, the picture stands still most of the time. Looks at the count of shown pictures over
  * at least [WINDOW_MS] of playing without a jump or a pause. T-663: it must still be slow at the last look, because a short load of the device
  * passes. No picture at all counts only after a real film ([RAN] pictures) and when none is skipped: with the screen off they are skipped.
+ * T-677: a decoder that finished nothing at the last look is not slow, it stands: [FrozenPicture] opens it anew first.
  */
 class SlowPicture {
     private var at = 0L
@@ -150,6 +151,7 @@ class SlowPicture {
     private var skipped = 0
     private var lastAt = 0L
     private var lastShown = 0
+    private var lastDropped = 0
     /** Pictures and seconds of the last window. */
     var pictures = 0; private set
     var seconds = 0; private set
@@ -160,7 +162,7 @@ class SlowPicture {
     fun reset() { at = 0L }
 
     /** [fps] of the film, 0 or less = unknown. True = too slow. */
-    fun look(nowMs: Long, posMs: Long, shownPictures: Int, playing: Boolean, fps: Float, skippedPictures: Int = 0): Boolean {
+    fun look(nowMs: Long, posMs: Long, shownPictures: Int, playing: Boolean, fps: Float, skippedPictures: Int = 0, droppedPictures: Int = 0): Boolean {
         fresh = false
         if (!playing) { at = 0L; return false }
         val t = nowMs - at
@@ -168,7 +170,8 @@ class SlowPicture {
         fun anew() { fresh = true; at = nowMs; pos = posMs; shown = shownPictures; skipped = skippedPictures }
         val piece = nowMs - lastAt
         val inPiece = shownPictures - lastShown
-        lastAt = nowMs; lastShown = shownPictures
+        val stands = inPiece == 0 && droppedPictures == lastDropped
+        lastAt = nowMs; lastShown = shownPictures; lastDropped = droppedPictures
         if (at == 0L || shownPictures < shown || moved < t * 7 / 10 || moved > t * 13 / 10) { anew(); return false }
         if (t < WINDOW_MS) return false
         pictures = shownPictures - shown
@@ -176,7 +179,7 @@ class SlowPicture {
         val off = pictures == 0 && (shownPictures < RAN || skippedPictures > skipped)
         anew()
         val least = if (fps > 0f) minOf(8f, fps / 3) else 8f
-        return !off && pictures * 1000f / t < least && inPiece * 1000f / piece.coerceAtLeast(1) < least
+        return !off && !stands && pictures * 1000f / t < least && inPiece * 1000f / piece.coerceAtLeast(1) < least
     }
 
     companion object { const val WINDOW_MS = 14_500L; const val RAN = 48 }

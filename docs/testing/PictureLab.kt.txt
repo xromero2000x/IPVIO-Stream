@@ -57,7 +57,6 @@ abstract class PictureLab : PlayerShotBase() {
         val p = RemoteHub.player as? ExoPlayer ?: return; val c = p.videoDecoderCounters
         val now = "${p.videoFormat?.width}, state ${p.playbackState}, plays ${p.isPlaying}, error ${p.playerError?.errorCodeName}"
         if (now != last || true) { last = now; println("SHOT   key $n at ${p.currentPosition} of ${p.bufferedPosition}: $now, pictures ${c?.renderedOutputBufferCount} skipped ${c?.skippedOutputBufferCount} dropped ${c?.droppedBufferCount}") }
-        if (WeakCodec.mode == "freeze1" && n == 7) { println("SHOT restart by the test"); p.stop(); p.prepare() }
         if (twice && n == 1) { println("SHOT heavy ${PictureMemory.app.heavyRank("a", "FHD")}, connections ${servers.map { it.log.size }}; the title is opened again"); round.intValue++ }
         if (twice && n > 1) println("SHOT connections ${servers.map { it.log.size }}")
     }
@@ -98,6 +97,6 @@ class PictureLabFineTest : PictureLab() { @Test fun shot() = go("pl5", "heavy.mp
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
 class FreezeMovieTwoTest : PictureLab() { @Test fun shot() = go("fz2", "heavy.mp4", "freeze", true, List(13) { W }, quiet = true) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
-class FreezeMovieOneTest : PictureLab() { @Test fun shot() = go("fz3", "heavy.mp4", "freeze", false, List(13) { W }, quiet = true) }
+class FreezeMovieOneTest : PictureLab() { @Test fun shot() = go("fz3", "heavy.mp4", "freeze", false, List(18) { W }, quiet = true) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
 class FreezeMovieCureTest : PictureLab() { @Test fun shot() = go("fz5", "heavy.mp4", "freeze1", false, List(11) { W }, quiet = true) }

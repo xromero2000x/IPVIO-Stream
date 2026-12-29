@@ -8,7 +8,7 @@ sound output, portal search, separate profiles. Missing are about 35 commits up 
 
 ## Worth taking over
 
-Done since: UP-01 (T-673, without the change of the QR code), UP-02 (T-675), UP-03 (T-674), UP-08 trailers (T-676).
+Done since: UP-06 without HTTP 407 (T-677), UP-01 (T-673, without the change of the QR code), UP-02 (T-675), UP-03 (T-674), UP-08 trailers (T-676).
 
 | ID | Original | State here | Why |
 |---|---|---|---|

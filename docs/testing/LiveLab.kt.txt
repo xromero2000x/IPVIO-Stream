@@ -60,8 +60,7 @@ abstract class LiveLab : PlayerShotBase() {
         if (n == gapAt) srv!!.gapUntil = t0 + gapMs
         while (System.currentTimeMillis() - t0 < step) { val d = System.currentTimeMillis() - t0 - (android.os.SystemClock.elapsedRealtime() - s0); if (d > 0) org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(d)); Thread.sleep(10) }
         val p = RemoteHub.player as? ExoPlayer ?: return; val c = p.videoDecoderCounters
-        if (WeakCodec.mode == "freeze1" && n == 7) { println("SHOT restart by the test"); p.stop(); LiveTimeshift.reconnect(p) }
-        println("SHOT   key $n: state ${p.playbackState}, at ${p.currentPosition} of ${p.bufferedPosition}, error ${p.playerError?.errorCodeName}, video ${p.videoFormat?.width}, pictures ${c?.renderedOutputBufferCount} dropped ${c?.droppedBufferCount}, connections ${srv!!.log.size}, refused ${srv!!.refused}")
+        println("SHOT   key $n: buffer ${LiveTimeshift.buffer} state ${p.playbackState}, at ${p.currentPosition} of ${p.bufferedPosition}, error ${p.playerError?.errorCodeName}, video ${p.videoFormat?.width}, pictures ${c?.renderedOutputBufferCount} dropped ${c?.droppedBufferCount}, connections ${srv!!.log.size}, refused ${srv!!.refused}")
     }
     protected fun go(name: String, s: LiveServer, mode: String, keys: List<Int>, learned: Int = 0, gap: Int = -1, gapFor: Long = 0, two: Boolean = true, sound: Boolean = false) {
         codec("test.avc.decoder", MediaFormat.createVideoFormat("video/avc", 1920, 1080), MediaCodecInfo.CodecProfileLevel.AVCProfileHigh); codec("test.aac.decoder", MediaFormat.createAudioFormat("audio/mp4a-latm", 48000, 2), MediaCodecInfo.CodecProfileLevel.AACObjectLC)
@@ -155,4 +154,6 @@ class FreezeLiveTwoTest : LiveLab() { @Test fun shot() = go("fz0", LiveServer(f(
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
 class FreezeLiveOneTest : LiveLab() { @Test fun shot() = go("fz1", LiveServer(f("big-join.ts")), "freeze", w(13), two = false, sound = true) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
-class FreezeLiveCureTest : LiveLab() { @Test fun shot() = go("fz4", LiveServer(f("big-join.ts")), "freeze1", w(11), two = false) }
+class FreezeLiveCureTest : LiveLab() { @Test fun shot() = go("fz4", LiveServer(f("big-join.ts")), "freeze1", w(9), two = false) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class FreezeLiveBufferTest : LiveLab() { @Test fun shot() { LiveSettings.init(org.robolectric.RuntimeEnvironment.getApplication()); LiveSettings.setTimeshift(org.robolectric.RuntimeEnvironment.getApplication(), true); go("fz6", LiveServer(f("big-join.ts")), "freeze1", w(9), two = false) } }

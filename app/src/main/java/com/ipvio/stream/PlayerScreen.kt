@@ -218,6 +218,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val pictureTold = remember { HashSet<String>() }
     val slowPicture = remember { SlowPicture() }
     val latePictures = remember { LatePictures() }   // T-666
+    val frozenPicture = remember { FrozenPicture() }   // T-677
     /** T-663: no first picture although the film is loaded; titles opened anew because of it; the title is held (0) or plays without its picture (1) for that reason. */
     val hungPicture = remember { HungPicture() }
     val hungTried = remember { HashSet<String>() }
@@ -989,6 +990,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         scrubTarget = -1L
         cur = PlayReq(si.title + " S" + ep.season + "E" + ep.num, v.url, si.id, false, 0L, cur.tmdbId, ep.season, ep.num)
         gateOpens(v.url)
+        if (built.videoDecoders.opens(v.url)) player.stop()   // T-677: here, because the effect below would stop the episode just opened
         if (!openStream(player, v.url, 0L, SubSearch.item(ctx, v.url, subKey()))) { msg = PlayerLogic.MSG_FORMAT; buffering = false; return }
         ping()
     }
@@ -1159,7 +1161,46 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
     }
 
+    /** T-677: a new decoder at the same place. The live buffer keeps its connection; otherwise the old one ends before the new one starts. */
+    fun restartPicture() {
+        frozenPicture.restarted(); slowPicture.reset(); hungPicture.reset()
+        signBegins(loadSign.wait)
+        player.stop()
+        if (cur.live && cur.archive == null && LiveTimeshift.buffer != PortalRetryLogic.Buffer.NONE) LiveTimeshift.seekBy(player, 0L)
+        else reconnect(1, LiveRecoverLogic.Fault.STOPPED) { if (cur.live && cur.archive == null) LiveTimeshift.reconnect(player) else reconnectStalled(player) }
+    }
+
+    /** T-677: the picture stands while the sound goes on: a new decoder, then a smaller version or the software decoder, then the message. */
+    fun lookForFrozen() {
+        val c = player.videoDecoderCounters?.also { it.ensureUpdated() }
+        // Tunneled playback hands the pictures to the hardware: its count says nothing
+        val tunneled = (player.trackSelectionParameters as? androidx.media3.exoplayer.trackselection.DefaultTrackSelector.Parameters)?.tunnelingEnabled == true
+        val watched = player.isPlaying && foreground && !tunneled && !opening[0] && !renewal.running && noPicture == null && cur.url !in pictureTold &&
+            (!cur.live || second == null) && !PlayerHandover.isPreviewing(player) && !DisplayRate.settling() && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!frozenPicture.look(now, player.currentPosition, c?.let { it.renderedOutputBufferCount + it.skippedOutputBufferCount + it.droppedBufferCount } ?: -1, watched)) return
+        val n = frozenPicture.count(now)
+        val f = player.videoFormat
+        fun note(what: String) = Diag.note(FrozenPictureLogic.line(n, what))
+        when (FrozenPictureLogic.step(n, cur.live || player.isCurrentMediaItemSeekable)) {
+            FrozenPictureLogic.Step.RESTART -> { note("opened anew"); restartPicture() }
+            FrozenPictureLogic.Step.LIGHTER -> {
+                val w = f?.width ?: 0; val hh = f?.height ?: 0
+                if (if (cur.live) otherLive(nothing = false) else byHand[0] != cur.url && lighterVersion(NoPictureLogic.rank(curQuality(), w, hh))) { note("a smaller version is played"); return }
+                val soft = FrozenPictureLogic.softwareFits(f?.sampleMimeType, w, hh, LiveVersionLogic.weak(DevicePerf.mode, Mem.tier(ctx), Mem.totalMb(ctx)))
+                if (soft) built.videoDecoders.useSoftware(cur.url)
+                note(if (soft) "opened anew with the software decoder" else "opened anew")
+                restartPicture()
+            }
+            FrozenPictureLogic.Step.TELL -> { note("told"); pictureTold.add(cur.url); notice = PICTURE_STANDS }
+        }
+    }
+
     DisposableEffect(Unit) {
+        val frozenTick = object : Runnable {
+            override fun run() { lookForFrozen(); h.postDelayed(this, FrozenPictureLogic.LOOK_MS) }
+        }
+        h.postDelayed(frozenTick, FrozenPictureLogic.LOOK_MS)
         // If the player hangs in buffering for a long time (dead connection without an error): reconnect up to twice, then offer the choices (T-489)
         val tick = object : Runnable {
             override fun run() {
@@ -1170,7 +1211,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 val shown = player.videoDecoderCounters?.let { it.ensureUpdated(); it.renderedOutputBufferCount }
                 val vc = player.videoDecoderCounters
                 val slow = slowPicture.look(ticks, player.currentPosition, shown ?: 0, shown != null && player.isPlaying && player.playbackParameters.speed == 1f &&
-                        (!cur.live || second == null) && !PlayerHandover.isPreviewing(player) && cur.url !in pictureTold && !DisplayRate.settling(), player.videoFormat?.frameRate ?: 0f, vc?.skippedOutputBufferCount ?: 0)
+                        (!cur.live || second == null) && !PlayerHandover.isPreviewing(player) && cur.url !in pictureTold && !DisplayRate.settling(), player.videoFormat?.frameRate ?: 0f, vc?.skippedOutputBufferCount ?: 0, vc?.droppedBufferCount ?: 0)
                 // T-666: a channel may send few pictures itself (radio with a still), so there they must also be late
                 val late = !cur.live || (vc != null && latePictures.late(vc.droppedBufferCount, vc.totalVideoFrameProcessingOffsetUs, vc.videoFrameProcessingOffsetCount))
                 if (slowPicture.fresh && vc != null) latePictures.mark(vc.droppedBufferCount, vc.totalVideoFrameProcessingOffsetUs, vc.videoFrameProcessingOffsetCount)
@@ -1664,6 +1705,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
     LaunchedEffect(cur.url, openTick) {
         noPicture = null; noSound = null; slowPicture.reset()
+        frozenPicture.opened("${cur.itemId}|${cur.season}|${cur.episode}|${cur.archive?.prog?.start}")   // T-677
         // T-654: this kind of file showed no picture for this title before (next episode): its other version at once
         // T-663: or its version of this size was too heavy; the version the viewer took in the menu stays
         hungPicture.reset(); hungHeld[0] = false
@@ -1703,6 +1745,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             buffering = true
             delay(rest)
         }
+        if (built.videoDecoders.opens(cur.url)) player.stop()   // T-677: another stream takes the usual decoder again
         val loaded = player.currentMediaItem?.localConfiguration?.uri?.toString()
         // Stalker portal: fetch the real address from the portal only now (it is valid only briefly)
         renewal.cancel()   // T-543: a reconnect of the stream before

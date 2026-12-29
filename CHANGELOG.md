@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: when the picture froze while the sound went on, Live TV did nothing at all, and a movie with one version only got a notice. The app now opens the stream anew at the same place after about 10 seconds; if it happens again it takes a smaller version or another decoder, and the third time it says so (T-677). Not device tested.
 - Phone pages: the code on the TV now has 6 digits instead of 4, and a web page other than the TV's own can no longer send anything to the TV through the phone's browser. Scanning the QR code still works without typing (T-673). Not device tested.
 - Fixed: on boxes that do not call themselves Android TV, the side menu could not be reached with the remote (T-674). Not device tested.
 - Fixed: the Sports Hub stayed empty on networks where ESPN refuses the address used before. "Top players" is shown for soccer only (T-675). Not device tested.

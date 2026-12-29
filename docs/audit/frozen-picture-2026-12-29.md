@@ -29,7 +29,7 @@ A run of the channel with sound was not usable (the player waited for data again
 
 The watchdog for stalls does not help: playback time goes on, so the player is not waiting.
 
-## Proposal (T-677, not approved)
+## Proposal (T-677, approved and done on 29 Dec 2026)
 
 A check of its own for "stands", apart from "too slow".
 
