@@ -402,7 +402,7 @@ fun SearchScreen(
     )
     // Suggestions: titles of the hits that match the typed text
     val suggItems = remember(rm0, rs0, rl0, q, searching) {
-        if (q.length < 2 || searching) emptyList() else (rm0 + rs0 + rl0).distinctBy { it.title }.take(3)
+        if (q.length < 2 || searching) emptyList() else (rm0 + rs0 + rl0).distinctBy { PosterCaptionLogic.name(it) }.take(3)
     }
     val selectedEmpty = when (fl) {
         1 -> rm.isEmpty()
@@ -509,13 +509,13 @@ fun SearchScreen(
                         // Up to 4 rows: titles of the hits first, then completions of the word being typed
                         val titleRows = suggItems.take(4)
                         val wordRows = sugg.map { WordSuggest.apply(SearchState.query, it) }
-                            .filter { w -> titleRows.none { it.title.equals(w.trim(), ignoreCase = true) } }
+                            .filter { w -> titleRows.none { PosterCaptionLogic.name(it).equals(w.trim(), ignoreCase = true) } }
                             .distinct().take(4 - titleRows.size)
                         if (titleRows.isNotEmpty() || wordRows.isNotEmpty())
                             Text(Lang.tr("Vorschläge"), color = Muted, fontSize = skf(20), fontWeight = FontWeight.Bold, raw = true)
                         titleRows.forEachIndexed { i, item ->
-                            SuggestionRow(item.title, suggestLabel(item), q, if (i == 0) Modifier.focusRequester(firstSugg) else Modifier) {
-                                SearchState.query = item.title.take(60)
+                            SuggestionRow(PosterCaptionLogic.name(item), suggestLabel(item), q, if (i == 0) Modifier.focusRequester(firstSugg) else Modifier) {
+                                SearchState.query = PosterCaptionLogic.name(item).take(60)
                                 runCatching { ContentFocus.req.requestFocus() }
                             }
                         }
@@ -1167,10 +1167,13 @@ private fun SearchHeroInfo(item: Item?, modifier: Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(sk(12))) {
                 KeySign(kindLabel(item.kind))
                 qualityOf(item)?.let { Text(it.uppercase(), color = Tok.TextMid, fontSize = skf(20), maxLines = 1, raw = true) }
+                // T-681: the mark of the name ("FR"), so two versions of a title stay apart
+                if (item.kind != Kind.LIVE) PosterCaptionLogic.of(item.title, null).mark.takeIf { it.isNotEmpty() }?.let { Text(it, color = Tok.TextMid, fontSize = skf(20), maxLines = 1, raw = true) }
             }
+            val name = remember(item.title, item.kind) { PosterCaptionLogic.name(item) }
             Text(
-                raw = true, text = item.title, color = Tok.TextHi,
-                fontSize = skf(if (item.title.length <= 28) 72 else if (item.title.length <= 40) 60 else 50), lineHeight = skf(80),
+                raw = true, text = name, color = Tok.TextHi,
+                fontSize = skf(if (name.length <= 28) 72 else if (name.length <= 40) 60 else 50), lineHeight = skf(80),
                 fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
             if (item.kind != Kind.LIVE) HeroMetaLine(item, m, dots = false)

@@ -6779,7 +6779,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `pictureCheck(ready = true)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `if (cur.live || cur.archive != null || noPicture != null || noSound != null) return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `PictureMemory.app.knows(cur.itemId, cur.url, label) && otherVersion(opened = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `if (playWhenReady) { sleepExpired = false; soundOnly() }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (playWhenReady) { sleepExpired = false; soundAway = false; soundOnly() }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `PlayerRecoveryLogic.pictureChoices(currentAlts().size, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**, Fire TV): 1. A title that showed a black screen with sound: the message or another version appears. 2. Try all buttons with the remote; "External player" opens VLC when it is installed. 3. "Play sound only", leave, "Resume": the place is right. 4. Held title, "Back": it is not in "Continue
   watching" anew. 5. A radio channel: no message. 6. Settings > Diagnostics: "Video decoder: ...". 7. A normal movie and a 4K movie as before.
@@ -6960,6 +6960,32 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `it == TrailerDefaultLogic.DONE_KEY` in `app/src/main/java/com/ipvio/stream/General.kt`
 - Test steps (**not device tested**): 1. New install with a TMDB key: a movie page stays still, "Trailer" plays. 2. Switch both on, close the app, open it: still on. 3. Update over an older version: trailers play as before. 4. "Reset all": both off, also after another start.
 - Status: **not device tested**. JVM `TrailerDefaultLogicTest`, `ResetKeepsDefaultMarkersSourceTest`, `StyleLogicTest`.
+
+### B-996 Several presses of Left or Right are one jump (T-680)
+
+- Expected (movies, episodes, catch-up): presses with pauses of up to about a second are one jump to the last place shown. One press outside of what is loaded jumps after 0.7 s, inside after 0.45 s. OK jumps at once and does not pause; Back gives the jump up.
+- Marker: `delay(SeekSettleLogic.waitMs(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**): 1. A film: press Right ten times, about one press in 0.7 seconds. The time runs on, the picture jumps once or twice, no "Access denied". 2. One press: the picture jumps soon. 3. Press three times and OK: it jumps at once and plays. 4. Press three times and Back: nothing jumps. 5. Hold Right: as before.
+- Status: **not device tested**. JVM `SeekSettleLogicTest`; `docs/testing/SoundFocusLab.kt.txt`.
+
+### B-997 The name without mark and year on the detail page and in the search (T-681)
+
+- Expected: "FR ★ Title - 2023" is shown as "Title" on the detail page, in the big preview of the search and in its suggestions; "FR" stands beside the quality in the search, the year in the line below. Channels keep their name. Names with a symbol or a number of their own ("WALL★E", "Wonder Woman 1984") stay whole. Search, favorites and "Continue watching" work as before.
+- Marker: `fun name(item: Item): String` in `app/src/main/java/com/ipvio/stream/PosterCaptionLogic.kt`
+- Marker: `SearchState.query = PosterCaptionLogic.name(item).take(60)` in `app/src/main/java/com/ipvio/stream/SearchScreen.kt`
+- Marker: `PosterCaptionLogic.name(item) }, color = Tok.TextHi` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
+- Test steps (**not device tested**): 1. Open a film and a series with a mark: name, year, trailer, versions. 2. Search it: suggestion, big preview, cards; press OK on the suggestion: the hits stay. 3. A title that exists in two languages: both are found and can be told apart.
+- Status: **not device tested**. JVM `PosterCaptionLogicTest`.
+
+### B-998 One app is heard at a time (T-682)
+
+- Expected: a title that starts stops the music of another app. Short loss of the sound (voice assistant, call): it pauses and goes on by itself; Play takes the sound back. Another app takes the sound over: it stays paused, a pause sign shows, Play goes on. The second picture is mute meanwhile. Previews without sound do not stop other apps. A box that refuses the sound: the title plays all the same. The multi view does not ask.
+- Marker: `SoundFocus.ask(it.player)` in `app/src/main/java/com/ipvio/stream/PlayerHandover.kt`
+- Marker: `SoundFocus.release(p)` in `app/src/main/java/com/ipvio/stream/PlayerHandover.kt`
+- Marker: `fun resumePlay() { if (soundAway && player.playWhenReady) player.pause(); player.play() }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `muted = soundAway` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Xiaomi box, Fire TV stick, TV): 1. Open ten channels and a film: each starts by itself with sound. 2. Ask the voice assistant something during a channel and a film: it is silent, then goes on. 3. Music in another app, then Home preview and Live TV preview: the music goes on; open a channel: the music stops. 4. Start music by phone (cast) while a film runs: the film pauses, Play goes on. 5. Picture-in-picture with sound on the small picture: step 2. 6. Settings > Diagnostics: no line "Sound: the device refused it"; with it, everything plays as before.
+- Status: **not device tested**. `docs/testing/SoundFocusLab.kt.txt`.
 
 ### B-995 Slow line: a smaller version by itself (T-678)
 
