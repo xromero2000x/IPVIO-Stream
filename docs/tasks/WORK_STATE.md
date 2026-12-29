@@ -1,7 +1,7 @@
 ## UPDATE 2026-12-29 - T-656 AVI sound, T-654 no picture, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-656-avi-sound.md`, `docs/tasks/T-654-no-picture.md`. 4,859 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean.
-  Not device tested, no pull request yet. Next free: T-660, B-977, TESTING T531. Open proposals: T-655, T-657, T-658 (`docs/audit/formats-2026-12-29.md`), T-659.
+  Not device tested, no pull request yet. Next free: T-665, B-977, TESTING T531. Audit of what remains: `docs/audit/formats-remaining-2026-12-29.md`, proposals T-655, T-660 to T-664, nothing approved; also open T-657, T-658, T-659.
 
 ## UPDATE 2026-12-28 - T-653 files that cannot jump, branch `claude/vigilant-sagan-xy0u0z`
 
