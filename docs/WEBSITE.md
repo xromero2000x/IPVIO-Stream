@@ -84,6 +84,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-654 | pages about playback errors, black screen | "This device cannot show the picture of this title": the device has no decoder; another version, the external player (VLC) or "Play sound only"; "The picture of this title is too heavy for this device" |
 | T-660, T-661, T-662 | page about playback problems | Jerky AVI films, AVI films over 1 GB that stopped too early, and MKV films without a picture that were made from an AVI: solved by the update |
 | T-664 | page about playback problems | New messages "No readable sound was found in this title" and "This device cannot play the sound of this title": another source, the external player (VLC) or "Play without sound". "External player" also when a movie does not open because of its format |
+| T-655 | page about playback problems | No sound with a TV or receiver: the app changes to its own decoder after an error; for silence without an error audio menu > "No sound? Decode in the app", back under "Sound output" in the settings |
 | T-656 | page about missing sound | AVI files with AC-3 5.1, MP3 and MP2 sound play |
 | T-653 | pages about playback errors and jumping | "This file does not allow jumping": the file has no index; another source can help; the saved place stays |
 | T-649 | page about updating the playlist | A refresh waits while something plays; new titles appear after the player is closed |

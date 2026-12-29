@@ -4,6 +4,8 @@ Ordered by the repository owner on 29 Dec 2026: a plan, **no app code**. **Nothi
 
 ## T-655 Sound rescue (FR-04, FR-12)
 
+**Done on 29 Dec 2026**, see `docs/tasks/T-655-sound-rescue.md`.
+
 Today: the sound goes compressed to the TV or receiver, else to the decoder of the device, else to the decoder inside the app. When the first way fails, the same way is tried three times and the title ends.
 
 | Step | What | Files |

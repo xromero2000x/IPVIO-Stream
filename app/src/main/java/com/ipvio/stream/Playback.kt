@@ -158,7 +158,7 @@ object PlaybackPrefs {
     fun setRetryLevel(c: Context, v: Int) { retryLevel = PlaybackTuningLogic.clamp(v); prefs(c).edit().putInt("retry_level", retryLevel).apply() }
     fun setLiveFallback(c: Context, v: Boolean) { liveFallback = v; prefs(c).edit().putBoolean("live_fallback", v).apply() }
     fun setFpsAlways(c: Context, v: Boolean) { fpsAlways = v; prefs(c).edit().putBoolean("fps_always", v).apply() }
-    fun setSoundMode(c: Context, v: Int) { soundMode = SoundModeLogic.clamp(v); prefs(c).edit().putInt("sound_mode", soundMode).apply() }
+    fun setSoundMode(c: Context, v: Int) { soundMode = SoundModeLogic.clamp(v); SoundRescue.app.set(SoundModeLogic.blockPassthrough(v)); prefs(c).edit().putInt("sound_mode", soundMode).apply() }
     fun setHomePreview(c: Context, v: Boolean) { homePreview = v; prefs(c).edit().putBoolean("home_preview", v).apply() }
 
     /** 4K had to give way here (stutter/decoder). After two times the automatic mode plays at most Full HD. */

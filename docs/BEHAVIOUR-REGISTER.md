@@ -3919,7 +3919,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `object AudioCheckLogic` in `app/src/main/java/com/ipvio/stream/AudioCheckLogic.kt`
 - Marker: `object SoundModeLogic` in `app/src/main/java/com/ipvio/stream/SoundModeLogic.kt`
 - Marker: `fun silentAudioCheck()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `private class NoPassthroughSink(sink: AudioSink) : ForwardingAudioSink(sink)` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `private class NoPassthroughSink(sink: AudioSink, private val rescue: SoundRescue) : ForwardingAudioSink(sink)` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
 - Marker: `var soundMode by mutableIntStateOf(SoundModeLogic.AUTO)` in `app/src/main/java/com/ipvio/stream/Playback.kt`
 - Test steps (**not device tested**): 1. Open Settings > Diagnostics after the first channel: a line "FFmpeg audio: ..." exists. 2. Play any channel for 10 s: "Audio decoder" and "Audio output" lines exist. 3. Play a channel with AC-3 sound on the TV speakers and then over HDMI/ARC: sound, or the notice plus a "Sound: no playable audio track" line. 4. Switch "Sound output" to "Always decode in the app", start the channel again: sound, and the output line says PCM. 5. Switch back to Automatic: output as in step 2. 6. Home preview still has no sound and no notice.
 - Status: **not device tested**, **not compiled**. The `ForwardingAudioSink.getFormatSupport` override and the `AnalyticsListener` audio methods were written from memory of the Media3 API (sources of 1.11.1 not reachable): unverified until the build.
@@ -6827,3 +6827,17 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Test steps (**not device tested**, Fire TV): 1. A movie that was silent: a message, another version or its sound. 2. Try all buttons of the box with the remote. 3. An old FLV or MPG that does not open: "External player" opens VLC when it is installed. 4. A normal movie and an episode with AC-3 and AAC: no message.
   5. Live TV: zap through ten channels and play a catch-up show, sound as before.
 - Status: **not device tested**. JVM `AudioCheckLogicTest`, `PlayerRecoveryLogicTest`, `TsSpliceLogicTest`; `docs/testing/SoundLab.kt.txt`.
+
+### B-981 The app decodes the sound itself when the TV or the device fails (T-655)
+
+- Expected: when the TV, the receiver or the decoder of the device reports an error with the sound, the title or channel goes on at the same place with the decoder inside the app and says "Sound error – the app now decodes the sound itself". This holds for the sound format until the app is closed. Sound that had
+  played for 30 seconds, or breaks for the first time, gets the ordinary retry first, so a receiver that was switched off keeps Dolby. If the app fails too, the rules from before apply. For silence without an error the audio menu has "No sound? Decode in the app" (AC-3, E-AC-3, DTS, TrueHD; only with "Sound
+  output" on Automatic): the sound changes at once and "Always decode in the app" is switched on in the settings.
+- Marker: `if (soundRescue(e, liveNow, readyBefore)) return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `onSilent = remember(tracksVer, PlaybackPrefs.soundMode)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `setMediaCodecSelector(deviceDecoders(MediaCodecSelector.DEFAULT))` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `override fun supportsFormat(format: Format): Boolean = !blocked(format)` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `SoundRescue.app.set(SoundModeLogic.blockPassthrough(v))` in `app/src/main/java/com/ipvio/stream/Playback.kt`
+- Test steps (**not device tested**, Fire TV): 1. A movie with AC-3 5.1 and one with DTS: sound; with a receiver still Dolby or DTS. 2. Switch the receiver off and on during the movie: sound returns, still Dolby. 3. A movie that used to end because of its sound goes on with the notice. 4. Audio menu > "No sound? Decode in the app":
+  the sound goes on without loading, the setting "Sound output" says "Always decode in the app", the line is gone from the menu. 5. Back to Automatic in the settings, start a movie: as in step 1. 6. Ten channels as before.
+- Status: **not device tested**. JVM `SoundRescueLogicTest`, `Media3ContractTest`; `docs/testing/RescueLab.kt.txt`.

@@ -53,7 +53,9 @@ fun BoxScope.TracksPanel(
     audioFocus: FocusRequester, subsFocus: FocusRequester,
     onClose: () -> Unit, onStyle: () -> Unit, onSearch: (() -> Unit)? = null,
     /** T-420: a live channel without subtitles: the sound only, nothing about subtitles. */
-    audioOnly: Boolean = false
+    audioOnly: Boolean = false,
+    /** T-655: the way out of silence without an error; null = not offered. */
+    onSilent: (() -> Unit)? = null
 ) {
     val audio = remember(ver) { collectTracks(player, C.TRACK_TYPE_AUDIO) }
     val subs = remember(ver) { collectTracks(player, C.TRACK_TYPE_TEXT) }
@@ -101,6 +103,7 @@ fun BoxScope.TracksPanel(
                                 onChanged()
                             }
                         }
+                        if (onSilent != null) item { PPanelRow(NO_SOUND_HERE, false, onClick = onSilent) }   // T-655
                     }
                 }
             }

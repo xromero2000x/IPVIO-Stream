@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - T-655 sound rescue, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-655-sound-rescue.md`: the decoder inside the app takes over when the TV or the device fails with the sound. 4,907 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; `docs/testing/RescueLab.kt.txt`.
+  Not device tested, no pull request yet. Next free: T-665, B-982, TESTING T536. Planned, not approved: T-663 (`docs/audit/formats-plan-2026-12-29.md`), better after T-660 was seen on a device. Also open T-657, T-659.
+
 ## UPDATE 2026-12-29 - T-664 clear words, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-664-clear-words.md`: movies without sound, files the player cannot read, DTS in TS. 4,900 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; `docs/testing/SoundLab.kt.txt`.

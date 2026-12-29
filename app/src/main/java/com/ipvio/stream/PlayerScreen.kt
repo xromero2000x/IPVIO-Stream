@@ -655,6 +655,52 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
     }
 
+    /** T-655: format of the sound track that is chosen now. */
+    fun soundMime(): String? = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+        ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it).sampleMimeType } }
+
+    /** T-655: formats rescued in this title, and output errors left to the ordinary retry. */
+    val rescued = remember { HashSet<String>() }
+    val soundFails = remember { intArrayOf(0) }
+
+    /**
+     * T-655: the TV, the receiver or the decoder of the device failed with the sound: the decoder inside the app takes this format from now on, at the
+     * same place. Before that the title ended after three tries on the same way. True = playback continues.
+     */
+    fun soundRescue(e: PlaybackException, live: Boolean, readyBefore: Long): Boolean {
+        val e0 = e as? androidx.media3.exoplayer.ExoPlaybackException ?: return false
+        val output = SoundRescueLogic.outputError(e.errorCode)
+        val own = e0.rendererFormat?.sampleMimeType
+        if (!output && own?.startsWith("audio/") != true) return false
+        // An output error can name the decoded sound: then the format of the chosen track counts
+        val mime = (if (output) soundMime() else null) ?: own?.takeIf { it != androidx.media3.common.MimeTypes.AUDIO_RAW } ?: return false
+        val played = if (readyBefore == 0L) 0L else System.currentTimeMillis() - readyBefore
+        val inApp = SoundRescue.app.inApp(mime) || e0.rendererName?.contains("Ffmpeg", true) == true
+        val key = SoundRescue.key(mime)
+        val write = e.errorCode == SoundRescueLogic.WRITE_FAILED || e.errorCode == SoundRescueLogic.OFFLOAD_WRITE_FAILED
+        val step = SoundRescueLogic.step(output, write, played, soundFails[0], inApp, key in rescued, SoftAudio.decodes(mime))
+        SoundRescueLogic.line(step, mime, e.errorCode)?.let { Diag.note(it) }
+        if (step == SoundRescueLogic.Step.GIVE_BACK) SoundRescue.app.remove(mime)
+        if (step != SoundRescueLogic.Step.RESCUE) { if (output) soundFails[0] = 1; return false }
+        rescued.add(key)
+        SoundRescue.app.add(mime)
+        pError = false; msg = null
+        notice = SOUND_RESCUED
+        if (live) LiveTimeshift.reconnect(player) else { signBegins(loadSign.wait); player.prepare() }
+        return true
+    }
+
+    /** T-655: silence without an error, told by the viewer in the audio menu: "Always decode in the app", at once and without a new connection. */
+    fun soundSilent() {
+        val mime = soundMime() ?: return
+        PlaybackPrefs.setSoundMode(ctx, SoundModeLogic.DECODE)
+        SoundRescue.app.add(mime)
+        // The player chooses the way of the sound anew when a rule for the tracks changes; this one changes nothing else
+        val p = player.trackSelectionParameters
+        player.trackSelectionParameters = p.buildUpon().setMaxAudioBitrate(if (p.maxAudioBitrate == Int.MAX_VALUE) Int.MAX_VALUE - 1 else Int.MAX_VALUE).build()
+        notice = SOUND_IN_APP
+    }
+
     /**
      * Error comes from the audio decoder: choose another playable audio track (preferably the second language, otherwise any) and
      * restart. Returns true if playback continues this way.
@@ -1097,8 +1143,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     e.errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
                 // Chosen audio track cannot be decoded on this device/output: do not give up, switch the track
                 // and keep playing (picture and position stay). Never discard the whole source just because the audio fails.
-                if (decoder && audioFallback()) return
                 val liveNow = cur.live && cur.archive == null
+                if (soundRescue(e, liveNow, readyBefore)) return   // T-655: the same track first, decoded in the app
+                if (decoder && audioFallback()) return
                 // R-05: the queued copy of T-267 could not open (a panel that frees the old connection late): a live end, not a dead link
                 if (LiveCopyLogic.errorIsLiveEnd(liveNow, player.hasNextMediaItem(), e.errorCode)) {
                     liveEnds = LiveRecoverLogic.nextEnds(liveEnds, readyBefore, System.currentTimeMillis())
@@ -1653,7 +1700,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     LaunchedEffect(cur.itemId, cur.url) {
         PlaybackSummary.begin(cur.itemId, cur.live, PortalRetryLogic.ownProvider(cur.url, PlayerUaHttp.sources(ctx)))
     }
-    LaunchedEffect(cur.itemId, cur.url) { audioFixTries = 0; audioFallbacks = 0; audioChecks = 0; audioNoticed = false; audioLines.clear() }
+    LaunchedEffect(cur.itemId, cur.url) { audioFixTries = 0; audioFallbacks = 0; audioChecks = 0; audioNoticed = false; audioLines.clear(); rescued.clear(); soundFails[0] = 0 }
     LaunchedEffect(cur.itemId, cur.season, cur.episode) { soundTries[0] = 0 }   // T-664
     LaunchedEffect(cur.itemId) {
         triedUrls.clear()
@@ -2383,7 +2430,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     player, tracksVer, { tracksVer++; h.postDelayed({ rememberTracks() }, 400) }, panelFocus, subsFocus,
                     { closePanel() }, { openPanel(Panel.SUBSTYLE, Panel.TRACKS) },
                     if (cur.live) null else ({ openPanel(Panel.SUBSEARCH, Panel.TRACKS) }),
-                    audioOnly = cur.live && !hasSubtitles(player, tracksVer)
+                    audioOnly = cur.live && !hasSubtitles(player, tracksVer),
+                    onSilent = remember(tracksVer, PlaybackPrefs.soundMode) {   // T-655
+                        soundMime()?.takeIf { PlaybackPrefs.soundMode == SoundModeLogic.AUTO && SoundRescueLogic.compressed(it) && SoftAudio.decodes(it) }
+                            ?.let { { closePanel(); soundSilent() } }
+                    }
                 )
 
                 Panel.SUBSEARCH -> SubSearchPanel(

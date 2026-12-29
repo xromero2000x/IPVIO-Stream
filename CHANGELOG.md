@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A movie, episode or channel no longer ends because the TV, the receiver or your device fails with its sound: the app decodes the sound itself and goes on at the same place (T-655). A
+  receiver then gets no Dolby or DTS for this format until the app is closed. When there is no sound and no error, the audio menu has "No sound? Decode in the app", which switches on
+  "Always decode in the app". That setting now also stops the compressed sound path of the device in every case. Not device tested.
 - A movie or an episode without sound is no longer silent without a word. The player takes another version if there is one, or says "No readable sound was found in this title" and
   offers the other sources, the external player or "Play without sound". When a movie does not open because of its format, "External player" is offered too. DTS sound in TS
   movies is played (T-664). Not device tested.
