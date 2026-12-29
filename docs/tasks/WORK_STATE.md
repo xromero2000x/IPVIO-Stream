@@ -1,7 +1,32 @@
+## UPDATE 2026-12-29 - T-663 heavy picture, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-663-heavy-picture.md`: a smaller version when the decoder is too slow, another one when it shows nothing or does not name 10 bit. 4,915 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; `docs/testing/PictureLab.kt.txt`.
+  Not device tested, no pull request yet. All of `docs/audit/formats-plan-2026-12-29.md` is done. Next free: T-665, B-983, TESTING T537. Open: T-657, T-659.
+
+## UPDATE 2026-12-29 - T-655 sound rescue, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-655-sound-rescue.md`: the decoder inside the app takes over when the TV or the device fails with the sound. 4,907 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; `docs/testing/RescueLab.kt.txt`.
+  Not device tested, no pull request yet. Next free: T-665, B-982, TESTING T536. Planned, not approved: T-663 (`docs/audit/formats-plan-2026-12-29.md`), better after T-660 was seen on a device. Also open T-657, T-659.
+
+## UPDATE 2026-12-29 - T-664 clear words, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-664-clear-words.md`: movies without sound, files the player cannot read, DTS in TS. 4,900 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; `docs/testing/SoundLab.kt.txt`.
+  Not device tested, no pull request yet. Next free: T-665, B-981, TESTING T535. Planned, not approved: T-655, T-663 (`docs/audit/formats-plan-2026-12-29.md`). Also open T-657, T-658, T-659.
+
+## UPDATE 2026-12-29 - T-660, T-662, T-661 AVI and MKV from AVI, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-660-avi-picture-order.md`, `T-662-mkv-made-from-avi.md`, `T-661-avi-over-1-gb.md`. T-661 also repairs the rule of T-653 for incomplete files, which never took effect. 4,891 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; the laboratories of T-653 and T-656 give the same results as before.
+  Not device tested, no pull request yet. Next free: T-665, B-980, TESTING T534. Plan without code, not approved: `docs/audit/formats-plan-2026-12-29.md` (T-664, T-655, T-663). Also open T-657, T-658, T-659.
+
+## UPDATE 2026-12-29 - T-656 AVI sound, T-654 no picture, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-656-avi-sound.md`, `docs/tasks/T-654-no-picture.md`. 4,859 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean.
+  Not device tested, no pull request yet. Next free: T-665, B-977, TESTING T531. Audit of what remains: `docs/audit/formats-remaining-2026-12-29.md`, proposals T-655, T-660 to T-664, nothing approved; also open T-657, T-658, T-659.
+
 ## UPDATE 2026-12-28 - T-653 files that cannot jump, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-653-files-that-cannot-jump.md`, analysis `docs/audit/no-jump-2026-12-28.md`. Unit tests, debug and bench build in the cloud: 4,842 tests, 0 failed, 3 skipped.
-  Not device tested, no pull request yet. T-649 to T-652 are in `main`. Next free: T-654, B-975, TESTING T529. Open: WD-02, WD-06.
+  Not device tested. Merged into `dev` and `main` on 29 Dec 2026 (4b650eed). Format audit: `docs/audit/formats-2026-12-29.md`, proposals T-654 to T-659, nothing approved; `docs/audit/no-picture-silent-avi-2026-12-29.md` (T-654, T-656).  Open: WD-02, WD-06.
 
 ## UPDATE 2026-12-28 - T-652 loading sign in plain words, branch `claude/vigilant-sagan-xy0u0z`
 

@@ -82,6 +82,16 @@ the list, host only as an 8-digit tag). `LiveTap` (OkHttp) and downloads do not 
 - AVI (T-653, `AviIndexExtractor`, `AviIndexLogic`): the index stands at the end of the file. The wrapper looks at the first 64 KB; film data that reaches to the
   end of the file means no index, whatever the header says. An index that is not announced is looked for behind the film data. The mark in the header is
   corrected while Media3 reads it. Files that cannot jump: `cannotJump`, `refuseJump` and `KeptPlace` in the player (every format, movies and episodes).
+- AVI sound (T-656, `AviSoundLogic`, `AviSoundTrack`): older programs cut the sound by bytes. `SoundFrames` puts whole AC-3 and MPEG frames together; a frame found by searching counts
+  only when another one follows. The first piece after a start or a jump brings the time, then the frames count. Without a frame in 128 KB of sound or 2 MB of film the pieces pass
+  unchanged. The AVI reader is asked first, because the MP3 and AC-3 readers also accept an AVI.
+- AVI pictures (T-660, `PictureOrder`, `AviPictureTrack`): an AVI has no times, Media3 numbers the pictures in file order. A B picture gets the time of the place before it, the picture it stands behind the time after its B pictures. Only the time of a picture waits, not its data.
+- AVI in parts (T-661, `AviPartsLogic`, `AviPartsReader`): with "AVIX" parts and an "indx" list in the header, Media3 reads the header only and the app reads the film data. An AVI whose pictures end far before the announced end gets the shorter length; `KeptPlace` keeps the announced one for the stored place.
+- MKV from AVI (T-662, `MkvPictures`): `V_MS/VFW/FOURCC` tracks that Media3 calls unknown get their format by the AVI name in their set-up block, and the times of T-660.
+- No picture (T-654, `NoPictureLogic`, `pictureCheck`): Media3 leaves out a track without a decoder and reports no error. Checked when the tracks are known and when the player is ready. `SlowPicture` watches the shown pictures.
+- Heavy picture (T-663): `HungPicture` (film loaded, decoder finishes nothing for 10 s, no first frame) leads to `pictureHangs`; `SlowPicture` (15 s, still slow at the last look) to `lighterVersion`; `PictureMemory.heavyRank` serves the next episode. Both count with the clock since boot, because a box corrects its time of day after the start. `deepPicture`: 10 bit from the codec string, only when Media3 reports every picture track as beyond the decoder.
+- No sound in a movie or an episode (T-664, `soundCheck`, `AudioCheckLogic.titleSilent`): runs after `pictureCheck`, not with the tracks of a version just left. Another version, the box, or a notice. DTS in TS: `TsSpliceSwitch.title`, set for each connection; a sound track that has not said what it is after 8 MB read counts as unknown.
+- Sound rescue (T-655, `SoundRescue`, `soundRescue`): formats whose sound output or device decoder failed are refused by `NoPassthroughSink` and `SoftAudio.deviceDecoders`; the next `prepare` of the same player takes the FFmpeg renderer. `soundSilent` only changes the audio bitrate rule by 1, which makes Media3 choose the tracks anew without a new connection.
 - Refused connection (T-648, `ConnectionGate`, `GateDataSource`): directly around the HTTP source of the main player. For the file of a movie or an
   episode of the own provider that has answered before, 401, 403, 429, 458 and 509 are waited out on the loading thread (3, 5, 8, 12, 30 s), so the player
   keeps header and place; a restart would open two connections and be refused again. The pause that helped stays before further connections to
@@ -178,7 +188,7 @@ the buffer is given up and starts empty again.
 
 `PlayerScreen.silentAudioCheck` runs from `onTracksChanged` (live and on demand). The rule is `AudioCheckLogic.check`: audio tracks exist, none is
 selected, the audio type is not switched off (Home preview) -> select the first supported track (`MAX_SWITCHES` = 2 per stream) or, when none is
-supported, show the notice once per stream. Report lines carry codec, channel count and sample rate only. An `AnalyticsListener`
+supported, show the notice once per stream (channels and catch-up; for titles see T-664). Report lines carry codec, channel count and sample rate only. An `AnalyticsListener`
 (`onAudioDecoderInitialized`, `onAudioTrackInitialized`) writes the decoder name and the output path (PCM or passthrough, tunneling, offload) once
 per stream. `SoftAudio.available` writes one "FFmpeg audio: ..." line at its first call (first player build) with the reason when the renderer
 class cannot be created, whether the native library loaded and the FFmpeg version (only for the line; they do not change the result).

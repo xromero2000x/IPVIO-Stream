@@ -45,7 +45,7 @@ object PlayerHandover {
         val app = ctx.applicationContext
         val built = takeKept(app) ?: buildMainPlayer(app)
         applyPreviewMode(app, built)
-        built.tsSplice.on = true
+        built.tsSplice.on = true; built.tsSplice.title = false
         built.loadControl.setOnDemand(false)
         val e = Entry(built, itemId)
         PlaybackSummary.begin(itemId, true, null, preview = true)   // T-379d: the preview is no playback of the viewer, unless the player screen takes it over

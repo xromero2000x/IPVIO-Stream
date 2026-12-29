@@ -54,6 +54,26 @@ class NoJumpLogicTest {
     }
 
     @Test
+    fun aFileThatGetsShorterIsMeasuredByTheLengthItAnnounced() {
+        val k = KeptPlace()
+        k.length("a", 0, "file 1", 90 * min); k.length("a", 0, "file 1", 50 * min)
+        assertEquals(90 * min, k.fullOf("a", 0, 50 * min))
+        assertTrue(NoJumpLogic.cutShort(50 * min, k.fullOf("a", 0, 50 * min)))
+        assertEquals("the next episode", 20 * min, k.fullOf("b", 0, 20 * min))
+    }
+
+    @Test
+    fun anotherFileOrAnUnknownLengthIsNoShorterFile() {
+        val k = KeptPlace()
+        k.length("a", 0, "file 1", 90 * min); k.length("b", 0, "file 2", 20 * min)
+        assertEquals(20 * min, k.fullOf("b", 0, 20 * min))
+        k.length("b", 0, "file 2", Long.MIN_VALUE + 1); k.length("b", 0, "file 2", 20 * min)
+        assertEquals(20 * min, k.fullOf("b", 0, 20 * min))
+        k.length("b", 0, "file 2", 21 * min)
+        assertEquals("longer is no loss", 21 * min, k.fullOf("b", 0, 21 * min))
+    }
+
+    @Test
     fun theLineNamesNoPartOfTheAddress() {
         assertEquals("Jump: not possible in this file (avi)", NoJumpLogic.line("http://host.example/series/u/p/1.AVI?x=1.y"))
         assertEquals("Jump: not possible in this file (other)", NoJumpLogic.line("http://host.example/movie/user/pass/123"))

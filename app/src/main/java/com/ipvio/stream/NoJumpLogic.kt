@@ -20,14 +20,30 @@ class KeptPlace {
     private var url = ""
     private var ms = 0L
     private var end = -1L
+    private var full = 0L
+    private var item: Any? = null
+    private var itemMs = 0L
 
     /** The place to keep for [u], which was opened to start at [startMs]. */
     fun of(u: String, startMs: Long): Long {
-        if (u != url) { url = u; ms = startMs.coerceAtLeast(0L); end = -1L }
+        if (u != url) { url = u; ms = startMs.coerceAtLeast(0L); end = -1L; full = 0L }
         return ms
     }
 
-    /** An incomplete file ended at [lastMs]; the player itself stands at the full length then. */
+    /**
+     * T-661: the length [ms] the player names for [i], the same object as long as it is the same opened file. A file that turns out to be incomplete gets
+     * shorter; the length it announced stays what the place is measured by, so the title does not count as watched.
+     */
+    fun length(u: String, startMs: Long, i: Any, ms: Long) {
+        if (i == item && ms in 1 until itemMs) { of(u, startMs); full = maxOf(full, itemMs) }
+        item = i
+        itemMs = ms
+    }
+
+    /** The length to store with the place. */
+    fun fullOf(u: String, startMs: Long, durationMs: Long): Long { of(u, startMs); return maxOf(full, durationMs) }
+
+    /** An incomplete file ended at [lastMs]. */
     fun endedAt(u: String, startMs: Long, lastMs: Long) { of(u, startMs); end = lastMs }
 
     /** The position to store, or null: a file that cannot jump is before the place that is kept. */

@@ -298,4 +298,12 @@ class TsSpliceLogicTest {
         n.summary()
         assertEquals(j.note(), n.onJump(j))
     }
+
+    /** T-664 */
+    @Test
+    fun aLookAtTheEndOfTheFileIsNotRead() {
+        val r = TsSpliceLogic.BytesRead()
+        assertEquals(0L, r.at(9_400)); assertEquals(9_400L, r.at(18_800))
+        assertEquals("the end, for the length", 9_400L, r.at(2_000_000_000)); assertEquals("and back", 9_400L, r.at(0)); assertEquals(18_800L, r.at(9_400))
+    }
 }

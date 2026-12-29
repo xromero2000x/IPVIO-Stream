@@ -1,0 +1,92 @@
+// Laboratory for T-663, not part of the app: the real player screen on a device whose video decoder never shows a picture, is much too slow, or does not name 10 bit.
+// Copy as PictureLab.kt into $SHOT_DIR/extra together with SeekLab.kt.txt (server). FMT_DIR = folder with H.264 and AC-3 5.1 each: heavy.mp4 (1920x1080, 15 min),
+// light.mp4 (1280x720, 15 min), deep.mp4 (1920x1080, 10 bit, 90 s). Then docs/redesign/tools/shots.sh OUT.png '*PictureLab*' pl0 pl1 pl2 pl3 pl4 pl5
+package com.ipvio.stream
+
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.view.KeyEvent
+import androidx.media3.exoplayer.ExoPlayer
+import java.io.File
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.RealObject
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.MediaCodecInfoBuilder
+import org.robolectric.shadows.ShadowMediaCodec
+import org.robolectric.shadows.ShadowMediaCodecList
+
+/** Full HD fails in the way [mode] says; every other size works. */
+@Implements(android.media.MediaCodec::class)
+class WeakCodec : ShadowMediaCodec() {
+    companion object { @Volatile var mode = "" }
+    @RealObject private lateinit var real: android.media.MediaCodec
+    private var big = false
+    @Implementation(minSdk = 26) override fun native_configure(keys: Array<String>?, values: Array<Any>?, s: android.view.Surface?, c: android.media.MediaCrypto?, b: Any?, flags: Int) {
+        big = keys != null && keys.indexOf("width").let { it >= 0 && (values!![it] as Int) >= 1920 }
+        super.native_configure(keys, values, s, c, b, flags)
+    }
+    @Implementation override fun native_queueInputBuffer(i: Int, off: Int, size: Int, t: Long, flags: Int) {
+        if (big && mode == "hang") return
+        if (big && mode == "slow") Thread.sleep(250)
+        runCatching { super.native_queueInputBuffer(i, off, size, t, flags) }.onFailure { println("SHOT codec: $it"); throw it }
+    }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+abstract class PictureLab : PlayerShotBase() {
+    private fun codec(name: String, f: MediaFormat, p: Int) = ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder().setName(name).setCapabilities(MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder().setMediaFormat(f)
+        .apply { if (name.startsWith("test.avc")) setColorFormats(intArrayOf(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)) }
+        .setProfileLevels(arrayOf(MediaCodecInfo.CodecProfileLevel().apply { profile = p; level = MediaCodecInfo.CodecProfileLevel.AVCLevel51 })).build()).build())
+    private var last = ""; private val round = androidx.compose.runtime.mutableIntStateOf(0); private var twice = false; private var servers: List<Server> = emptyList()
+    /** The page moves its own clock; decoders and the watchdog use the real one. 5 seconds of both per key. */
+    private fun watch(n: Int) {
+        val first = WeakCodec.mode == "later"
+        if (first) WeakCodec.mode = "slow"   // the page starts at another speed, and between two keys too: 26 seconds in one go
+        val span = if (first) 26_000 else 5_000
+        val t0 = System.currentTimeMillis(); val s0 = android.os.SystemClock.elapsedRealtime()
+        while (System.currentTimeMillis() - t0 < span) { val d = System.currentTimeMillis() - t0 - (android.os.SystemClock.elapsedRealtime() - s0); if (d > 0) org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(d)); Thread.sleep(10) }
+        val p = RemoteHub.player as? ExoPlayer ?: return; val c = p.videoDecoderCounters
+        val now = "${p.videoFormat?.width}, state ${p.playbackState}, plays ${p.isPlaying}, error ${p.playerError?.errorCodeName}"
+        if (now != last || true) { last = now; println("SHOT   key $n at ${p.currentPosition} of ${p.bufferedPosition}: $now, pictures ${c?.renderedOutputBufferCount} skipped ${c?.skippedOutputBufferCount} dropped ${c?.droppedBufferCount}") }
+        if (twice && n == 1) { println("SHOT heavy ${PictureMemory.app.heavyRank("a", "FHD")}, connections ${servers.map { it.log.size }}; the title is opened again"); round.intValue++ }
+        if (twice && n > 1) println("SHOT connections ${servers.map { it.log.size }}")
+    }
+    protected fun go(name: String, file: String, mode: String, two: Boolean, keys: List<Int>, again: Boolean = false, quiet: Boolean = again) {
+        codec("test.avc.decoder", MediaFormat.createVideoFormat("video/avc", 1920, 1080), MediaCodecInfo.CodecProfileLevel.AVCProfileHigh); codec("test.ac3.decoder", MediaFormat.createAudioFormat("audio/ac3", 48000, 6), 1)
+        for (n in listOf("test.avc.decoder", "test.ac3.decoder")) ShadowMediaCodec.addDecoder(n, ShadowMediaCodec.CodecConfig(4_000_000, 4_000_000) { i, o -> o.put(i) })
+        twice = again
+        seed(); WeakCodec.mode = mode; beforeKey = ::watch
+        val a = Server(File(System.getenv("FMT_DIR"), file), true); val b = Server(File(System.getenv("FMT_DIR"), "light.mp4"), true)
+        servers = listOf(a, b)
+        val alts = if (two) listOf(Variant(a.url, "FHD", "FHD", null), Variant(b.url, "HD", "HD", null)) else emptyList()
+        // The view of the screen gives no surface here: the player gets one of its own
+        val surface = android.view.Surface(android.graphics.SurfaceTexture(0))
+        parts(false, Part(name, keys) { androidx.compose.runtime.key(round.intValue) {
+            androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { (RemoteHub.player as? ExoPlayer)?.let { it.setVideoSurface(surface)
+                if (quiet) it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true).build()   // the audio track of the test environment runs too fast
+                return@LaunchedEffect }; kotlinx.coroutines.delay(50) } }
+            PlayerScreen(PlayReq("Nebel", a.url, "a", false, 20_000L, alts = alts), emptyList(), live) {} } })
+        println("SHOT $name: first ${a.log.size} connections, second ${b.log.size}; memory heavy ${PictureMemory.app.heavyRank("a", "FHD")}, no picture ${PictureMemory.app.knows("a", a.url, "FHD")}")
+        Diag.history.filter { "Picture" in it.second || "stalled" in it.second }.forEach { println("SHOT diagnostics: ${it.second}") }
+    }
+    protected val wait = List(7) { W }
+}
+private const val TV0 = "fr-w960dp-h540dp-land-television-xhdpi"
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class PictureLabHangTwoTest : PictureLab() { @Test fun shot() = go("pl0", "heavy.mp4", "hang", true, wait.take(5)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class PictureLabHangOneTest : PictureLab() { @Test fun shot() = go("pl1", "heavy.mp4", "hang", false, wait + listOf(R, KeyEvent.KEYCODE_DPAD_CENTER, W, W)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class PictureLabSlowTest : PictureLab() { @Test fun shot() = go("pl2", "heavy.mp4", "later", true, wait, again = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class PictureLabDeepTest : PictureLab() { @Test fun shot() = go("pl3", "deep.mp4", "", true, wait.take(2)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class PictureLabDeepOneTest : PictureLab() { @Test fun shot() = go("pl4", "deep.mp4", "", false, wait.take(1)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class PictureLabFineTest : PictureLab() { @Test fun shot() = go("pl5", "heavy.mp4", "", true, wait.take(5), quiet = true) }

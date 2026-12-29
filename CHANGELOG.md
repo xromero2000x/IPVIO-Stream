@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Help when the picture is too heavy for the device (T-663), for movies and episodes: when only stills are shown for about 15 seconds the app takes a smaller version of the title at the same
+  place, and the next episode starts with it. When a loaded film shows no picture at all, another version is taken after about 10 seconds instead of connecting to the same file again and
+  again; without one the player says so and offers its buttons. A 10-bit picture the device does not support takes another version first. "Switch automatically on problems" must be on; a
+  version chosen in the player menu stays. Not device tested.
+- A movie, episode or channel no longer ends because the TV, the receiver or your device fails with its sound: the app decodes the sound itself and goes on at the same place (T-655). A
+  receiver then gets no Dolby or DTS for this format until the app is closed. When there is no sound and no error, the audio menu has "No sound? Decode in the app", which switches on
+  "Always decode in the app". That setting now also stops the compressed sound path of the device in every case. Not device tested.
+- A movie or an episode without sound is no longer silent without a word. The player takes another version if there is one, or says "No readable sound was found in this title" and
+  offers the other sources, the external player or "Play without sound". When a movie does not open because of its format, "External player" is offered too. DTS sound in TS
+  movies is played (T-664). Not device tested.
+- AVI films: many XviD, DivX and H.264 files were jerky, because up to half of their pictures were dropped. All pictures are shown now. DTS sound in AVI files is complete (T-660). Not device tested.
+- MKV films made from an old AVI had no picture. XviD and DivX are recognised there now and play where your device has the decoder (T-662). Not device tested.
+- AVI films over 1 GB play to their end and can jump everywhere; before, they stopped after the first part and counted as watched. An incomplete
+  AVI ends where its data end instead of showing a still picture for the rest, and really is no longer marked as watched (T-661). Not device tested.
+- When your device cannot show the picture of a movie or an episode, the screen no longer stays black while the sound plays. The player takes another version if there is
+  one, or says "This device cannot show the picture of this title" and offers the external player or the sound alone. When a decoder is much too slow, a notice says so (T-654). Not device tested.
+- AVI files: AC-3 5.1, MP3 and MP2 sound that was silent or broken is played, also after a jump and in files without an index (T-656). Not device tested.
 - AVI files with a missing index and incomplete AVI files start now; before, they ended in an error without a picture. Some AVI files that always jumped
   back to the start can jump (T-653). Where a file really cannot jump, the movie goes on, the player says "This file does not allow jumping", and
   your saved place is no longer replaced by the first seconds. An incomplete file is not marked as watched. Not device tested.

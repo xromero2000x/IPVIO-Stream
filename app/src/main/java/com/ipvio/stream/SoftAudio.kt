@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 
 /**
  * Software audio decoder (FFmpeg): plays audio formats like AC3, E-AC3, DTS or TrueHD even when the device cannot
@@ -51,11 +52,28 @@ object SoftAudio {
         return ok
     }
 
+    private val decodes = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /** T-655: whether the decoder inside the app can play this format. Only after [available] was asked (every player build does). */
+    fun decodes(mime: String): Boolean = ok && decodes.getOrPut(mime) {
+        runCatching { Class.forName("androidx.media3.decoder.ffmpeg.FfmpegLibrary").getMethod("supportsFormat", String::class.java).invoke(null, mime) as Boolean }.getOrDefault(false)
+    }
+
+    /** T-655: the decoders of the device, without the formats that are left to the app ([SoundRescue]). Video is never touched. */
+    internal fun deviceDecoders(base: MediaCodecSelector, rescue: SoundRescue = SoundRescue.app, can: (String) -> Boolean = ::decodes) =
+        MediaCodecSelector { mime, secure, tunneling ->
+            if (MimeTypes.isAudio(mime) && rescue.blocksDevice(mime, can)) emptyList() else base.getDecoderInfos(mime, secure, tunneling)
+        }
+
+    internal fun output(sink: AudioSink, rescue: SoundRescue = SoundRescue.app): AudioSink = NoPassthroughSink(sink, rescue)
+
     fun factory(ctx: Context): DefaultRenderersFactory {
         AudioLevel.init(ctx)
         PlaybackPrefs.init(ctx)
         val mode = PlaybackPrefs.soundMode   // T-379c: Automatic = as before
-        return LevelledRenderersFactory(ctx, SoundModeLogic.blockPassthrough(mode))
+        SoundRescue.app.always = SoundModeLogic.blockPassthrough(mode)
+        return LevelledRenderersFactory(ctx)
+            .setMediaCodecSelector(deviceDecoders(MediaCodecSelector.DEFAULT))   // T-655
             .setExtensionRendererMode(
                 when (SoundModeLogic.extension(mode, available(ctx))) {
                     SoundModeLogic.Ext.OFF -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
@@ -70,7 +88,7 @@ object SoftAudio {
      * Same audio sink as Media3's default (DefaultRenderersFactory.buildAudioSink in 1.11.1), plus sound levelling
      * (T-028). The sink is shared by the platform and the FFmpeg audio renderer, so both decoders are covered.
      */
-    private class LevelledRenderersFactory(ctx: Context, private val blockPassthrough: Boolean) : DefaultRenderersFactory(ctx) {
+    private class LevelledRenderersFactory(ctx: Context) : DefaultRenderersFactory(ctx) {
         override fun buildAudioSink(
             context: Context,
             enableFloatOutput: Boolean,
@@ -81,19 +99,18 @@ object SoftAudio {
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                 .setAudioProcessors(arrayOf(AudioLevelProcessor()))
                 .build()
-            return if (blockPassthrough) NoPassthroughSink(sink) else sink
+            return output(sink)
         }
     }
 
     /**
-     * T-379c, "Always decode in the app": the sink says "unsupported" for every compressed format. The renderers then do not
-     * pick the passthrough path and decode with a decoder (device or FFmpeg) instead; PCM, which the FFmpeg renderer asks for,
-     * is answered by the real sink. [ForwardingAudioSink.getFormatSupport] is checked from memory of the Media3 API, not against
-     * the 1.11.1 sources (not reachable from the assistant's environment): **unverified**, the build shows it.
+     * T-379c, "Always decode in the app", and T-655, a format whose sound failed: the sink says "unsupported" for it. The renderers then do not
+     * pick the passthrough path and decode with a decoder (device or FFmpeg) instead; PCM, which the FFmpeg renderer asks for, is answered by the
+     * real sink. Both questions are needed: the renderer of the device asks [supportsFormat], which the forwarding class sends past [getFormatSupport].
      */
-    private class NoPassthroughSink(sink: AudioSink) : ForwardingAudioSink(sink) {
-        override fun getFormatSupport(format: Format): Int =
-            if (SoundModeLogic.sinkSupports(true, MimeTypes.AUDIO_RAW == format.sampleMimeType)) super.getFormatSupport(format)
-            else AudioSink.SINK_FORMAT_UNSUPPORTED
+    private class NoPassthroughSink(sink: AudioSink, private val rescue: SoundRescue) : ForwardingAudioSink(sink) {
+        private fun blocked(format: Format) = rescue.blocksOutput(format.sampleMimeType, MimeTypes.AUDIO_RAW == format.sampleMimeType)
+        override fun supportsFormat(format: Format): Boolean = !blocked(format) && super.supportsFormat(format)
+        override fun getFormatSupport(format: Format): Int = if (blocked(format)) AudioSink.SINK_FORMAT_UNSUPPORTED else super.getFormatSupport(format)
     }
 }
