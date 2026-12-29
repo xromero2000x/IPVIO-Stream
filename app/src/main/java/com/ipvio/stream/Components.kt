@@ -212,7 +212,7 @@ fun seriesInfo(item: Item): String {
 }
 
 /** For cards the smaller TMDB image size is enough (w342 instead of w500): less data, faster, less memory. T-070: w185 with "Weak device". */
-fun cardPoster(url: String): String = DevicePerfLogic.cardPoster(url, DevicePerf.profile.smallImages)
+fun cardPoster(url: String): String = DevicePerfLogic.cardPoster(url, DevicePerf.profile.smallImages || PlaybackPrefs.lineSlow)
 
 @Composable
 fun PosterCard(

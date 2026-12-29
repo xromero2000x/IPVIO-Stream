@@ -1,3 +1,18 @@
+## UPDATE 2026-12-29 - Slow line (T-678), with T-677 merged into `dev` and `main`
+
+- The app notices by itself that data arrives too slowly and takes a smaller version; setting "Internet connection". 5,001 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; laboratory runs in the task file. Not device tested.
+- Open: device test steps of B-994 and B-995; the limits of `LineLogic` on real boxes and HLS channels. No release. Next free: T-679, B-996, TESTING T550.
+
+## UPDATE 2026-12-29 - Standing picture is opened anew (T-677), branch `claude/vigilant-sagan-xy0u0z`
+
+- New decoder at the same place, then a smaller version or the software decoder, then the message. 4,988 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. The laboratory runs of T-663 and T-666 (healthy, slow, hanging from the start, radio with a still) show no false alarm. Not device tested. Not merged.
+- Next free: T-678, B-995, TESTING T549.
+
+## UPDATE 2026-12-29 - Audit: standing picture with sound
+
+- T-671, T-673 to T-676 are merged into `dev` and `main`.
+- `docs/audit/frozen-picture-2026-12-29.md`: Live TV does not notice a standing picture; proposal T-677, waits for approval. Next free: T-678, B-994, TESTING T548.
+
 ## UPDATE 2026-12-29 - Four corrections of the original project (T-673 to T-676), branch `claude/vigilant-sagan-xy0u0z`
 
 - T-673 phone code with 6 digits, T-674 side menu on touch boxes, T-675 ESPN address, T-676 trailers off for new installs. 4,980 unit tests, 0 failed, 3 skipped (all four together); debug and bench builds and check scripts clean. Not device tested. Not merged.
