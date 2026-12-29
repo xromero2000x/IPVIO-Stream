@@ -12,6 +12,25 @@ import java.lang.ref.WeakReference
  * Device behaviour (Fire TV's own "Match original frame rate", Google TV's system setting) is unverified.
  */
 object DisplayRate {
+    /** T-671: when a change of the display mode was last asked for ([android.os.SystemClock.elapsedRealtime]), 0 = never. */
+    @Volatile private var askedAt = 0L
+
+    /** T-671: the display may still be changing: a sound output that breaks or late pictures say nothing about the title or the device. */
+    fun settling(): Boolean = askedAt != 0L && android.os.SystemClock.elapsedRealtime() - askedAt < SETTLING_MS
+
+    private const val SETTLING_MS = 6_000L
+
+    fun dMode(m: android.view.Display.Mode) = FrameRateModeLogic.DMode(m.modeId, m.physicalWidth, m.physicalHeight, m.refreshRate)
+
+    /** The display mode the window asks for; 0 = the system chooses. */
+    fun setMode(window: Window, id: Int) {
+        val lp = window.attributes
+        if (lp.preferredDisplayModeId == id) return
+        askedAt = android.os.SystemClock.elapsedRealtime()
+        lp.preferredDisplayModeId = id
+        window.attributes = lp
+    }
+
     /** The window whose preferred display mode this object changed (so [restore] only undoes its own change). */
     private var changed: WeakReference<Window>? = null
 
@@ -23,6 +42,7 @@ object DisplayRate {
         val sdk = Build.VERSION.SDK_INT
         if (FrameRateModeLogic.usesSurfaceApi(sdk)) {
             if (surface == null || !surface.isValid) return null
+            askedAt = android.os.SystemClock.elapsedRealtime()
             runCatching { surface.setFrameRate(fps.coerceAtLeast(0f), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE, Surface.CHANGE_FRAME_RATE_ALWAYS) }
                 .onFailure { return null }
             return FrameRateModeLogic.line(fps, "surface", null)
@@ -31,12 +51,10 @@ object DisplayRate {
         if (fps <= 0f) { restore(window); return FrameRateModeLogic.line(0f, "display mode", null) }
         val display = window.decorView.display ?: return null
         val cur = display.mode
-        val modes = display.supportedModes.map { FrameRateModeLogic.DMode(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate) }
-        val id = FrameRateModeLogic.pickMode(FrameRateModeLogic.DMode(cur.modeId, cur.physicalWidth, cur.physicalHeight, cur.refreshRate), modes, fps)
+        val modes = display.supportedModes.map { dMode(it) }
+        val id = FrameRateModeLogic.pickMode(dMode(cur), modes, fps)
         if (id != null) {
-            val lp = window.attributes
-            lp.preferredDisplayModeId = id
-            window.attributes = lp
+            setMode(window, id)
             changed = WeakReference(window)
         }
         return FrameRateModeLogic.line(fps, "display mode", id)
@@ -46,11 +64,7 @@ object DisplayRate {
     fun restore(window: Window?) {
         val w = window ?: return
         if (changed?.get() !== w) return
-        runCatching {
-            val lp = w.attributes
-            lp.preferredDisplayModeId = 0
-            w.attributes = lp
-        }
+        runCatching { setMode(w, 0) }
         changed = null
     }
 }

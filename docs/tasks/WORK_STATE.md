@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - T-671 Live TV at 50 Hz by itself, branch `claude/vigilant-sagan-xy0u0z`
+
+- "Match frame rate: Automatic" is the new default (`LiveRateLogic.kt`, `LiveRate.kt`). 4,965 unit tests, 0 failed, 3 skipped; debug and bench builds green; all check scripts clean.
+  Not device tested, no pull request yet. Open: T-672 (report lines for interlaced pictures and teletext), not approved. Next free: T-673, B-990, TESTING T544.
+
 ## UPDATE 2026-12-29 - Audit of the rest of Live TV, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/audit/live-tv-rest-2026-12-29.md`: LT-07 (frame rate), LT-12 (guide identifiers), LT-13 (interlaced, teletext). No code changed, nothing approved. Proposals: T-671 frame rate "Always" (recommended), T-672 report lines for interlaced and teletext; LT-12 stays as it is.

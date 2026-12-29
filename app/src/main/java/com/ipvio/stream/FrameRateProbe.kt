@@ -38,6 +38,9 @@ class FrameRateProbe private constructor(private val player: ExoPlayer, private 
     /** R-20: playback speed, set on the main thread, read on the playback thread. */
     @Volatile private var speed = 1f
 
+    /** T-671: told the rate of the stream whenever it is known (main thread), whatever the setting is. */
+    var onRate: (Float) -> Unit = {}
+
     /** Rate this probe last set on the surface; main thread only. */
     private var applied = 0f
 
@@ -62,7 +65,7 @@ class FrameRateProbe private constructor(private val player: ExoPlayer, private 
                 else "probe: no trustworthy rate, gaps ms ${FrameRateProbeLogic.gapsText(state.lastWindow)}"
             )
         }
-        main.post { setOnSurface(fps) }
+        main.post { if (fps > 0f) onRate(fps); setOnSurface(fps) }
     }
 
     override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { resetRequested = true; streamRate = 0f }
@@ -80,6 +83,8 @@ class FrameRateProbe private constructor(private val player: ExoPlayer, private 
 
     /** R-09: a frame was rendered for the first time on the current surface (also a new one): set the stream's rate again. */
     override fun onRenderedFirstFrame() {
+        val declared = FrameRateModeLogic.rateFor(0f, player.videoFormat?.frameRate ?: 0f)
+        if (declared > 0f && speed == 1f) onRate(declared)   // T-671: such a stream is not measured
         // T-379f "Always": the stream's rate (probe, else the one its format declares) is asked for even when the change is not seamless
         if (always()) {
             val rate = FrameRateModeLogic.rateFor(streamRate, player.videoFormat?.frameRate ?: 0f)

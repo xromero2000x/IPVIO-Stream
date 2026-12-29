@@ -3986,6 +3986,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-439 Match frame rate: Off, Only seamless, Always (T-379f)
 
+- Changed by T-671 (B-989): "Automatic" is a fourth value and the default; "Always" takes 50 Hz before 25 Hz. The rest below still holds for "Off", "Only seamless" and "Always".
 - Expected: Settings > Player > Network and frame rate has "Match frame rate" with three values: "Off", "Only seamless" and "Always (short black picture)". Existing users keep what they had: the old on switch is "Only seamless" (the default), the old off switch is "Off"; the new value is stored under a new key and only counts while matching is on. "Only seamless" and "Off" behave exactly as before. "Always": Media3's own seamless-only switch stays off and the app asks the display for the rate of the title itself, also when the TV needs a mode change with a short black picture: Android 12 and newer on the player's surface with the "always change" strategy, Android 6 to 11 as the window's preferred display mode (same resolution only, lowest matching refresh multiple, for example 50 Hz for 25 fps), set back to the system's choice when the player closes. The rate is the one from the frame probe, else the one the format declares. A report line "Frame rate: always, 25 fps via surface" or "... via display mode, mode N / no matching mode" is written. The player settings reset gives back "Only seamless".
 - Marker: `object FrameRateModeLogic` in `app/src/main/java/com/ipvio/stream/FrameRateModeLogic.kt`
 - Marker: `object DisplayRate` in `app/src/main/java/com/ipvio/stream/DisplayRate.kt`
@@ -6915,3 +6916,15 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `if (HlsAnswers.knows(clean)) media.buildUpon()` in `app/src/main/java/com/ipvio/stream/PlayerStream.kt`
 - Test steps (**not device tested**): 1. A PPV channel without an event: the message after a few seconds, "Back" and zapping work, no warning sign on the channel afterwards. 2. The same channel during its event: it plays. 3. A normal channel that no longer exists: the message as before. 4. With "Hide broken titles" on, the PPV channel stays in the list.
 - Status: **not device tested**. JVM `LiveWaitLogicTest`; `docs/testing/LiveLab.kt.txt`.
+
+### B-989 Match frame rate: Automatic, Live TV at 50 Hz (T-671)
+
+- Expected: 1. "Match frame rate" has "Off", "Automatic" (default), "Only seamless" and "Always (short black picture)". 2. With "Automatic" on a TV or box that offers 50 Hz in the size it shows, channels and catch-up with 25 or 50 pictures play at 50 Hz: one short black picture, then no more between channels and in the menus. Films, series and leaving the app give the usual mode back. 3. The very first change comes after 20 seconds on a channel; leaving within a minute gives the old mode back, and after two such exits the app stops changing on this display. Later the change comes while the channel loads. 4. Without 50 Hz, on phones, or with frame rate changes off in the system: nothing changes. 5. The report says what the display offers, what was asked and what was reached.
+- Marker: `class LiveRateMachine(` in `app/src/main/java/com/ipvio/stream/LiveRateLogic.kt`
+- Marker: `if (foreground) LiveRate.opened(findActivity(ctx), cur.live || cur.archive != null)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (output && DisplayRate.settling() && soundFails[0] == 0)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `LiveRate.closed()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `LiveRate.stopped()` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `fpsAuto = p.getBoolean("fps_auto", true)` in `app/src/main/java/com/ipvio/stream/Playback.kt`
+- Test steps (**not device tested**): 1. Old Xiaomi box and old Fire TV stick at 60 Hz: open a French channel and stay. After about 20 seconds the picture goes black for a moment, then a news ticker runs evenly; the TV's info display says 50 Hz. 2. Stay 4 minutes, zap through ten channels and open some from the list: no further black picture. 3. Open a film: the TV goes back once. 4. Press Home: other apps have their usual mode. 5. Open Live TV again: the change comes while the channel loads. 6. Settings > Diagnostics: lines "Live TV at 50 Hz". 7. With an amplifier and AC-3 5.1: the sound comes back after the change and the menu still names AC-3. 8. A box set to 60 Hz only: nothing happens. 9. "Only seamless": no change of the display on Android below 11.
+- Status: **not device tested**. JVM `LiveRateLogicTest`, `FrameRateModeLogicTest`; `docs/testing/LiveLab.kt.txt`.

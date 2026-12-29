@@ -83,6 +83,7 @@ object PlaybackSummary {
     /** T-577 (S7-26): the frame rate setting as the report names it. */
     internal fun frameRateText(m: FrameRateModeLogic.Mode): String = when (m) {
         FrameRateModeLogic.Mode.OFF -> "off"
+        FrameRateModeLogic.Mode.AUTO -> "automatic"
         FrameRateModeLogic.Mode.SEAMLESS -> "only seamless"
         FrameRateModeLogic.Mode.ALWAYS -> "always"
     }
@@ -92,7 +93,7 @@ object PlaybackSummary {
         PlaybackPrefs.init(ctx)
         return PlaybackSummaryLogic.settingsLine(
             AppSettings.bufferMode, AppSettings.bufferLearned, PlaybackPrefs.tunneling,
-            frameRateText(FrameRateModeLogic.mode(AppSettings.autoFps, PlaybackPrefs.fpsAlways)), PlaybackPrefs.retryLevel, PlaybackPrefs.soundMode, SoftAudio.checkedResult()
+            frameRateText(FrameRateModeLogic.now()), PlaybackPrefs.retryLevel, PlaybackPrefs.soundMode, SoftAudio.checkedResult()
         )
     }
 }

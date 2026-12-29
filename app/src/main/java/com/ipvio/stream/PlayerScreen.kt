@@ -785,6 +785,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         val output = SoundRescueLogic.outputError(e.errorCode)
         val own = e0.rendererFormat?.sampleMimeType
         if (!output && own?.startsWith("audio/") != true) return false
+        // T-671: the TV changes its mode; the first error then does not blame the format, a second one does
+        if (output && DisplayRate.settling() && soundFails[0] == 0) { soundFails[0] = 1; return false }
         // An output error can name the decoded sound: then the format of the chosen track counts
         val mime = (if (output) soundMime() else null) ?: own?.takeIf { it != androidx.media3.common.MimeTypes.AUDIO_RAW } ?: return false
         val played = if (readyBefore == 0L) 0L else System.currentTimeMillis() - readyBefore
@@ -1168,7 +1170,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 val shown = player.videoDecoderCounters?.let { it.ensureUpdated(); it.renderedOutputBufferCount }
                 val vc = player.videoDecoderCounters
                 val slow = slowPicture.look(ticks, player.currentPosition, shown ?: 0, shown != null && player.isPlaying && player.playbackParameters.speed == 1f &&
-                        (!cur.live || second == null) && !PlayerHandover.isPreviewing(player) && cur.url !in pictureTold, player.videoFormat?.frameRate ?: 0f, vc?.skippedOutputBufferCount ?: 0)
+                        (!cur.live || second == null) && !PlayerHandover.isPreviewing(player) && cur.url !in pictureTold && !DisplayRate.settling(), player.videoFormat?.frameRate ?: 0f, vc?.skippedOutputBufferCount ?: 0)
                 // T-666: a channel may send few pictures itself (radio with a still), so there they must also be late
                 val late = !cur.live || (vc != null && latePictures.late(vc.droppedBufferCount, vc.totalVideoFrameProcessingOffsetUs, vc.videoFrameProcessingOffsetCount))
                 if (slowPicture.fresh && vc != null) latePictures.mark(vc.droppedBufferCount, vc.totalVideoFrameProcessingOffsetUs, vc.videoFrameProcessingOffsetCount)
@@ -1541,6 +1543,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             runCatching { player.stop() }
             // T-342b (b4): kept for the next open when allowed (not on 1 GB boxes, not after an error, not while the app closes)
             val act = findActivity(ctx)
+            LiveRate.closed()
             DisplayRate.restore(act?.window)   // T-379f: Android 6 to 11 gets the system display mode back
             val visible = act != null && !act.isFinishing && act.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             if (!PlayerHandover.keep(ctx, built, player.playerError != null, visible)) player.release()
@@ -1746,7 +1749,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     // Only copies the picture on screen; playback is not touched. Not for archive (catch-up) playback.
     val stillView = remember { arrayOfNulls<PlayerView>(1) }
     // T-270: display frame rate from the first frames' timestamps when the stream's format reports none
-    remember(player) { FrameRateProbe.install(player) { stillView[0] } }
+    remember(player) { FrameRateProbe.install(player) { stillView[0] } }.onRate = { LiveRate.rate(findActivity(ctx), cur.live || cur.archive != null, it) }
+    // T-671: Live TV at 50 Hz; again after a stay in the background
+    LaunchedEffect(cur.itemId, cur.live, cur.archive, foreground) { if (foreground) LiveRate.opened(findActivity(ctx), cur.live || cur.archive != null) }
     LaunchedEffect(cur.itemId, cur.live, cur.archive) {
         if (!cur.live || cur.archive != null) return@LaunchedEffect
         delay(LiveStillLogic.CAPTURE_FIRST_MS)

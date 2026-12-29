@@ -82,7 +82,7 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
         .also {
             // Frame rate: only switch if the TV can do it seamlessly (no flashing); can be turned off under Settings > Player
             // T-379f: in "Always" the app asks the display itself (FrameRateProbe / DisplayRate), so Media3's seamless-only switch stays off
-            it.videoChangeFrameRateStrategy = if (FrameRateModeLogic.media3Seamless(FrameRateModeLogic.mode(AppSettings.autoFps, PlaybackPrefs.fpsAlways))) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
+            it.videoChangeFrameRateStrategy = if (FrameRateModeLogic.media3Seamless(FrameRateModeLogic.now())) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
         }
     StreamHeaders.bind(player, headerHolder)
     ChannelOpenPerf.watch(player)   // T-342b (b1): test builds only

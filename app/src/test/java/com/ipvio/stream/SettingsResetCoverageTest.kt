@@ -61,7 +61,7 @@ class SettingsResetCoverageTest {
         "PlaybackPrefs.setQuality" to "PlaybackPrefs.setQuality(", "PlaybackPrefs.setFallback" to "PlaybackPrefs.setFallback(",
         "PlaybackPrefs.setProbe" to "PlaybackPrefs.setProbe(", "PlaybackPrefs.setTunneling" to "PlaybackPrefs.setTunneling(",
         "PlaybackPrefs.setRetryLevel" to "PlaybackPrefs.setRetryLevel(", "PlaybackPrefs.setLiveFallback" to "PlaybackPrefs.setLiveFallback(",
-        "PlaybackPrefs.setSoundMode" to "PlaybackPrefs.setSoundMode(", "PlaybackPrefs.setFpsAlways" to "PlaybackPrefs.setFpsAlways(",
+        "PlaybackPrefs.setSoundMode" to "PlaybackPrefs.setSoundMode(", "PlaybackPrefs.setFpsAlways" to "PlaybackPrefs.setFpsAlways(", "PlaybackPrefs.setFpsAuto" to "PlaybackPrefs.setFpsAuto(",
         "PlaybackPrefs.setHomePreview" to "PlaybackPrefs.setHomePreview(",
         "LiveSettings.setTimeshift" to "LiveSettings.setTimeshift(", "LiveSettings.setBufferMb" to "LiveSettings.setBufferMb(",
         "LiveSettings.setRewindMin" to "LiveSettings.setRewindMin(", "LiveSettings.setBufferDir" to "LiveSettings.setBufferDir(",

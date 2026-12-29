@@ -98,6 +98,7 @@ object Lang {
         loadT653Texts()  // T-653: file that cannot jump
         loadT655Texts()  // T-655: sound rescue
         loadT663Texts()  // T-663: picture too heavy
+        loadT671Texts()  // T-671: frame rate, automatic
         loadT669Texts()  // T-669: channel without a broadcast, T-668: no further connection
         loadT666Texts()  // T-666: picture of a channel too heavy, T-670: names of audio tracks
         loadT664Texts()  // T-664: movie without sound

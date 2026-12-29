@@ -120,3 +120,31 @@ class LiveLabLimitLastTest : LiveLab() { @Test fun shot() = go("ll15", LiveServe
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
 /** From a good channel to an event channel (c1, known by its category) and on to one that is gone (c2), both with a 404. */
 class LiveLabGoneTest : LiveLab() { @Test fun shot() = go("ll16", LiveServer(f("good-join.ts"), status = 404), "", w(1) + listOf(KeyEvent.KEYCODE_CHANNEL_UP, W, W, KeyEvent.KEYCODE_CHANNEL_UP, W)) }
+
+/** The system allows seamless changes only, the usual value; without this the laboratory answers "never". */
+@org.robolectric.annotation.Implements(android.hardware.display.DisplayManager::class)
+class SeamlessOnly : org.robolectric.shadows.ShadowDisplayManager() { @org.robolectric.annotation.Implementation(minSdk = 31) fun getMatchContentFrameRateUserPreference() = 1 }
+/** T-671: a TV that offers 50 Hz. [follows] = it does what the window asks for; [known] = 50 Hz was watched before. What the window asks for is printed.
+ * The display of the laboratory says 60 Hz whatever is asked, so both runs end with "the device did not follow". */
+abstract class LiveLab50 : LiveLab() {
+    private val id = android.view.Display.DEFAULT_DISPLAY
+    private fun mode(n: Int, r: Float) = org.robolectric.shadows.ShadowDisplayManager.ModeBuilder.modeBuilder(n).setWidth(1920).setHeight(1080).setRefreshRate(r).build()
+    private fun tv(at: Float) = org.robolectric.shadows.ShadowDisplayManager.setSupportedModes(id, mode(now, at), mode(8, if (at == 50f) 60f else 50f), mode(9, 24f))
+    private var now = 1
+    protected fun tvGo(name: String, follows: Boolean, known: Boolean, keys: Int) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication(); now = app.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(id).mode.modeId; tv(60f)
+        if (known) app.getSharedPreferences("ipvio_display", 0).edit().putInt("tv", LiveRateLogic.tv(app.getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(id).supportedModes.map { DisplayRate.dMode(it) }))
+            .putBoolean("live50_ok", true).putBoolean("live50_europe", true).commit()
+        var before = -1; val h = android.os.Handler(android.os.Looper.getMainLooper()); val t0 = System.currentTimeMillis()
+        val look = object : Runnable { override fun run() {
+            val w = activity()?.window?.attributes?.preferredDisplayModeId ?: 0
+            if (w != before) { before = w; println("SHOT %.1f s: the window asks for mode $w".format((System.currentTimeMillis() - t0) / 1000.0)); if (follows) { tv(if (w == 0) 60f else 50f) } }
+            h.postDelayed(this, 200) } }
+        h.post(look); go(name, LiveServer(f("good-join.ts")), "", w(keys)); h.removeCallbacks(look)
+    }
+    private fun activity() = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).firstOrNull()
+}
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class, SeamlessOnly::class])
+class LiveLab50FirstTest : LiveLab50() { @Test fun shot() = tvGo("ll17", follows = true, known = false, keys = 8) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class, SeamlessOnly::class])
+class LiveLab50DeafTest : LiveLab50() { @Test fun shot() = tvGo("ll18", follows = false, known = true, keys = 4) }

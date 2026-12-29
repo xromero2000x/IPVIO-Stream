@@ -26,6 +26,7 @@ class SettingsFilesBackupTest {
         "ipvio_tls" to "certificates accepted on this device",
         "ipvio_vpn" to "VPN of this device",
         "ipvio_dns" to "DNS of this network",
+        "ipvio_display" to "what this device learned about its TV (T-671)",
     )
 
     /** Not carried today although a viewer sets something there: open, the backup keys are the maintainer's decision. */

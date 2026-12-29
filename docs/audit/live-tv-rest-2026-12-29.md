@@ -104,3 +104,5 @@ Plan T-671 (needs approval):
 
 Risk: medium, player area. Tests: the rules as pure logic on the JVM (all rows above), the player screen in the laboratory. Only a device shows the black
 picture, its length and the modes offered.
+
+State: done as T-671 the same day, but automatic instead of asked (order of the repository owner); the rules are in `docs/tasks/T-671-live-tv-50-hz.md`.

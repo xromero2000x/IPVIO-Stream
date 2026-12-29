@@ -23,16 +23,28 @@ class FrameRateModeLogicTest {
 
     @Test fun choicesRoundTrip() {
         for (m in Mode.values()) {
-            val (a, al) = FrameRateModeLogic.fromChoice(FrameRateModeLogic.choice(m))
-            assertEquals(m, FrameRateModeLogic.mode(a, al))
+            assertEquals(m, FrameRateModeLogic.fromChoice(FrameRateModeLogic.choice(m)))
         }
-        assertEquals(true to false, FrameRateModeLogic.fromChoice(99))
+        assertEquals(Mode.AUTO, FrameRateModeLogic.fromChoice(99))
     }
 
     @Test fun media3OnlySwitchesInSeamlessMode() {
         assertTrue(FrameRateModeLogic.media3Seamless(Mode.SEAMLESS))
         assertFalse(FrameRateModeLogic.media3Seamless(Mode.OFF))
         assertFalse(FrameRateModeLogic.media3Seamless(Mode.ALWAYS))
+        assertTrue(FrameRateModeLogic.media3Seamless(Mode.AUTO))   // T-671: films and series as before
+    }
+
+    @Test fun automaticIsTheDefaultAndGivesWayToTheOtherValues() {   // T-671
+        assertEquals(Mode.AUTO, FrameRateModeLogic.mode(true, false, true))
+        assertEquals(Mode.ALWAYS, FrameRateModeLogic.mode(true, true, true))
+        assertEquals(Mode.OFF, FrameRateModeLogic.mode(false, false, true))
+    }
+
+    @Test fun alwaysTakes50HzFor25Pictures() {   // T-671: one mode for channels with 25 and 50 pictures
+        val m25 = DMode(6, 3840, 2160, 25f)
+        assertEquals(2, FrameRateModeLogic.pickMode(m60, listOf(m60, m25, m50), 25f))
+        assertEquals(6, FrameRateModeLogic.pickMode(m60, listOf(m60, m25), 25f))
     }
 
     @Test fun apiRanges() {
