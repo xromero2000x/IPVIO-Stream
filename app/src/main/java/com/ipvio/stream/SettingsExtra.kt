@@ -83,6 +83,13 @@ fun SourceSettingsSection(ctx: Context) {
     val opts = listOf("Automatisch (passend zum Gerät)", "Immer die höchste", "Höchstens Full HD", "Höchstens HD (spart Daten)")
     SelectRow("Bei mehreren Quellen", opts[PlaybackPrefs.quality], opts, PlaybackPrefs.quality, help = listOf("Viele Anbieter haben denselben Film mehrfach (4K, FHD, HD). „Automatisch“ nimmt die beste Quelle, die dein Gerät flüssig " +
             "schafft: 4K nur mit 4K-Bildschirm und passendem Decoder. Eine feste Wahl auf der Detailseite hat immer Vorrang.", "Dieses Gerät: " + DeviceCaps.summary())) { PlaybackPrefs.setQuality(ctx, it) }
+    // T-678: by itself the app looks at what is loaded ahead while something plays
+    val lineNames = listOf("Automatisch", "Langsam (ADSL)", "Schnell (Glasfaser)")
+    SelectRow("Internetverbindung", lineNames[PlaybackPrefs.line], lineNames, PlaybackPrefs.line, help = listOf(LINE_HELP)) { PlaybackPrefs.setLine(ctx, it) }
+    if (PlaybackPrefs.line == LineLogic.AUTO && PlaybackPrefs.lineLimit > 0) PillRow {
+        Text(LINE_LEARNED, color = DS.Warning, fontSize = 15.sp)
+        SmallPill(LINE_RESET) { PlaybackPrefs.setLine(ctx, LineLogic.AUTO) }
+    }
     ToggleRow(
         "Bei Störung automatisch wechseln",
         "Ruckelt ein Titel mehrmals oder lässt er sich nicht abspielen, nimmt die App eine andere (kleinere) Quelle desselben Titels – an derselben Stelle.",

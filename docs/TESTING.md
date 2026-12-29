@@ -545,4 +545,5 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T545 | Side menu on touch boxes (T-674): `TouchLayoutLogicTest`. Device steps: B-991 | exists; run with Gradle; not device tested |
 | T546 | ESPN addresses (T-675): `EspnLogicTest`. Device steps: B-992 | exists; run with Gradle; not device tested |
 | T547 | Trailer default (T-676): `TrailerDefaultLogicTest`, `ResetKeepsDefaultMarkersSourceTest`, `StyleLogicTest`. Device steps: B-993 | exists; run with Gradle; not device tested |
+| T549 | Slow line (T-678): `LineLogicTest` (detection, no false alarm, limit after the second title, way back, wrong clock, setting, rows of the player); by hand the `LineLive*` tests of `docs/testing/LiveLab.kt.txt` and `docs/testing/line-signals.py`. Device steps: B-995 | exists; run with Gradle; not device tested |
 | T548 | Standing picture with sound (T-677): `FrozenPictureLogicTest` (detection, no false alarm, steps, count, decoder choice), `NoPictureLogicTest`; by hand the `Freeze*` tests of `docs/testing/LiveLab.kt.txt` and `PictureLab.kt.txt`. Device steps: B-994 | exists; run with Gradle; not device tested |

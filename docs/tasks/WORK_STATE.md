@@ -1,6 +1,7 @@
-## UPDATE 2026-12-29 - Audit: slow line
+## UPDATE 2026-12-29 - Slow line (T-678), with T-677 merged into `dev` and `main`
 
-- `docs/audit/slow-line-2026-12-29.md`: proposal T-678 (the reserve runs out), waits for approval. T-677 is not merged yet. Next free: T-679, B-995, TESTING T549.
+- The app notices by itself that data arrives too slowly and takes a smaller version; setting "Internet connection". 5,001 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; laboratory runs in the task file. Not device tested.
+- Open: device test steps of B-994 and B-995; the limits of `LineLogic` on real boxes and HLS channels. No release. Next free: T-679, B-996, TESTING T550.
 
 ## UPDATE 2026-12-29 - Standing picture is opened anew (T-677), branch `claude/vigilant-sagan-xy0u0z`
 

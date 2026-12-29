@@ -72,7 +72,7 @@ abstract class LiveLab : PlayerShotBase() {
         parts(false, Part(name, keys) {
             androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { (RemoteHub.player as? ExoPlayer)?.let { it.setVideoSurface(surface); if (!sound) it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true).build(); return@LaunchedEffect }; kotlinx.coroutines.delay(50) } }
             PlayerScreen(PlayReq(list[0].title, list[0].url, list[0].id, true, 0L), list, list) {} })
-        println("SHOT $name: buffer level ${AppSettings.bufferLearned}, tier ${Mem.tier(app)}, guide questions ${s.guide.get()}, stream connections ${s.log}")
+        println("SHOT $name: line ${PlaybackPrefs.lineMemory}, limit ${PlaybackPrefs.lineLimit}"); println("SHOT $name: buffer level ${AppSettings.bufferLearned}, tier ${Mem.tier(app)}, guide questions ${s.guide.get()}, stream connections ${s.log}")
         println("SHOT $name: broken ${list.filter { DeadLinks.isDead(it.url) }.map { it.id }}")
         Diag.history.takeLast(12).forEach { println("SHOT $name diagnostics: ${it.second}") }
     }
@@ -158,8 +158,10 @@ class FreezeLiveCureTest : LiveLab() { @Test fun shot() = go("fz4", LiveServer(f
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
 class FreezeLiveBufferTest : LiveLab() { @Test fun shot() { LiveSettings.init(org.robolectric.RuntimeEnvironment.getApplication()); LiveSettings.setTimeshift(org.robolectric.RuntimeEnvironment.getApplication(), true); go("fz6", LiveServer(f("big-join.ts")), "freeze1", w(9), two = false) } }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
-class LineLive6Test : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("ln6", LiveServer(f("good-join.ts"), burst = 5.0, speed = 0.6), "", w(12)) }
+class LineLiveSlowTest : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("lnSlow", LiveServer(f("good-join.ts"), burst = 6.0, speed = 0.9, small = f("good-join.ts")), "", w(16)) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
-class LineLive8Test : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("ln8", LiveServer(f("good-join.ts"), burst = 5.0, speed = 0.85), "", w(12)) }
+class LineLiveFineTest : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("lnFine", LiveServer(f("good-join.ts"), burst = 5.0, speed = 1.08, small = f("good-join.ts")), "", w(16)) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
-class LineLive10Test : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("ln10", LiveServer(f("good-join.ts"), burst = 5.0, speed = 1.0), "", w(12)) }
+class LineLiveOneTest : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("lnOne", LiveServer(f("good-join.ts"), burst = 6.0, speed = 0.9), "", w(16), two = false) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class LineLiveBufferTest : LiveLab() { init { step = 4_000 }; @Test fun shot() { val app = org.robolectric.RuntimeEnvironment.getApplication(); LiveSettings.init(app); LiveSettings.setTimeshift(app, true); go("lnb", LiveServer(f("good-join.ts"), burst = 6.0, speed = 0.9, small = f("good-join.ts")), "", w(16)) } }

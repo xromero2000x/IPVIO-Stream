@@ -15,16 +15,20 @@ CHECK={'ADSL 4.5':lambda d,t,r:4.5,'VDSL 9':lambda d,t,r:9,'VDSL 9, gaps of 3 to
 LINES.update(CHECK)
 def run(a):
     line,policy=a; rnd=random.Random(7); f=LINES[line]
+    seen=None
     cap=0; until=-1; back=1; tried=None; ncut=0; stall=0; low=0; total=0; changes=0
     last=[]  # results of the last measurements, for the fixed thresholds
     for d in range(30):
         if policy=='playlist':   # once a day; the server may be slow to make the list
             v=min(f(d,0,rnd),60)*rnd.choice([1,1,.6,.3,.1]); cap=2 if v<3 else 1 if v<10 else 0
+        if policy=='app':   # LineLogic.daily
+            if tried is not None and tried<d: tried=None; back=1
+            if cap and d>=until: cap-=1; until=d+back; tried=d; changes+=1
         if policy in('stalls','reserve','trend','empty') and cap and d>=until: cap-=1; until=d+back; changes+=1; tried=d
         if policy in('trend','empty') and tried is not None and d>tried: back=1; tried=None   # the better version held for an evening
         t=0
         while t<10800:
-            film=t>=7200; n=1200 if not film else 3600; ver=cap; buf=0.0; play=False; hist=[]; cuts=[]; armed=False; got=0.0; act=0; ok=True; full=False
+            film=t>=7200; n=1200 if not film else 3600; ver=cap; buf=0.0; play=False; hist=[]; cuts=[]; armed=False; ran=False; got=0.0; act=0; ok=True; full=False
             fac=rnd.choice([.8,1,1.2]); ph=rnd.random()*60
             for s in range(n):
                 br=RATE[ver]*fac*(1.25 if ((s+ph)%60)<20 else .875); c=f(d,t+s,rnd)
@@ -86,6 +90,31 @@ def run(a):
                             ver+=1; cuts=[]; hist=[]; changes+=1
                             if ver>cap: back=min(back*2,8) if tried==d else 1; tried=None; cap=ver; until=d+back
                     if film and cap and ver==cap and len(hist)==30 and min(sum(hist[i:i+10])/10 for i in (0,10,20))>2.6: cap-=1; changes+=1; hist=[]; back=1
+                if policy=='app' and s>3:   # ReserveWatch and LineLogic.tooSlow / plenty; versions 0, 1, 2 = Full HD, HD, SD
+                    if loading: hist.append(inn); hist=hist[-60:]
+                    th=[sum(hist[-10:])/10,sum(hist[-20:-10])/10,sum(hist[-30:-20])/10] if len(hist)>=30 else [sum(hist[-10:])/10,sum(hist[-20:-10])/10] if len(hist)>=20 else []
+                    stopped=ran and not play; ran=play
+                    lowr=stopped or (armed and buf<1.5)
+                    if play and buf>=2.5: armed=True
+                    v=''
+                    if lowr and loading:
+                        counts=armed or stopped; armed=False; run_=mx=0
+                        for x in hist[-10:]: run_=run_+1 if x<.05 else 0; mx=max(mx,run_)
+                        if len(th)>=(2 if stopped else 3) and all(.05<x<.95 for x in th): v='steady'; cuts=[]; hist=[]
+                        elif counts and mx<3 and not(cuts and s-cuts[-1]<10):
+                            cuts=[x for x in cuts if s-x<=600]+[s]
+                            if len(cuts)>=3: v='again'; cuts=[]
+                    elif len(th)==3 and min(th)>2.6:
+                        hist=[]
+                        if film and cap and ver<=cap: cap-=1; back=1; seen=None; changes+=1
+                    if v and ver<2:
+                        ver+=1; changes+=1; hist=[]; armed=False; ran=False; key=(d,t)
+                        if ver>cap:
+                            if tried==d: back=min(back*2,8); cap=ver; until=d+back; tried=None
+                            else:
+                                fresh=seen and d-seen[0]<=1; o=seen
+                                if not(fresh and (ver<=o[1] if o[2]==key else ver<o[1])): seen=(d,ver,key)
+                                if fresh and o[2]!=key and min(ver,o[1])>cap: cap=min(ver,o[1]); until=d+1; back=1; tried=None
             t+=n
     h=total/3600; return line,policy,stall/60/h,100*low/total,changes,ncut/h
 def lines():
@@ -97,12 +126,12 @@ def lines():
     return out
 RAND=lines(); LINES.update(RAND)
 if __name__=='__main__':
-    P=['none','speed','playlist','stalls','reserve','trend','empty']
+    P=['none','speed','playlist','stalls','reserve','trend','empty','app']
     names=list(LINES)
     with mp.Pool(4) as p: R=p.map(run,[(l,q) for l in names for q in P],4)
     D={(x[0],x[1]):x for x in R}
-    print('empty: waiting min/h | cuts/h | too low % | changes')
+    print('app: waiting min/h | cuts/h | too low % | changes')
     for l in names:
-        if l not in RAND: x=D[l,'empty']; print(f'{l:42}{x[2]:.1f} | {x[5]:.1f} | {x[3]:.0f} | {x[4]}')
+        if l not in RAND: x=D[l,'app']; print(f'{l:42}{x[2]:.1f} | {x[5]:.1f} | {x[3]:.0f} | {x[4]}')
     for name,part in (('named lines',[l for l in names if l not in RAND]),('40 random lines',list(RAND))):
         for q in P: r=[D[l,q] for l in part]; print(f'{name:16}{q:9} waiting {sum(x[2] for x in r)/len(r):.2f} | cuts {sum(x[5] for x in r)/len(r):.1f} | worst {max(x[5] for x in r):.0f} | too low {sum(x[3] for x in r)/len(r):.0f} % | changes {sum(x[4] for x in r)/len(r):.0f}')

@@ -1879,8 +1879,9 @@ private fun BillboardLayer(fade: () -> Float, calm: () -> Float, item: State<Ite
     // no trailer either while this screen is kept hidden under a detail or person page (it played on, with sound,
     // under the page; the home trailer is on by default)
     // T-342a (test builds, bb_mask2 LIGHT_BACKDROP): the light background modelled on IMD TV instead of the full-window one
-    if (!BbSwitch.off(BillboardPerfLogic.NO_BB_BACKDROP) && BbSwitch.on2(BillboardBakeMask.LIGHT_BACKDROP)) LightBackdrop(bi, Modifier.fillMaxSize(), fade = fade, liveOn = full && !hidden && PlaybackPrefs.homePreview)
-    else if (!BbSwitch.off(BillboardPerfLogic.NO_BB_BACKDROP)) BillboardBackdrop(bi, Modifier.fillMaxSize(), fade = fade, trailerOn = BillboardLogic.trailerOn(General.trailerHome, full, Billboard.trailerStopped, hidden), liveOn = full && !hidden && PlaybackPrefs.homePreview, calmFade = calm, cinema = !General.homeClassic, readShade = true, onScreen = !hidden)
+    // T-678: neither a preview nor a trailer by itself on a slow line
+    if (!BbSwitch.off(BillboardPerfLogic.NO_BB_BACKDROP) && BbSwitch.on2(BillboardBakeMask.LIGHT_BACKDROP)) LightBackdrop(bi, Modifier.fillMaxSize(), fade = fade, liveOn = full && !hidden && PlaybackPrefs.homePreview && !PlaybackPrefs.lineSlow)
+    else if (!BbSwitch.off(BillboardPerfLogic.NO_BB_BACKDROP)) BillboardBackdrop(bi, Modifier.fillMaxSize(), fade = fade, trailerOn = BillboardLogic.trailerOn(General.trailerHome && !PlaybackPrefs.lineSlow, full, Billboard.trailerStopped, hidden), liveOn = full && !hidden && PlaybackPrefs.homePreview && !PlaybackPrefs.lineSlow, calmFade = calm, cinema = !General.homeClassic, readShade = true, onScreen = !hidden)
     if (!BbSwitch.off(BillboardPerfLogic.NO_BB_INFO)) bi?.let { BillboardInfo(it, infoMod.graphicsLayer { alpha = fade() * (1f - calm()); translationY = (1f - fade()) * 20.dp.toPx() }) }
 }
 

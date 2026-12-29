@@ -104,6 +104,16 @@ object PlaybackPrefs {
     var learnedCap by mutableIntStateOf(0)
         private set
     private var fails4k = 0
+    /** T-678: "Internet connection", [LineLogic.AUTO], [LineLogic.SLOW] or [LineLogic.FAST]. */
+    var line by mutableIntStateOf(LineLogic.AUTO)
+        private set
+    /** T-678: what the app has learned about the line of this device. */
+    var lineMemory by mutableStateOf(LineLogic.Memory())
+        private set
+    /** T-678: the largest rank the line carries, 0 = no limit. */
+    val lineLimit: Int get() = LineLogic.limit(line, lineMemory.cap)
+    /** T-678: extras that load a lot are left out. */
+    val lineSlow: Boolean get() = LineLogic.slow(lineLimit)
     @Volatile private var inited = false
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("ipvio_playback", Context.MODE_PRIVATE)
@@ -128,7 +138,36 @@ object PlaybackPrefs {
         soundMode = SoundModeLogic.clamp(p.getInt("sound_mode", SoundModeLogic.AUTO))
         learnedCap = p.getInt("learned_cap", 0)
         fails4k = p.getInt("fails_4k", 0)
+        line = LineLogic.clamp(p.getInt("line", LineLogic.AUTO))
+        lineMemory = LineLogic.Memory(
+            p.getInt("line_cap", 0).coerceIn(0, 3), p.getLong("line_until", 0L), p.getInt("line_pause", 1).coerceIn(1, LineLogic.MAX_PAUSE),
+            p.getLong("line_tried", 0L), p.getLong("line_seen_day", 0L), p.getInt("line_seen_rank", 0), p.getInt("line_seen_key", 0)
+        )
+        lineDay(c)
     }
+
+    /** Days since 1970 on the clock of the viewer. */
+    private fun today(): Long = System.currentTimeMillis().let { (it + java.util.TimeZone.getDefault().getOffset(it)) / 86_400_000L }
+
+    private fun learnLine(c: Context, m: LineLogic.Memory) {
+        if (m == lineMemory) return
+        if (m.cap != lineMemory.cap) Diag.note("Line: limit " + lineMemory.cap + " -> " + m.cap + " (0 = none, 3 = Full HD, 2 = HD, 1 = SD)")
+        lineMemory = m
+        prefs(c).edit().putInt("line_cap", m.cap).putLong("line_until", m.until).putInt("line_pause", m.pause).putLong("line_tried", m.tried)
+            .putLong("line_seen_day", m.seenDay).putInt("line_seen_rank", m.seenRank).putInt("line_seen_key", m.seenKey).apply()
+    }
+
+    /** T-678: before a title opens; on a new day a larger version may be tried again. */
+    fun lineDay(c: Context) { init(c); learnLine(c, LineLogic.daily(lineMemory, today())) }
+
+    /** T-678: the line was too slow for title [key]; [rank] is what is left. */
+    fun lineTooSlow(c: Context, rank: Int, key: String) { init(c); learnLine(c, LineLogic.tooSlow(lineMemory, rank, key.hashCode(), today())) }
+
+    /** T-678: a movie of [rank] arrived much faster than it plays. */
+    fun linePlenty(c: Context, rank: Int) { init(c); learnLine(c, LineLogic.plenty(lineMemory, rank)) }
+
+    /** T-678: a choice in the settings also forgets what was learned. */
+    fun setLine(c: Context, v: Int) { line = LineLogic.clamp(v); prefs(c).edit().putInt("line", line).apply(); learnLine(c, LineLogic.Memory()) }
 
     /** The choice of "Device performance" (stored by [DevicePerf]); read here because this object may start before it. */
     private fun perfMode(c: Context): Int =
@@ -152,12 +191,13 @@ object PlaybackPrefs {
     fun cap(c: Context): Int {
         init(c)
         DeviceCaps.init(c)
-        return QualityLogic.cap(quality, QualityLogic.deviceMax(DeviceCaps.displayHeight, DeviceCaps.hevc4k, learnedCap))
+        return LineLogic.movieCap(quality, QualityLogic.cap(quality, QualityLogic.deviceMax(DeviceCaps.displayHeight, DeviceCaps.hevc4k, learnedCap)), lineLimit)
     }
 
     /** T-665: the largest version a row of the channel list opens by itself (a rank of [LiveBundleLogic.rank]). */
-    fun liveLimit(c: Context): Int {
-        init(c)
+    fun liveLimit(c: Context): Int { init(c); return LineLogic.liveCap(quality, deviceLiveLimit(c), lineLimit) }   // T-678: nor more than the line carries
+
+    private fun deviceLiveLimit(c: Context): Int {
         val weak = LiveVersionLogic.weak(DevicePerf.mode, Mem.tier(c), Mem.totalMb(c))
         if (weak || quality != QualityLogic.AUTO) return LiveVersionLogic.limit(quality, 0, weak)   // no look at the decoders needed
         DeviceCaps.init(c)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Slow lines: while a channel, a movie or an episode plays, the app watches how much is loaded ahead. When data keeps arriving slower than it is played, it takes a smaller version of the same title at the same place, and after a second
+  title it opens the others in that size at once. The next day it tries a larger one again. New setting "Internet connection" (Automatic, Slow (ADSL), Fast (fiber)) under Settings > Player > Source & quality. On a slow line there is
+  also no live preview on Home and no trailer by itself, and pictures are smaller. A source picked by hand in the player stays (T-678). Not device tested.
 - Fixed: when the picture froze while the sound went on, Live TV did nothing at all, and a movie with one version only got a notice. The app now opens the stream anew at the same place after about 10 seconds; if it happens again it takes a smaller version or another decoder, and the third time it says so (T-677). Not device tested.
 - Phone pages: the code on the TV now has 6 digits instead of 4, and a web page other than the TV's own can no longer send anything to the TV through the phone's browser. Scanning the QR code still works without typing (T-673). Not device tested.
 - Fixed: on boxes that do not call themselves Android TV, the side menu could not be reached with the remote (T-674). Not device tested.

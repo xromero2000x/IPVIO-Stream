@@ -133,7 +133,7 @@ fun cardGrid(contentW: Dp, size: Int = General.cardSize, perRow: Int = 0): CardG
 fun cardBackdrop(url: String): String = url.replace("/t/p/w1280/", "/t/p/w780/")
 
 /** T-070: landscape image of a small card (landscape card, tile): w780, with "Weak device" w300. Large pictures use [cardBackdrop]. */
-fun smallBackdrop(url: String): String = DevicePerfLogic.smallBackdrop(url, DevicePerf.profile.smallImages)
+fun smallBackdrop(url: String): String = DevicePerfLogic.smallBackdrop(url, DevicePerf.profile.smallImages || PlaybackPrefs.lineSlow)
 
 /** "2016 | Abenteuer | 1h 47min | ★ 7.6" as in the design draft. */
 @Composable

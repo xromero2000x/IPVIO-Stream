@@ -219,6 +219,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val slowPicture = remember { SlowPicture() }
     val latePictures = remember { LatePictures() }   // T-666
     val frozenPicture = remember { FrozenPicture() }   // T-677
+    val reserve = remember { ReserveWatch() }   // T-678
+    val lineTold = remember { HashSet<String>() }
     /** T-663: no first picture although the film is loaded; titles opened anew because of it; the title is held (0) or plays without its picture (1) for that reason. */
     val hungPicture = remember { HungPicture() }
     val hungTried = remember { HashSet<String>() }
@@ -551,6 +553,32 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         cur = cur.copy(url = t.url, startMs = 0L, note = null)
         notice = (if (nothing) NOT_PLAYABLE else "Ruckelt") + " – wechsle auf " + (t.quality ?: "andere Quelle")
         return true
+    }
+
+    /** T-678: data arrives slower than it is played: a smaller version at the same place, and the size that is left is remembered. Never against a choice by hand. */
+    fun lineTooSlow(steady: Boolean) {
+        if (byHand[0] == cur.url) return
+        val f = player.videoFormat
+        val w = f?.width ?: 0; val hh = f?.height ?: 0
+        val from: Int; val t: Variant?
+        if (cur.live) {
+            val same = liveSources.same
+            val own = same.firstOrNull { it.url == cur.url }?.let { LiveVersionLogic.rank(it) } ?: 0
+            from = LineLogic.ofLive(maxOf(own, LiveVersionLogic.rankOf(w, hh)))
+            t = LiveVersionLogic.lighter(same, cur.url, triedUrls, w, hh, PlaybackPrefs.liveLimit(ctx))
+        } else {
+            from = NoPictureLogic.rank(curQuality(), w, hh)
+            t = NoPictureLogic.lighter(currentAlts(), cur.url, triedUrls, from, PlaybackPrefs.cap(ctx))
+        }
+        val to = t?.let { if (cur.live) LineLogic.ofLive(LiveVersionLogic.rank(it)) else QualityLogic.rank(it.quality) }
+        Diag.note(LineLogic.line(steady, from, to ?: 0))
+        val title = "${cur.itemId}|${cur.season}|${cur.episode}"
+        // While something else loads too, the line says nothing about the next title
+        if (!PlaylistStore.loading && !Xmltv.busy && Recorder.active.none { it.running }) PlaybackPrefs.lineTooSlow(ctx, to ?: (from - 1), title)
+        if (t == null) { if (lineTold.add(title)) notice = LINE_TOO_SLOW; return }
+        triedUrls.add(cur.url)
+        if (cur.live) { tookVersion.add(t.url); stalls = emptyList(); cur = cur.copy(url = t.url, startMs = 0L, note = null); notice = LINE_TOO_SLOW + " – wechsle auf " + (t.quality ?: "andere Quelle") }
+        else takeVersion(t, LINE_TOO_SLOW, true)
     }
 
     /** T-654: a picture that cannot be shown and has no other version: the title is held with a message. */
@@ -1196,7 +1224,39 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
     }
 
+    /** T-678: how much is loaded ahead, once a second. Not looked at: a pause, the background, a retry, two pictures, catch-up, radio, files on the device. */
+    fun lookAtLine() {
+        val state = player.playbackState
+        val waits = state == Player.STATE_BUFFERING
+        val watched = PlaybackPrefs.line != LineLogic.FAST && PlaybackPrefs.autoFallback && readyOnce && cur.archive == null && second == null && foreground &&
+            player.playWhenReady && (player.isPlaying || waits) && !pError && !stuck && !opening[0] && !renewal.running && noPicture == null && !hungPicture.watching &&
+            !PlayerHandover.isPreviewing(player) && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) && (cur.url.startsWith("http", true) || StalkerLogic.isItem(cur.url))
+        if (!watched) { reserve.restart(); return }
+        when (reserve.look(android.os.SystemClock.elapsedRealtime(), (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L), player.isPlaying,
+            player.isLoading, player.playbackParameters.speed)) {
+            ReserveWatch.Verdict.STEADY -> lineTooSlow(true)
+            ReserveWatch.Verdict.AGAIN -> lineTooSlow(false)
+            ReserveWatch.Verdict.PLENTY -> if (!cur.live) PlaybackPrefs.linePlenty(ctx, NoPictureLogic.rank(curQuality(), player.videoFormat?.width ?: 0, player.videoFormat?.height ?: 0))
+            ReserveWatch.Verdict.NONE -> {}
+        }
+    }
+
+    // T-678: the limit changed while the player is open: Up and Down open the versions that fit
+    var rowsFor by remember { mutableIntStateOf(PlaybackPrefs.lineLimit) }
+    LaunchedEffect(PlaybackPrefs.lineLimit) {
+        if (rowsFor == PlaybackPrefs.lineLimit) return@LaunchedEffect
+        rowsFor = PlaybackPrefs.lineLimit
+        if (rowsFor == 0 || !General.bundleLive || liveAll.isEmpty()) return@LaunchedEffect
+        val rows = zapSrc; val limit = PlaybackPrefs.liveLimit(ctx)
+        val fit = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { LineLogic.refit(rows, liveAll, limit) }.getOrDefault(rows) }
+        if (zapSrc === rows) zapSrc = fit
+    }
+
     DisposableEffect(Unit) {
+        val lineTick = object : Runnable {
+            override fun run() { lookAtLine(); h.postDelayed(this, LineLogic.LOOK_MS) }
+        }
+        h.postDelayed(lineTick, LineLogic.LOOK_MS)
         val frozenTick = object : Runnable {
             override fun run() { lookForFrozen(); h.postDelayed(this, FrozenPictureLogic.LOOK_MS) }
         }
@@ -1510,6 +1570,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
                     lastSeekT = System.currentTimeMillis()
+                    reserve.restart()   // T-678
                     hungPicture.reset()   // T-663
                     signBegins(if (readyOnce) LoadSignLogic.Wait.JUMP else LoadSignLogic.Wait.START)
                     // T-648: a jump of the viewer gets its own time and attempts (a reconnect of the player seeks while it is stopped)
@@ -1705,6 +1766,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
     LaunchedEffect(cur.url, openTick) {
         noPicture = null; noSound = null; slowPicture.reset()
+        reserve.opened(); PlaybackPrefs.lineDay(ctx)   // T-678
         frozenPicture.opened("${cur.itemId}|${cur.season}|${cur.episode}|${cur.archive?.prog?.start}")   // T-677
         // T-654: this kind of file showed no picture for this title before (next episode): its other version at once
         // T-663: or its version of this size was too heavy; the version the viewer took in the menu stays

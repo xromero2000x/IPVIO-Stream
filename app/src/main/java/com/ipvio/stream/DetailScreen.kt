@@ -590,7 +590,7 @@ private fun DetailScreenFull(
     val trailerOk = showActions && item.kind != Kind.LIVE && !DemoMode.active && General.trailerPreview && TrailerLogic.validKey(meta?.trailerKey)
     // T-224g (D6): no automatic trailer on phone and tablet; it would cover the button rows. The "Trailer" button plays it.
     val touchDevice = isTouch()
-    val trailerAuto = trailerOk && DetailTouchLogic.autoTrailer(touchDevice)
+    val trailerAuto = trailerOk && DetailTouchLogic.autoTrailer(touchDevice) && !PlaybackPrefs.lineSlow   // T-678
     // T-349: the trailer plays only while the cursor is still (no key for CalmLogic.QUIET_MS); a key press stops it within about 250 ms
     // T-588: only while a trailer can start by itself; without one the page was composed again for nothing
     var cursorStill by remember(trailerAuto) { mutableStateOf(Calm.isCalm(CalmLogic.QUIET_MS)) }

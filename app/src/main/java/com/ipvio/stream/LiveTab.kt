@@ -270,7 +270,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     }
     // Quality variants of one channel as a single row (not in favorites, own lists, recordings or while filling a list)
     val bundleOn = General.bundleLive && sel != FAV_CAT && sel != "REC" && curList == null && addTo == null
-    val fits = remember(PlaybackPrefs.quality, PlaybackPrefs.learnedCap, DevicePerf.mode) { PlaybackPrefs.liveLimit(ctx) }   // T-665: the row is the version that suits the device; the others are in the menu of the channel
+    val fits = remember(PlaybackPrefs.quality, PlaybackPrefs.learnedCap, PlaybackPrefs.lineLimit, DevicePerf.mode) { PlaybackPrefs.liveLimit(ctx) }   // T-665: the row is the version that suits the device; the others are in the menu of the channel
     // T-277: a small list is bundled at once; a big one (all channels, a big genre) in the background, and until it is ready
     // the unbundled channels of the same list show. The result carries its list, so no row of the previous category stays.
     val bundleNow = remember(IdentityKey(rawList), bundleOn, fits) {
