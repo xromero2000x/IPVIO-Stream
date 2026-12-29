@@ -414,7 +414,10 @@ fun Field(
     val dense = LocalDenseSettings.current
     val h = if (height != Dp.Unspecified) height else if (dense) touchHeight(m.fieldHeight.dp) else m.fieldHeight.dp
     val size = if (textSize != TextUnit.Unspecified) textSize else m.fieldText.sp
-    var f by remember { mutableStateOf(false) }
+    // T-687: the box and the text each know their own focus. Before, the ring stayed when the cursor left the text with Up or Down
+    var onBox by remember { mutableStateOf(false) }
+    var onText by remember { mutableStateOf(false) }
+    val f = onBox || onText
     var editing by remember { mutableStateOf(autoOpen) }
     var hadFocus by remember { mutableStateOf(false) }
     var returnToBox by remember { mutableStateOf(false) }
@@ -467,7 +470,7 @@ fun Field(
         Box(
             inner.fillMaxSize()
                 .focusRequester(boxReq)
-                .onFocusChanged { f = it.isFocused || it.hasFocus }
+                .onFocusChanged { onBox = it.isFocused || it.hasFocus }
                 .clickable { editing = true }
         )
         BasicTextField(
@@ -489,7 +492,8 @@ fun Field(
             modifier = Modifier.fillMaxWidth().padding(start = if (leading != null) LEADING_SPACE else 0.dp, end = if (trailing != null) 48.dp else 0.dp)
                 .focusRequester(textReq)
                 .onFocusChanged {
-                    if (it.isFocused) { hadFocus = true; f = true }
+                    onText = it.isFocused
+                    if (it.isFocused) hadFocus = true
                     else if (hadFocus) { hadFocus = false; if (editing) editing = false }
                 }
                 .onPreviewKeyEvent { e ->

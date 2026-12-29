@@ -26,7 +26,7 @@ stops when the typing goes on). It ignores accents and small typing errors and l
 | Weak device | one look-up in the key file | also builds live channels, programmes, people, backdrop | same as B |
 | Risk | medium: list page | low | low, but SM-01 stays confusing |
 
-## Proposal (waits for approval)
+## Proposal (T-687 ordered and coded the same day, see its task file; T-688 not ordered)
 
 **T-687, solution A.** From two letters on, after a short pause in typing, the page shows first an entry "Movies found (37)" with its
 posters, then "Series found (4)" when there are any (the other way round in Series), then the matching categories as today. Best hit first.

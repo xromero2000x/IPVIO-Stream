@@ -69,7 +69,7 @@ object CatPlaceholder {
 const val CAT_RECENT = "Zuletzt geschaut"
 const val CAT_WATCH = "Meine Liste"
 
-fun isTopEntry(name: String) = name == CAT_RECENT || name == CAT_WATCH
+fun isTopEntry(name: String) = name == CAT_RECENT || name == CAT_WATCH || FoundLogic.isFound(name)   // T-687: found titles keep their order too
 
 /** Row text of a folder built from shared category patterns (#96): "FR  ›". */
 fun folderLabel(prefix: String) = "$prefix  ›"
@@ -199,10 +199,29 @@ fun CategoriesScreen(
     // screen meanwhile (FocusPark.kt) instead of falling into the sidebar for up to 6 frames
     val park = rememberFocusPark()
     BackHandler(enabled = folder != null) { park.park(); folder = null }
-    // T-330: category search (group and subgroup names only); Back closes it and shows the list as before
-    var searching by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
-    BackHandler(enabled = searching) { searching = false; query = "" }
+    // T-330: search; Back closes it and shows the list as before. T-687: it finds categories and titles, and it is still open with
+    // its text and hits on the way back from a title or a list
+    val keptSearch = remember { CatMemory.search?.takeIf { it.page == req.title } }
+    var searching by remember { mutableStateOf(keptSearch != null) }
+    var query by remember { mutableStateOf(keptSearch?.text.orEmpty()) }
+    var openKeyboard by remember { mutableStateOf(keptSearch == null) }
+    var closed by remember { mutableIntStateOf(0) }
+    BackHandler(enabled = searching) { park.park(); searching = false; query = ""; closed++ }
+    val text = query.trim()
+    val finding = FoundLogic.wanted(section != 0, searching, text)
+    val findIn = if (finding) TitleFind.stamp() else emptyList()
+    val found by produceState(keptSearch?.found, if (finding) text else "", findIn.map { if (it is Int) it else IdentityKey(it) }) {   // one key: their number changes
+        if (!finding) { value = null; return@produceState }
+        val before = value
+        if (before?.fits(text, findIn) == true) return@produceState
+        if (before?.text != text) kotlinx.coroutines.delay(FoundLogic.PAUSE_MS)
+        value = TitleFind.find(ctx, text)
+    }
+    val findBusy = finding && found?.text != text
+    val foundRows = remember(finding, found) {
+        if (!finding) emptyList() else FoundLogic.rows(section == 2, found?.movies.orEmpty(), found?.series.orEmpty())
+    }
+    SideEffect { CatMemory.search = if (searching) CatMemory.Search(req.title, query, found) else null }
 
     // #96: provider categories with a shared pattern ("FR - SPORTS", "FR - AMAZON") are shown as one folder row
     // T-069: folders and the folder view are kept per category map (CatFolderCache), so the way back from a title list
@@ -216,7 +235,8 @@ fun CategoriesScreen(
     // A folder row opens the folder; every other row works as before
     val pickOrOpen: (String, List<Item>, Int) -> Unit = { name, items, s ->
         val f = folderByLabel[name]
-        if (mode == 1 && f != null) {
+        if (FoundLogic.isFound(name) && (findBusy || items.isEmpty())) Unit   // T-687: nothing to open (yet)
+        else if (mode == 1 && f != null) {
             // A folder opens with its first category selected (not where the last visit ended)
             val t = CatFolderMemoryLogic.listTitle(req.title, f.prefix)
             CatMemory.sel.remove(t); CatMemory.selName.remove(t)
@@ -237,6 +257,7 @@ fun CategoriesScreen(
         // when the row was not there yet, because runCatching { requestFocus() } succeeds without focusing)
         park.land(fallback = { pillFocus.requestFocus() }) { firstFocus.requestFocus() }
     }
+    LaunchedEffect(closed) { if (closed > 0) park.land(1_000, fallback = { pillFocus.requestFocus() }) { firstFocus.requestFocus() } }
     val favVersion = VodCatFavs.version
     val entries = remember(map, az, saved, CatOrder.version, req.recent, req.watch, favVersion) {
         val l = map.entries.map { it.key to it.value }
@@ -252,15 +273,22 @@ fun CategoriesScreen(
         favNames.mapNotNull { n -> byName[n]?.let { n to it } } + top + restNames.mapNotNull { n -> byName[n]?.let { n to it } }
     }
     // T-330: the search hides groups whose name and subgroup names do not match; the sibling list below stays complete
-    val shown = remember(entries, query, folderByLabel) {
-        if (query.isBlank()) entries else {
-            val keep = CatSearchLogic.filter(entries.map { it.first }, query) { n -> folderByLabel[n]?.subs?.map { it.first }.orEmpty() }.toHashSet()
+    // T-687: one letter filters nothing yet, so the page does not change twice
+    val filterBy = if (section != 0 && !finding) "" else query
+    val shown = remember(entries, filterBy, folderByLabel) {
+        if (filterBy.isBlank()) entries else {
+            val keep = CatSearchLogic.filter(entries.map { it.first }, filterBy) { n -> folderByLabel[n]?.subs?.map { it.first }.orEmpty() }.toHashSet()
             entries.filter { it.first in keep }
         }
     }
+    val rows = remember(foundRows, shown) { if (foundRows.isEmpty()) shown else foundRows + shown }
+    val pageTitle = if (openFolder != null) CatFolderMemoryLogic.listTitle(req.title, openFolder.prefix) else req.title
+    val foundTitle = pageTitle + "|search"   // the hits have a memory of their own, the category chosen before stays
+    val searchScope = rememberCoroutineScope()
+    val touch = isTouch()
     val favSet = remember(entries, favVersion) { if (area == null) emptySet() else VodCatFavs.names(area).toHashSet() }
     BrowseSiblings.entries = entries   // #27: the Category pill of the opened list switches between these
-    val restoring = remember { CatMemory.restore[req.title] == true || (folder != null && CatMemory.restore[CatFolderMemoryLogic.listTitle(req.title, folder!!)] == true) }
+    val restoring = remember { CatMemory.restore[req.title] == true || (folder != null && CatMemory.restore[CatFolderMemoryLogic.listTitle(req.title, folder!!)] == true) || (finding && CatMemory.restore[foundTitle] == true) }
     var bgItem by remember { mutableStateOf<Item?>(null) }
     // T-396: as soon as the first row is laid out (before: one try, which failed when the list took longer than the first frame)
     LaunchedEffect(Unit) { if (!restoring) focusSoon(FocusSwapLogic.MIN_WAIT_MS) { runCatching { (if (req.fixed && req.ipvio.isEmpty()) pillFocus else firstFocus).requestFocus() }.getOrDefault(false) } }
@@ -283,7 +311,7 @@ fun CategoriesScreen(
                     Text(openFolder.prefix, color = Accent2, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold, raw = true)
                 }
                 // T-375: the number of categories stands next to the title (it was at the end of the pill row and was squeezed when the search field opened)
-                Text("  ${shown.size}", color = Muted, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, raw = true, modifier = Modifier.padding(start = 6.dp, top = 8.dp))
+                if (!finding) Text("  ${shown.size}", color = Muted, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, raw = true, modifier = Modifier.padding(start = 6.dp, top = 8.dp))
                 Spacer(Modifier.weight(1f))
                 // The same hint as in Live TV: how to reach the menu of a category (favorite, move, private)
                 if (!Design.narrow && CatPrefs.listView && area != null && !(mode == 0 && req.ipvio.isEmpty())) Column(horizontalAlignment = Alignment.End) {
@@ -299,10 +327,16 @@ fun CategoriesScreen(
                 PillRow {
                     // Search (#225, T-336): the first pill is wide and reads "Categories" (translated); OK turns it into the input field in place
                     if (searching) {
-                        Field(query, { query = it.take(60) }, "Kategorien", Modifier.width(catSearchWidth()), autoOpen = true, height = catSearchHeight(), phone = PhoneKeyboardLogic.Mode.SHARED,
+                        Field(query, {
+                            query = it.take(60)
+                            CatMemory.sel.remove(foundTitle); CatMemory.selName.remove(foundTitle)
+                        }, if (section != 0) FoundLogic.HINT else "Kategorien", Modifier.width(catSearchWidth()), autoOpen = openKeyboard,
+                            // T-687: "Done" on the keyboard leads to the hits
+                            onDone = { if (finding && !touch) searchScope.launch { repeat(3) { withFrameNanos { } }; focusSoon(FocusSwapLogic.MIN_WAIT_MS) { runCatching { firstFocus.requestFocus() }.getOrDefault(false) } } },
+                            height = catSearchHeight(), phone = PhoneKeyboardLogic.Mode.SHARED,
                             leading = { MenuIcon(MenuLogic.SEARCH, Tok.TextMid, Modifier.size(18.dp)) }, textSize = spx(16), padStart = CAT_SEARCH_PAD)
                     } else {
-                        SearchIconPill { searching = true }
+                        SearchIconPill(if (section != 0) FoundLogic.HINT else "Kategorien") { openKeyboard = true; searching = true }
                     }
                     // Provider categories first; the choice is saved (same setting as "Automatic genres")
                     val modes = listOf("Anbieter-Kategorien", "Auto-Genres")
@@ -336,7 +370,7 @@ fun CategoriesScreen(
             }
             Spacer(Modifier.height(12.dp))
             if (req.fixed && req.ipvio.isEmpty()) Text(SmartCatTexts.minHint(SmartCatLogic.MIN_TITLES), color = Muted, fontSize = 18.sp)
-            else if (mode == 0 && req.ipvio.isEmpty()) AutoGenresOff()
+            else if (mode == 0 && req.ipvio.isEmpty() && !finding) AutoGenresOff()
             else {
                 if (mode == 0 && Classifier.running) Text("Genres werden gerade im Hintergrund erkannt. Die Kategorien erscheinen nach und nach.", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp))
                                 // T-369 (#430): the sort is the user's choice (default: newest first), for auto genres and provider categories alike
@@ -350,7 +384,7 @@ fun CategoriesScreen(
                         else -> CatOrder.move(ctx, area, names, name, how)
                     }
                 } else null
-                val title = if (openFolder != null) CatFolderMemoryLogic.listTitle(req.title, openFolder.prefix) else req.title
+                val title = if (finding) foundTitle else pageTitle
                 // T-108e (E16): database mode: real counts per category (a folder adds up its categories) and the preview
                 val dbKind = req.dbKind?.takeIf { mode == 1 }
                 val dbCount: (String) -> Int? = { name -> req.counts[name] ?: folderByLabel[name]?.subs?.sumOf { req.counts[it.second] ?: 0 } }
@@ -359,13 +393,14 @@ fun CategoriesScreen(
                 // A folder row is no category of the database: its posters come from the titles in memory
                 val dbKindOf: (String) -> Kind? = { name -> dbKind.takeIf { !folderByLabel.containsKey(name) } }
                 // key(title): another folder is another list, so the selection and the scroll position start again
-                if (searching && query.isNotBlank() && shown.isEmpty()) Text("Keine Kategorie gefunden", color = Muted, fontSize = 18.sp)
-                else if (CatPrefs.listView) key(title, query) {
-                    ListMode(title, shown, catSort, firstFocus, pillFocus, pickOrOpen, onOpen, onMove, mode == 1, countOf,
+                if (searching && filterBy.isNotBlank() && rows.isEmpty()) Text("Keine Kategorie gefunden", color = Muted, fontSize = 18.sp)
+                else if (CatPrefs.listView) key(title, if (finding) "" else filterBy) {   // T-687: with hits the list stays while typing
+                    ListMode(title, rows, catSort, firstFocus, pillFocus, pickOrOpen, onOpen, onMove, mode == 1, countOf,
                         dbKindOf, favSet, if (area == null) null else ({ n: String -> VodCatFavs.toggle(ctx, area, n) }), stalker = !req.fixed,
-                        titleFocus = titleFocus, titleAbove = titleAbove, series = area == CatOrder.SERIES) { bgItem = it }
+                        titleFocus = titleFocus, titleAbove = titleAbove, series = area == CatOrder.SERIES,
+                        findText = if (finding) text else null, findBusy = findBusy) { bgItem = it }
                 }
-                else TileMode(shown, catSort, firstFocus, pickOrOpen, countOf)
+                else TileMode(rows, catSort, firstFocus, pickOrOpen, countOf, findBusy)
             }
         }
         Sidebar(tab, onGoTab, Modifier.align(SidebarPrefs.align()), sideFocus) { inSidebar = it }
@@ -389,8 +424,12 @@ object CatMemory {
     val folder = HashMap<String, String>()
     /** T-360 (#433): page titles whose open folder had one of its subgroups opened as a list; read once on the way back. */
     val pickedInFolder = HashMap<String, Boolean>()
+    /** T-687: the open search of a category page ([page] = its title), so it is there again after a title or a list was opened. */
+    internal class Search(val page: String, val text: String, val found: TitleFind.Found?)
+    internal var search: Search? = null
 
     fun reset() {
+        search = null
         folder.clear()
         pickedInFolder.clear()
         sel.clear()
@@ -410,6 +449,8 @@ private fun ListMode(
     /** T-276f: false = a category is not a provider category, so nothing is loaded from a Stalker portal under its name. */
     stalker: Boolean = true,
     titleFocus: FocusRequester, titleAbove: Boolean, series: Boolean,
+    /** T-687: the text whose titles stand in the first two rows, null = no search; [findBusy]: its hits are not there yet. */
+    findText: String? = null, findBusy: Boolean = false,
     onFocusItem: (Item) -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -456,6 +497,7 @@ private fun ListMode(
     val prev = remember(cur?.first, cur?.second, cached, built) {
         val c = cur
         val l = if (c == null) emptyList<Item>()
+        else if (FoundLogic.isFound(c.first)) c.second.take(FoundLogic.POSTERS)   // T-687: already one entry per title
         else if (top) unique(c.second).take(CatPreviewLogic.MAX)
         else cached ?: built?.takeIf { it.first == c.first }?.second.orEmpty()
         l.filterNot { CatPlaceholder.isPlaceholder(it) }
@@ -473,6 +515,14 @@ private fun ListMode(
     }
     // Unique row keys (a provider category could be called like a top entry)
     val rowKeys = remember(entries) { val seen = HashSet<String>(); entries.mapIndexed { i, e -> if (seen.add(e.first)) e.first else e.first + "#" + i } }
+    // T-687: another text starts at the first row again; hits only in the second row select that one, unless the cursor is in the list
+    val inList = remember { booleanArrayOf(false) }
+    val textSeen = remember { arrayOf(findText) }
+    LaunchedEffect(findText, findBusy) {
+        if (findText == null || inList[0]) { textSeen[0] = findText; return@LaunchedEffect }
+        if (textSeen[0] != findText) { textSeen[0] = findText; sel = 0; catState.scrollToItem(0) }
+        if (!findBusy && sel == 0 && entries.size > 1 && entries[0].second.isEmpty() && entries[1].second.isNotEmpty()) sel = 1
+    }
     // After moving a category the selection follows it to its new place
     var movedName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(entries) {
@@ -547,7 +597,7 @@ private fun ListMode(
         }
     }
     Row(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.returnLevel().width(if (Design.narrow) 150.dp else 250.dp).fillMaxHeight(), state = catState, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        LazyColumn(Modifier.returnLevel().width(if (Design.narrow) 150.dp else 250.dp).fillMaxHeight().onFocusChanged { inList[0] = it.hasFocus }, state = catState, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             itemsIndexed(entries, key = { i, e -> rowKeys.getOrElse(i) { e.first + "#" + i } }, contentType = { _, _ -> "cat" }) { i, e ->
                 var moveMenu by remember { mutableStateOf(false) }
                 // T-605: the titles loaded later are merged in and the portal total is read only when one of them changes
@@ -574,7 +624,7 @@ private fun ListMode(
                         ),
                         onFocus = { sel = i }, onRight = { focusPreview() },
                         onMenu = if ((onMove != null || privKind != null || onFav != null) && !isTopEntry(e.first)) ({ moveMenu = true }) else null,
-                        floating = isFloating, fav = e.first in favs
+                        floating = isFloating, fav = e.first in favs, busy = findBusy && FoundLogic.isFound(e.first)
                     ) { if (!isFloating) onPick(e.first, all, sortFor(e.first, sort)) }
                     // Issue 19: the menu stays open while moving step by step; the row (and with it the menu) follows the category.
                     // Provider categories also get "Privat machen" (T-028); genre lists have no private option.
@@ -628,6 +678,9 @@ private fun ListMode(
             val byWidth = (maxWidth - gap * (cols - 1)) / cols
             val posterW = minOf(byWidth, ((maxHeight - gap - gridTop - 24.dp) / 2f) / 1.5f)
             if (cur != null) Box(Modifier.fillMaxSize()) {
+                if (prev.isEmpty() && FoundLogic.isFound(cur.first)) Box(Modifier.padding(top = gridTop)) {
+                    if (findBusy) LoadingLine("Suche …") else Text("Keine Treffer", color = Muted, fontSize = 18.sp)
+                }
                 // T-266: unique keys (a title can be in a category twice); the index stays the focus position
                 val prevKeys = remember(prev) { LazyKeysLogic.uniqueBy(prev) { it.id } }
                 // R-11: keys keep the first visible title in place when titles arrive in front of it (portal prefetch, database
@@ -691,7 +744,7 @@ private fun PillRow(content: @Composable () -> Unit) {
 @Composable
 private fun CatListRow(
     name: String, count: Int, selected: Boolean, modifier: Modifier,
-    onFocus: () -> Unit, onRight: () -> Unit, onMenu: (() -> Unit)? = null, floating: Boolean = false, fav: Boolean = false, onClick: () -> Unit
+    onFocus: () -> Unit, onRight: () -> Unit, onMenu: (() -> Unit)? = null, floating: Boolean = false, fav: Boolean = false, busy: Boolean = false, onClick: () -> Unit
 ) {
     var f by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(DS.RadiusKey)
@@ -719,7 +772,7 @@ private fun CatListRow(
             if (floating) AppIcon(AIcon.Sliders, Accent2, size = 16.dp)
             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (fav) AppIcon(AIcon.Star, if (f) Color.White else Accent2, size = 14.dp)
-                Text("$count", color = if (f || selected) ink else Muted, fontSize = 15.sp)
+                Text(if (busy) "…" else "$count", color = if (f || selected) ink else Muted, fontSize = 15.sp, raw = busy)
             }
         }
     }
@@ -728,7 +781,7 @@ private fun CatListRow(
 @Composable
 private fun TileMode(
     entries: List<Pair<String, List<Item>>>, sort: Int, firstFocus: FocusRequester, onPick: (String, List<Item>, Int) -> Unit,
-    countOf: (String) -> Int? = { null }
+    countOf: (String) -> Int? = { null }, findBusy: Boolean = false
 ) {
     // T-266: unique keys (a duplicate key would crash the grid); the index stays the focus position
     val tileKeys = remember(entries) { LazyKeysLogic.unique(entries.map { it.first }) }
@@ -742,7 +795,7 @@ private fun TileMode(
         itemsIndexed(entries, key = { i, _ -> tileKeys[i] }, contentType = { _, _ -> "tile" }) { i, e ->
             // T-358: database mode with a Stalker portal: the database count holds only the first portal page
             val count = countOf(e.first)?.let { CatStalkerLogic.count(it, rememberPortalTotal(e.first, e.second.firstOrNull()?.kind), StalkerMore.added[e.first]?.size ?: 0, it) }
-            CatTile(e.first, e.second, if (i == 0) Modifier.focusRequester(firstFocus) else Modifier, count) { onPick(e.first, e.second, sortFor(e.first, sort)) }
+            CatTile(e.first, e.second, if (i == 0) Modifier.focusRequester(firstFocus) else Modifier, count, findBusy && FoundLogic.isFound(e.first)) { onPick(e.first, e.second, sortFor(e.first, sort)) }
         }
     }
 }
@@ -759,7 +812,7 @@ private fun rememberPortalTotal(group: String, kind: Kind?): Int? {
  * name and count on the left. Without images a calm gradient in the accent color remains.
  */
 @Composable
-private fun CatTile(name: String, items: List<Item>, modifier: Modifier, count: Int? = null, onClick: () -> Unit) {
+private fun CatTile(name: String, items: List<Item>, modifier: Modifier, count: Int? = null, busy: Boolean = false, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, label = "tile")
     val shape = RoundedCornerShape(DS.RadiusKey)
@@ -783,7 +836,7 @@ private fun CatTile(name: String, items: List<Item>, modifier: Modifier, count: 
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(name, color = if (isTopEntry(name) && !f) Accent2 else Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("${count ?: items.size} Titel", color = if (f) Color.White else Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (busy) "Suche …" else "${count ?: items.size} Titel", color = if (f) Color.White else Muted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             }
             if (posters.isNotEmpty()) {
                 Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.dp).width(118.dp).height(100.dp)) {
@@ -816,9 +869,9 @@ private fun catSearchWidth() = maxOf(dpx(300), if (isTouch()) touchDp(190) else 
 
 private val CAT_SEARCH_PAD = 12.dp
 
-/** Search button of the Categories pill row (#225): a wide pill with the search icon and the text "Categories", same focus colours as the header search. */
+/** Search button of the Categories pill row (#225): a wide pill with the search icon and [text], same focus colours as the header search. */
 @Composable
-private fun SearchIconPill(onClick: () -> Unit) {
+private fun SearchIconPill(text: String, onClick: () -> Unit) {
     var f by remember { mutableStateOf(false) }
     val focus = focusColors()
     val shape = RoundedCornerShape(DS.RadiusKey)
@@ -835,7 +888,7 @@ private fun SearchIconPill(onClick: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MenuIcon(MenuLogic.SEARCH, if (f) focus.text else Tok.TextMid, Modifier.size(18.dp))
-                Text("Kategorien", color = if (f) focus.text else Tok.TextMid, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(text, color = if (f) focus.text else Tok.TextMid, fontSize = spx(16), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

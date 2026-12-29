@@ -29,6 +29,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 
 | Task | Page | What to change |
 |---|---|---|
+| T-687 | page about Movies and Series, search | The bar on the category page finds titles and categories |
 | T-683 | page about playlist problems | New message "The provider sent an incomplete list. The previous list stays": what it means, when the new list is accepted, "Reload playlist from scratch" |
 | T-684 | page about playlist problems, storage | New message "Storage full: the playlists could not be saved": free up space, then open the app again |
 | T-493 | `boomer-mode`, home page | The name on screen is now "Simple Mode". Keep the page name in the address |

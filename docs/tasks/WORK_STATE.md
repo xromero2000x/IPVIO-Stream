@@ -1,6 +1,11 @@
+## UPDATE 2026-12-29 - Titles in the search of Movies and Series (T-687), branch `claude/vigilant-sagan-xy0u0z`
+
+- The bar on the category page finds titles too; the search is kept on the way back; the ring of a text field no longer stays. 5,023 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; `docs/testing/TitleFindLab.kt.txt` 4 of 4 (SQLite look-up, list, series, tiles). Not device tested.
+- The repository owner ordered the merge into `main`; it takes T-683 and T-684 along (same branch). No release, version stays 1.5.8. Next free: T-689, B-1002, TESTING T555.
+
 ## UPDATE 2026-12-29 - Audit: search for titles in Movies and Series, branch `claude/vigilant-sagan-xy0u0z`
 
-- `docs/audit/search-in-movies-2026-12-29.md`, no code. Proposed, waiting for approval: T-687 (the bar of the category page finds titles too), T-688 (search button in an opened category). Next free: T-689.
+- `docs/audit/search-in-movies-2026-12-29.md`, no code. T-687 was ordered and coded (entry above); T-688 (search button in an opened category) is not ordered. Next free: T-689.
 
 ## UPDATE 2026-12-29 - Keep the good list, storage full (T-683, T-684), branch `claude/vigilant-sagan-xy0u0z`
 
