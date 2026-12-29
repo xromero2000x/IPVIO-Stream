@@ -229,6 +229,11 @@ playback plus the values "Playbacks" and "Player settings" (`diagReportLines`). 
 
 "Match frame rate" (`AppSettings.autoFps`) sets Media3's `videoChangeFrameRateStrategy` (`PlayerScreen.kt`): only a seamless switch. Media3 takes the rate from the format, and without one from its own estimator, which needs 15 frame durations within 1 ms of each other. `FrameRateProbe.kt` adds the case of a format without a rate: it takes the presentation times of the first 16 frames (`VideoFrameMetadataListener`), `FrameRateProbeLogic` averages the gaps (leaves out gaps under 0.6 or over 1.6 times the median, needs two thirds usable) and snaps to 23.976, 24, 25, 29.97, 30, 50, 59.94 or 60 within 1.5 %. The result goes to `Surface.setFrameRate(rate, FIXED_SOURCE)` of the player's `SurfaceView` (Android 11 and newer) on the main thread. A new stream, a seek or a stop restarts the probe; a stream where no rate is found takes back a rate this probe set before. The second picture and the previews are not probed. Not handled: a `TextureView` surface (the player uses a `SurfaceView`), interlaced streams whose decoder outputs fields (not seen, **unverified**).
 
+### Sound of the system and jumps (T-680, T-682)
+
+`SoundFocus` lets Media3 ask for the audio focus, only for the player of the player screen (`PlayerHandover.obtain`; `keep` ends it). A refusal before the title was heard switches the asking off for that player.
+`SeekSettleLogic` says how long a jump in a movie, an episode or catch-up waits for the next press.
+
 ### "Automatic": Live TV at 50 Hz (T-671)
 
 The default (`PlaybackPrefs.fpsAuto`, key `fps_auto`). Films and series: like "Only seamless". Live TV and catch-up: `LiveRate` hands every opened title and the rate found by `FrameRateProbe.onRate`

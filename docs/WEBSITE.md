@@ -97,6 +97,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-673 | `phone-setup`, `phone-page` | The code on the TV has 6 digits |
 | T-676 | page about the player settings | Trailers are off after a new install; where to switch them on |
 | T-678 | page about playback problems; settings page | Slow line: the app takes a smaller source by itself; the setting "Internet connection"; the message "Data is arriving too slowly" and what to do (cable instead of Wi-Fi, router closer) |
+| T-680, T-682 | page about playback problems | several presses are one jump, OK jumps at once; the title pauses when another app or the voice assistant needs the sound |
 | T-677 | page about playback problems | Picture freezes, sound goes on: the app opens the stream anew by itself; the new message and what to do |
 | T-669 | page about playback problems | New message "This channel is not sending anything at the moment": event channels, the app looks again for about 4 minutes |
 | T-667 | none | Nothing to operate |

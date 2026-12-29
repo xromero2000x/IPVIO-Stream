@@ -47,16 +47,21 @@ abstract class PictureLab : PlayerShotBase() {
         .apply { if (name.startsWith("test.avc")) setColorFormats(intArrayOf(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)) }
         .setProfileLevels(arrayOf(MediaCodecInfo.CodecProfileLevel().apply { profile = p; level = MediaCodecInfo.CodecProfileLevel.AVCLevel51 })).build()).build())
     private var last = ""; private val round = androidx.compose.runtime.mutableIntStateOf(0); private var twice = false; private var servers: List<Server> = emptyList()
+    /** T-680, T-682: real time before key [n], and what a laboratory does after it. */
+    protected open fun spanMs(n: Int) = 5_000
+    protected open fun after(n: Int, p: ExoPlayer) {}
+    protected fun connections() = servers.map { it.log.size }
     /** The page moves its own clock; decoders and the watchdog use the real one. 5 seconds of both per key. */
     private fun watch(n: Int) {
         val first = WeakCodec.mode == "later"
         if (first) WeakCodec.mode = "slow"   // the page starts at another speed, and between two keys too: 26 seconds in one go
-        val span = if (first) 26_000 else 5_000
+        val span = if (first) 26_000 else spanMs(n)
         val t0 = System.currentTimeMillis(); val s0 = android.os.SystemClock.elapsedRealtime()
         while (System.currentTimeMillis() - t0 < span) { val d = System.currentTimeMillis() - t0 - (android.os.SystemClock.elapsedRealtime() - s0); if (d > 0) org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(d)); Thread.sleep(10) }
         val p = RemoteHub.player as? ExoPlayer ?: return; val c = p.videoDecoderCounters
         val now = "${p.videoFormat?.width}, state ${p.playbackState}, plays ${p.isPlaying}, error ${p.playerError?.errorCodeName}"
         if (now != last || true) { last = now; println("SHOT   key $n at ${p.currentPosition} of ${p.bufferedPosition}: $now, pictures ${c?.renderedOutputBufferCount} skipped ${c?.skippedOutputBufferCount} dropped ${c?.droppedBufferCount}") }
+        after(n, p)
         if (lineRate > 0 && n == 0) servers[0].rate = lineRate   // T-678: the line gets slow once the film plays
         if (twice && n == 1) { println("SHOT heavy ${PictureMemory.app.heavyRank("a", "FHD")}, connections ${servers.map { it.log.size }}; the title is opened again"); round.intValue++ }
         if (twice && n > 1) println("SHOT connections ${servers.map { it.log.size }}")

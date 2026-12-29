@@ -141,7 +141,7 @@ fun HeroMetaLine(item: Item, m: Meta?, dots: Boolean = false, mdb: List<Pair<Str
     val parts = ArrayList<Pair<String, Boolean>>()   // text, raw (do not translate)
     // Image 1: „2016 | Abenteuer | 1h 47min | ★ 7.6“; image 2: „Drama · 2023 · 2 Staffeln“
     if (dots) m?.genres?.firstOrNull()?.let { parts.add(it to true) }
-    (m?.year ?: item.year?.toString())?.let { parts.add(it to true) }
+    (m?.year ?: PosterCaptionLogic.year(item))?.let { parts.add(it to true) }
     if (!dots) m?.genres?.firstOrNull()?.let { parts.add(it to true) }
     if (item.kind == Kind.SERIES) seriesCountText(item).takeIf { it.isNotEmpty() }?.let { parts.add(it to false) }   // T-510: no empty part
     else m?.runtime?.takeIf { it > 0 }?.let { parts.add((if (it >= 60) "${it / 60}h ${it % 60}min" else "$it min") to true) }

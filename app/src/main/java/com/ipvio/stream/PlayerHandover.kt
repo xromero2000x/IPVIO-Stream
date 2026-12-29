@@ -114,7 +114,9 @@ object PlayerHandover {
     // ---- the player of the player screen ----
 
     /** The player for [req]: the offered preview (b3), a kept player (b4) or a new one. Main thread, once per player screen. */
-    fun obtain(ctx: Context, req: PlayReq): BuiltPlayer {
+    fun obtain(ctx: Context, req: PlayReq): BuiltPlayer = take(ctx, req).also { SoundFocus.ask(it.player) }   // T-682
+
+    private fun take(ctx: Context, req: PlayReq): BuiltPlayer {
         val e = preview
         if (e != null && e.offered && !e.taken) {
             val p = e.built.player
@@ -156,6 +158,7 @@ object PlayerHandover {
         val p = b.player
         val reset = runCatching {
             p.stop()
+            SoundFocus.release(p)   // T-682: the next one may be a preview without sound
             p.clearMediaItems()
             p.clearVideoSurface()
             p.volume = 1f

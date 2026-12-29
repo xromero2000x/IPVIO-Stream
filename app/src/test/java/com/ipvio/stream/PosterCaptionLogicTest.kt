@@ -20,6 +20,17 @@ class PosterCaptionLogicTest {
         assertEquals("Dark" to "", of("Dark", ""))
     }
 
+    /** T-681 */
+    @Test fun theDetailPageAndTheSearchShowTheNameOnly() {
+        fun item(t: String, k: Kind, y: Int? = null) = Item("i", k, t, y, "", null, "g")
+        assertEquals("Avatar", PosterCaptionLogic.name(item("FR ★ Avatar - 2009", Kind.MOVIE)))
+        assertEquals("Avatar", PosterCaptionLogic.name(item("FR ★ EN ★ Avatar - 2009", Kind.SERIES)))
+        assertEquals("FR ★ TF1 - 2023", PosterCaptionLogic.name(item("FR ★ TF1 - 2023", Kind.LIVE)))
+        assertEquals("2009", PosterCaptionLogic.year(item("FR ★ Avatar - 2009", Kind.MOVIE)))
+        assertEquals("2010", PosterCaptionLogic.year(item("FR ★ Avatar - 2009", Kind.MOVIE, 2010)))
+        assertEquals("FR · EN", PosterCaptionLogic.of("FR ★ EN ★ Avatar", null).mark)
+    }
+
     @Test fun aCardWithItsTextIsSeenWhole() {
         assertEquals(356.4f, BillboardLogic.rowTop(100f, 540f, 0.66f), 0.01f)
         assertEquals(329.2f, BillboardLogic.rowTop(200f, 540f, 0.66f), 0.01f)
