@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - T-667, T-668, T-669 Live TV connections, branch `claude/vigilant-sagan-xy0u0z`
+
+- A channel keeps what arrives after a gap (T-667), calm pauses with a connection limit and calm zapping (T-668), message for channels that send nothing and HLS lists without an ending (T-669). 4,945 unit tests, 0 failed, 3 skipped; debug and bench builds green; all check scripts clean.
+  All of `docs/audit/live-tv-2026-12-29.md` that needs code is done, except LT-12 and LT-13. Not device tested, no pull request yet. Next free: T-671, B-989, TESTING T543.
+
 ## UPDATE 2026-12-29 - T-665, T-666, T-670 Live TV on weak devices, branch `claude/vigilant-sagan-xy0u0z`
 
 - The row of a channel is its best version up to Full HD on a weak device (T-665), a too heavy or missing picture leads to a smaller version or a message (T-666), French names and sound names (T-670). 4,932 unit tests, 0 failed, 3 skipped; debug and bench builds green.

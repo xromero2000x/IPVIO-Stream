@@ -75,7 +75,7 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
                 // T-268: live MPEG-TS keeps its sample times continuous when the provider's clock jumps (see TsSpliceExtractor)
                 { dsf -> DefaultMediaSourceFactory(ctx, TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(files)), tsSplice, dtsInTs)).setDataSourceFactory(dsf) },
                 // Short network hiccups are retried inside the player (several times) instead of ending in an error
-                IptvLoadErrorPolicy()
+                IptvLoadErrorPolicy { tsSplice.on }
             )
         )
         .build()

@@ -253,7 +253,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     /** The portal is asked for the address of the title that opens: no reconnect starts meanwhile, the player still holds the stream before. */
     val opening = remember { booleanArrayOf(false) }
     /** The connection in use: opened at (ms), 1 = it has brought a picture. */
-    val link = remember { longArrayOf(0L, 0L) }
+    val link = remember { longArrayOf(0L, 0L, 0L, 0L) }   // T-669: [2] and [3] = bytes and answers before it
+    val refill = remember { LiveRefill() }   // T-667
+    val calm = remember { ZapCalm() }   // T-668
+    /** Answers in a row since the channel was opened: [0] refused by the provider (T-668), [1] nothing sent (T-669). */
+    val answers = remember { intArrayOf(0, 0) }
+    val hlsTried = remember { arrayOf("") }   // T-669: address opened anew as an HLS list
     /** Number of the last planned reconnect; an older one does nothing any more. */
     val plan = remember { intArrayOf(0) }
     var miniBar by remember { mutableStateOf(false) }
@@ -301,6 +306,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
     val curItem = remember(cur.itemId, liveAll, zapSrc) { liveAll.firstOrNull { it.id == cur.itemId } ?: zapSrc.firstOrNull { it.id == cur.itemId } }
     val curIdx = remember(cur.itemId, zapSrc) { LiveVersionLogic.rowOf(zapSrc, cur.itemId, if (cur.live && General.bundleLive) curItem else null) }   // T-665: also the row of another version
+    val groupNow by rememberUpdatedState(curItem?.group)   // T-669: the player listener below was set up with the first channel
     val step = AppSettings.seekStep * 1000L
     val firstFocus = if (cur.live) liveFirst else playBtn
 
@@ -374,6 +380,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     fun switchTo(it: Item, src: List<Item>) {
         if ((cur.live || cur.archive != null) && cur.itemId != it.id) lastChId = cur.itemId
         History.add(ctx, it.id)
+        if (it.url != cur.url) calm.zapped(android.os.SystemClock.elapsedRealtime())   // T-668
         cur = PlayReq(it.title, it.url, it.id, true, 0L)
         zapSrc = src
         showChannels = false
@@ -1089,7 +1096,14 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
 
     /** T-543: a new connection starts now. */
-    fun linkOpened() { link[0] = System.currentTimeMillis(); link[1] = 0L }
+    fun linkOpened() {
+        link[0] = android.os.SystemClock.elapsedRealtime(); link[1] = 0L   // T-667: a box corrects its time of day after the start
+        link[2] = built.traffic.total; link[3] = built.traffic.opens.toLong()
+        refill.restart()
+    }
+
+    /** T-669: the connection in use was accepted and brought next to nothing. */
+    fun sendsNothing() = built.traffic.opens > link[3] && SilentChannelLogic.silent(built.traffic.code, built.traffic.total - link[2])
 
     /** T-543: goes on at the new address of the portal: live at the live picture, a title at its place; paused stays paused. */
     fun openRenewed(fresh: String) {
@@ -1185,7 +1199,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 // T-646: a movie, episode or catch-up show whose data still arrives is not stuck, however long it takes
                 // T-648: nor is a movie or an episode that waits on purpose until the provider lets it in again
                 // T-666: nor is a channel whose decoder has enough data and shows nothing yet: a reconnect would only start that again
-                val flowing = (dataWatch.arrived(built.traffic.total) && (!cur.live || cur.archive != null)) || (cur.live && hungPicture.watching) ||
+                // T-667: nor is a channel whose reserve grows after a gap
+                val fills = refill.grows(ticks, cur.live && cur.archive == null && player.playWhenReady && player.playbackState == Player.STATE_BUFFERING && !pError, ahead)
+                val flowing = fills || (dataWatch.arrived(built.traffic.total) && (!cur.live || cur.archive != null)) || (cur.live && hungPicture.watching) ||
                     (!cur.live && built.gate.waiting(nowT) != null)
                 if (flowing) quiet.alive(nowT)
                 if (player.playWhenReady && (asking || (player.playbackState == Player.STATE_BUFFERING && !pError))) {
@@ -1198,22 +1214,24 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         skipShown[0] = skip
                     }
                     val tooLong = !cur.live && quiet.over(nowT)   // T-648
-                    if (!tooLong && (stallWatch[0] == 0L || flowing)) stallWatch[0] = nowT
-                    else when (if (tooLong) PlayerRecoveryLogic.Stall.GIVE_UP else PlayerRecoveryLogic.onStall(cur.live, nowT - stallWatch[0], stallWatch[1].toInt(), wdMax)) {
+                    if (!tooLong && (stallWatch[0] == 0L || flowing)) stallWatch[0] = ticks
+                    else when (if (tooLong) PlayerRecoveryLogic.Stall.GIVE_UP else PlayerRecoveryLogic.onStall(cur.live, ticks - stallWatch[0], stallWatch[1].toInt(), wdMax)) {
                         PlayerRecoveryLogic.Stall.WAIT -> {}
                         PlayerRecoveryLogic.Stall.GIVE_UP -> if (!stuck) {
                             Diag.note("Playback stalled: no data after " + stallWatch[1] + " reconnects (last jump: HTTP " + built.traffic.code + ")")
                             msg = PLAYER_STALLED; stuck = true
                         }
                         PlayerRecoveryLogic.Stall.RECONNECT -> {
-                            stallWatch[1]++; stallWatch[0] = nowT
+                            stallWatch[1]++; stallWatch[0] = ticks
                             signBegins(loadSign.wait)   // T-647: the new connection starts over
                             val wdTries = stallWatch[1]
                             msg = if (cur.live) "Verbindung hängt – neuer Versuch ($wdTries)" else "Verbindung hängt – neuer Versuch ($wdTries/$wdMax)"
                             val liveNow = cur.live && cur.archive == null
                             // T-543: a channel that never started, or a stall without an end, offers the buttons; the rounds go on
                             if (PlayerRecoveryLogic.offerEarly(liveNow, readyOnce, wdTries.toInt(), PlaybackTuningLogic.errorRetries(PlaybackPrefs.retryLevel, liveNow))) stuck = true
-                            val step = LiveRecoverLogic.stallStep(liveNow, LiveTimeshift.buffer != PortalRetryLogic.Buffer.NONE, link[1] != 0L, nowT - link[0])
+                            // T-669: the provider accepts the channel, but nothing comes
+                            if (liveNow && !readyOnce && wdTries >= SilentChannelLogic.TELL_AFTER && LiveTimeshift.buffer == PortalRetryLogic.Buffer.NONE && sendsNothing()) msg = CHANNEL_SILENT
+                            val step = LiveRecoverLogic.stallStep(liveNow, LiveTimeshift.buffer != PortalRetryLogic.Buffer.NONE, link[1] != 0L, ticks - link[0])
                             fun direct() {
                                 if (step == LiveRecoverLogic.StallStep.RESTART) player.stop()   // S6-06: prepare() does nothing while it buffers
                                 if (cur.live && cur.archive == null) LiveTimeshift.reconnect(player) else reconnectStalled(player)
@@ -1277,6 +1295,17 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 val liveNow = cur.live && cur.archive == null
                 if (soundRescue(e, liveNow, readyBefore)) return   // T-655: the same track first, decoded in the app
                 if (decoder && audioFallback()) return
+                // T-669: the answer is an HLS list although the address does not say so: opened once more as such
+                val list = StreamHeaderLogic.split(resolvedUrl).first
+                if (cur.live && e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED && hlsTried[0] != list && HlsAnswers.knows(list)) {
+                    hlsTried[0] = list
+                    Diag.note("Live: the address answers with an HLS list, opened as such")
+                    planReconnect(0L, LiveRecoverLogic.Fault.ERROR, e) {
+                        if (!openDirect(resolvedUrl, if (liveNow) C.TIME_UNSET else cur.startMs.coerceAtLeast(0L))) { msg = PlayerLogic.MSG_FORMAT; buffering = false; stuck = true }
+                        linkOpened()
+                    }
+                    return
+                }
                 // R-05: the queued copy of T-267 could not open (a panel that frees the old connection late): a live end, not a dead link
                 if (LiveCopyLogic.errorIsLiveEnd(liveNow, player.hasNextMediaItem(), e.errorCode)) {
                     liveEnds = LiveRecoverLogic.nextEnds(liveEnds, readyBefore, System.currentTimeMillis())
@@ -1304,26 +1333,43 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     planReconnect(250L, LiveRecoverLogic.Fault.ERROR, e) { linkOpened(); again() }
                     return
                 }
-                val limitTry = LiveRecoverLogic.limitRetry(liveNow, status, retries, providerHost)
+                val limitTry = LiveRecoverLogic.limitRetry(liveNow, status, answers[0], providerHost)
                 limitWait = limitTry
+                if (limitTry) answers[0]++
+                val tooMany = liveNow && LiveRecoverLogic.connectionLimit(status)   // T-668
+                // T-669: a channel that answers but sends nothing: said after a few attempts, then the app looks again now and then
+                val event = cur.live && SilentChannelLogic.event(cur.title, groupNow)
+                if (liveNow && !readyOnce && DeviceCaps.online(ctx) && SilentChannelLogic.nothing(e.errorCode, status, if (built.traffic.opens > link[3]) built.traffic.code else 0, built.traffic.total - link[2], event)) {
+                    val round = ++answers[1]
+                    if (round == 1) Diag.note(SilentChannelLogic.line(if (status > 0) status else built.traffic.code, built.traffic.total - link[2]))
+                    if (round >= SilentChannelLogic.TELL_AFTER) {
+                        if (switchSource("Quelle gestört", sameFirst = true)) { pError = false; msg = null; return }
+                        msg = CHANNEL_SILENT; stuck = true; if (Boomer.enabled) boomerFail = true
+                    }
+                    val pause = SilentChannelLogic.pauseMs(round)
+                    if (pause >= 0L) planReconnect(pause, LiveRecoverLogic.Fault.ERROR, e) { reconnect(round, LiveRecoverLogic.Fault.ERROR, e) { again() } }
+                    else if (!event) DeadLinks.fail(ctx, cur.url, false)
+                    return
+                }
+                answers[1] = 0
                 // T-532: a channel without any picture does not use up all retries when there is another source
                 if (liveNow && !limitTry && !decoder && LiveFallbackLogic.startFailed(readyOnce, retries) && DeviceCaps.online(ctx) &&
                     switchSource("Quelle gestört", sameFirst = true)) { pError = false; msg = null; return }
-                if (retries < maxTries && (!isPermanentHttp(status) || limitTry) && !decoder) {
+                if (retries < maxTries && (!isPermanentHttp(status) || limitTry) && !decoder && (limitTry || !tooMany)) {
                     retries++
                     if (!cur.live) signBegins(loadSign.wait)   // T-647
                     // T-093: live hiccups are first retried quietly and at once (only the loading circle shows); the message
                     // appears only when the break lasts. Falling behind the live window jumps back to the live picture at once.
                     // T-379b: "Connection lost" only for network errors; an answer with an HTTP status gets a neutral text
-                    if (LiveRecoverLogic.showMessage(liveNow, retries, e.errorCode)) {
-                        msg = if (status > 0) "Serverfehler ($status) – neuer Versuch ($retries)"
+                    if (if (tooMany) answers[0] > 1 else LiveRecoverLogic.showMessage(liveNow, retries, e.errorCode)) {   // T-668: the first pause of 3 s is quiet
+                        msg = if (tooMany) CONNECTION_LIMIT else if (status > 0) "Serverfehler ($status) – neuer Versuch ($retries)"
                             else if (liveNow) "Verbindung unterbrochen – neuer Versuch ($retries)" else "Verbindung unterbrochen – neuer Versuch ($retries/$maxTries)"
                         // T-543 (S6-03): a channel that never started offers the buttons with the first message; the retries go on
                         if (PlayerRecoveryLogic.offerEarly(liveNow, readyOnce, retries, maxTries)) stuck = true
                     }
                     // Live: keep trying with a growing pause (at most 10 s), and back to the live picture.
                     // T-222: only for the stream that failed; after a zap or a source change in the meantime it does nothing.
-                    planReconnect(if (limitTry) LiveRecoverLogic.limitDelayMs(retries) else LiveRecoverLogic.retryDelayMs(liveNow, retries, e.errorCode), LiveRecoverLogic.Fault.ERROR, e) {
+                    planReconnect(if (limitTry) LiveRecoverLogic.limitDelayMs(answers[0]) else LiveRecoverLogic.retryDelayMs(liveNow, retries, e.errorCode), LiveRecoverLogic.Fault.ERROR, e) {
                         reconnect(retries, LiveRecoverLogic.Fault.ERROR, e) { again() }
                     }
                 } else {
@@ -1331,7 +1377,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     // T-379b: one report line (no address, no header values); a browser value that did not help is forgotten
                     Diag.note(StreamAccessLogic.reportLine(status, providerHost, StreamAccessLogic.uaSource(listUa, streamHost, providerHost), StreamHeaderLogic.namesOf(listHeaders), streamHost))
                     if (status == 403 && browserTried == cur.url) BrowserUa.clear(streamHost)
-                    if (cur.archive == null && DeadLinkLogic.counts(status, decoder, DeviceCaps.online(ctx))) DeadLinks.fail(ctx, cur.url, DeadLinkLogic.permanent(status))
+                    if (cur.archive == null && !event && DeadLinkLogic.counts(status, decoder, DeviceCaps.online(ctx))) DeadLinks.fail(ctx, cur.url, DeadLinkLogic.permanent(status))
                     if (switchSource(if (decoder) "Format nicht abspielbar" else "Quelle gestört", sameFirst = !decoder) ||
                         // T-654: the picture is the problem, so a larger version is allowed too
                         (decoder && (e as? androidx.media3.exoplayer.ExoPlaybackException)?.rendererFormat?.sampleMimeType?.startsWith("video/") == true && otherVersion())) { pError = false; msg = null }
@@ -1349,7 +1395,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 buffering = state == Player.STATE_BUFFERING
                 if (buffering && readyOnce && System.currentTimeMillis() - lastSeekT > 1500) signBegins(LoadSignLogic.Wait.REFILL)
                 if (state == Player.STATE_READY) {
-                    msg = null; retries = 0; boomerFail = false; stuck = false; limitWait = false
+                    msg = null; retries = 0; answers.fill(0); boomerFail = false; stuck = false; limitWait = false
                     built.gate.ready(); quiet.alive(System.currentTimeMillis())   // T-648
                     hungPicture.shown = true   // T-663: ready means that the picture is there
                     val opened = cur.url
@@ -1573,7 +1619,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             override fun onAvailable(network: Network) {
                 h.post {
                     if (player.playerError != null) {
-                        retries = 0; stuck = false
+                        retries = 0; answers.fill(0); stuck = false
                         msg = "Verbindung wieder da – lade neu …"
                         reconnect(1, LiveRecoverLogic.Fault.ERROR, player.playerError, restart = true) {
                             if (cur.live && LiveTimeshift.active) {   // T-576 (S7-07); opening switches playback on, paused stays paused
@@ -1640,13 +1686,20 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         stuck = false; stallWatch.fill(0L); jump[0] = 0L; quiet.alive(System.currentTimeMillis())
         signBegins(LoadSignLogic.Wait.START)
         limitWait = false
-        retries = 0; msg = null; boomerFail = false; buffering = true; segs = emptyList(); pos = 0; dur = 0; buffered = 0
+        retries = 0; answers.fill(0); msg = null; boomerFail = false; buffering = true; segs = emptyList(); pos = 0; dur = 0; buffered = 0
         infoFor = ""; info = null; badges = emptyList(); nextDismissed = false
         if (cur.live) bannerTick++
         scrubTarget = -1L
         liveEnds = 0; readySince = 0L
         // Recording of another channel keeps running: this needs a second connection to the provider
         if (cur.live && Recorder.active.any { it.running && it.channelId != cur.itemId }) notice = "Aufnahme läuft weiter – dafür braucht dein Anbieter 2 gleichzeitige Verbindungen"
+        // T-668: another channel: the old connection ends now, the new one starts after a short rest; the next key press ends this wait
+        val rest = calm.take()
+        if (rest > 0L && cur.live) {
+            LiveTimeshift.stop(); player.stop(); player.clearMediaItems()
+            buffering = true
+            delay(rest)
+        }
         val loaded = player.currentMediaItem?.localConfiguration?.uri?.toString()
         // Stalker portal: fetch the real address from the portal only now (it is valid only briefly)
         renewal.cancel()   // T-543: a reconnect of the stream before

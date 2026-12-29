@@ -537,3 +537,6 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T537 | Live version that fits (T-665): `LiveVersionLogicTest` (limit, row, stored result, neighbours). Device steps: B-983 | exists; run with Gradle; not device tested |
 | T538 | Heavy picture in Live TV (T-666): `LiveVersionLogicTest` (smaller and other version, late pictures, memory without a circle); by hand `docs/testing/LiveLab.kt.txt`. Device steps: B-984 | exists; run with Gradle; not device tested |
 | T539 | French channel names and sound names (T-670): `FrenchChannelNamesTest`. Device steps: B-985 | exists; run with Gradle; not device tested |
+| T540 | Reserve of a channel after a gap (T-667): `LiveWaitLogicTest` (growing, dead line, limit, learned level); by hand `docs/testing/LiveLab.kt.txt`. Device steps: B-986 | exists; run with Gradle; not device tested |
+| T541 | Connection limit and calm zapping (T-668): `LiveWaitLogicTest`, `LiveRecoverLogicTest`; by hand `docs/testing/LiveLab.kt.txt`. Device steps: B-987 | exists; run with Gradle; not device tested |
+| T542 | Channels that send nothing, HLS list without an ending (T-669): `LiveWaitLogicTest`; by hand `docs/testing/LiveLab.kt.txt`. Device steps: B-988 | exists; run with Gradle; not device tested |

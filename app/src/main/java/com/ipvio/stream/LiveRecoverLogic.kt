@@ -32,16 +32,22 @@ object LiveRecoverLogic {
     /** Live answers 401 or 403 that are retried (many providers answer so while the old connection of the login is still counted). */
     const val LIMIT_TRIES = 4
 
+    /** T-668: answers that name the number of connections (or requests) themselves. Whoever sends them, asking again at once only makes it worse. */
+    fun connectionLimit(status: Int): Boolean = status == 429 || status == 458 || status == 509
+
+    /** T-668: one more attempt than for a 401 or 403, after a long pause: some providers start their time anew with every refused request. */
+    const val CONNECTION_TRIES = 5
+
     /**
-     * Retry a live 401 or 403 after [retries] earlier tries: only live, only a few times, so a real wrong login still ends with its message.
+     * Retry a live 401 or 403, or a [connectionLimit], after [retries] earlier refusals: only live, only a few times, so a real wrong login still ends with its message.
      * T-379b: only when the stream is on the provider's own server ([providerHost]: a host of a shown playlist or its backup servers).
      * A third-party host (public list) answers 403 for other reasons, waiting 28 s does not help there.
      */
     fun limitRetry(live: Boolean, status: Int, retries: Int, providerHost: Boolean): Boolean =
-        live && providerHost && (status == 401 || status == 403) && retries < LIMIT_TRIES
+        live && (if (connectionLimit(status)) retries < CONNECTION_TRIES else providerHost && (status == 401 || status == 403) && retries < LIMIT_TRIES)
 
-    /** Pause before try [attempt] (1 = first) after a live 401 or 403: 3, 5, 8, 12 s (about 28 s in all, the time a provider needs to free the connection). */
-    fun limitDelayMs(attempt: Int): Long = when (attempt.coerceAtLeast(1)) { 1 -> 3_000L; 2 -> 5_000L; 3 -> 8_000L; else -> 12_000L }
+    /** Pause before try [attempt] (1 = first) after a live 401 or 403: 3, 5, 8, 12 s (about 28 s in all, the time a provider needs to free the connection); T-668: then 30 s. */
+    fun limitDelayMs(attempt: Int): Long = ConnectionGateLogic.WAITS_MS[(attempt - 1).coerceIn(0, ConnectionGateLogic.WAITS_MS.lastIndex)]
 
     /** Whether attempt [attempt] shows the "Connection lost" message. Live: not for the first quiet tries, never for a jump back to the live edge. */
     fun showMessage(live: Boolean, attempt: Int, errorCode: Int): Boolean =

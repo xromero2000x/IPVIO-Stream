@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- After a short break of the line a channel comes back sooner: the app no longer reconnects while data is arriving, and no longer waits for the larger buffer it learned for movies (T-667). Not device tested.
+- When your provider says that all connections are in use, Live TV waits calmly (3 to 30 seconds) instead of asking again at once, and says so. Quick zapping opens only the first and the last channel, and the
+  old connection is closed first (T-668). A single change of channel starts 0.25 seconds later. Not device tested.
+- Channels without a broadcast, such as "PPV" and "EVENTS" channels, say "This channel is not sending anything at the moment" after a few seconds. The app looks again for a few minutes, and event channels are
+  no longer marked as "Broken" (T-669). Channels whose address answers with an HLS list without saying so play now. Not device tested.
 - Live TV opens at most the Full HD version of a channel on a weak device; 4K stays in the menu of the channel (T-665). Weak means "Weak device", or up to 2 GB of memory with "Automatic".
   The same goes for devices without a 4K screen or 4K decoder. "With several sources" > "Always the highest" brings 4K back. After a version was taken from the menu, Up and Down go to the
   neighbours of that channel. Not device tested.

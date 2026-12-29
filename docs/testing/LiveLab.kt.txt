@@ -23,7 +23,8 @@ import org.robolectric.shadows.ShadowMediaCodec
 import org.robolectric.shadows.ShadowMediaCodecList
 
 /** Channels at /u/p/NUMBER without an ending. [status] != 200 = refusal; [text] = an answer that is no video; else [file] at [speed] times real time after [burst] seconds at once. */
-class LiveServer(val file: File, val status: Int = 200, val text: String? = null, val burst: Double = 3.0, @Volatile var speed: Double = 1.0, val one: Boolean = false, val leave: Long = 0, val small: File? = null) {
+class LiveServer(val file: File, val status: Int = 200, val text: String? = null, val burst: Double = 3.0, @Volatile var speed: Double = 1.0, val one: Boolean = false, val leave: Long = 0, val small: File? = null, /** [status] and [text] end this long after the first request */ val until: Long = Long.MAX_VALUE) {
+    @Volatile var first = 0L
     val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")); val t0 = System.currentTimeMillis()
     val log = java.util.Collections.synchronizedList(ArrayList<String>()); val open = java.util.concurrent.atomic.AtomicInteger(); val guide = java.util.concurrent.atomic.AtomicInteger(); @Volatile var refused = 0; @Volatile var gapUntil = 0L
     fun url(n: Int) = "http://127.0.0.1:${ss.localPort}/u/p/$n"
@@ -35,8 +36,10 @@ class LiveServer(val file: File, val status: Int = 200, val text: String? = null
         val busy = one && open.get() > 0
         log.add("%.1f s %s%s".format((System.currentTimeMillis() - t0) / 1000.0, first.split(' ')[1].substringAfterLast('/'), if (busy) " REFUSED" else ""))
         if (busy) { refused++; head(s, 458, 0, "text/plain"); return }
-        if (status != 200) { head(s, status, 0, "text/plain"); return }
-        if (text != null) { head(s, 200, text.length, "text/html"); s.getOutputStream().write(text.toByteArray()); return }
+        if (first.split(' ')[1].endsWith(".ts")) { head(s, 200, file.length().toInt(), "video/mp2t"); file.inputStream().use { it.copyTo(s.getOutputStream()) }; return }   // part of an HLS list
+        if (this.first == 0L) this.first = System.currentTimeMillis(); val still = System.currentTimeMillis() - this.first < until
+        if (still && status != 200 && !(status == 404 && "/u/p/100 " in first)) { head(s, status, 0, "text/plain"); return }
+        if (still && text != null) { head(s, 200, text.length, "text/html"); s.getOutputStream().write(text.toByteArray()); return }
         open.incrementAndGet(); val file = if (small != null && "/u/p/200 " in first) small else file   // the smaller version of the first channel
         try {
             head(s, 200, -1, "video/mp2t"); val o = s.getOutputStream(); val per = file.length() / 85.0; val a = file.inputStream().buffered(); val buf = ByteArray(1316); var due = System.nanoTime() - (burst * 1e9)
@@ -64,12 +67,13 @@ abstract class LiveLab : PlayerShotBase() {
         for (n in listOf("test.avc.decoder", "test.aac.decoder")) ShadowMediaCodec.addDecoder(n, ShadowMediaCodec.CodecConfig(4_000_000, 4_000_000) { i, o -> if ("aac" in n) o.put(ByteArray(4096)) else o.put(i) })   // 1024 samples in stereo, silent
         val app = org.robolectric.RuntimeEnvironment.getApplication(); AppSettings.init(app); repeat(learned) { AppSettings.learnBuffer(app) }
         seed(); WeakCodec.mode = mode; beforeKey = ::watch; srv = s; gapAt = gap; gapMs = gapFor
-        val list = (0 until 12).map { live[0].copy(id = "c$it", title = "FR ★ TEST $it FHD", url = s.url(100 + it)) } + (if (two) listOf(live[0].copy(id = "low", title = "FR ★ TEST 0 SD", url = s.url(200))) else emptyList())
+        val list = (0 until 12).map { live[0].copy(id = "c$it", title = "FR ★ TEST $it FHD", url = s.url(100 + it), group = if (it == 1) "FR ❖ DAZN EVENTS" else live[0].group) } + (if (two) listOf(live[0].copy(id = "low", title = "FR ★ TEST 0 SD", url = s.url(200))) else emptyList())
         val surface = android.view.Surface(android.graphics.SurfaceTexture(0))
         parts(false, Part(name, keys) {
             androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { (RemoteHub.player as? ExoPlayer)?.let { it.setVideoSurface(surface); if (!sound) it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true).build(); return@LaunchedEffect }; kotlinx.coroutines.delay(50) } }
             PlayerScreen(PlayReq(list[0].title, list[0].url, list[0].id, true, 0L), list, list) {} })
         println("SHOT $name: buffer level ${AppSettings.bufferLearned}, tier ${Mem.tier(app)}, guide questions ${s.guide.get()}, stream connections ${s.log}")
+        println("SHOT $name: broken ${list.filter { DeadLinks.isDead(it.url) }.map { it.id }}")
         Diag.history.takeLast(12).forEach { println("SHOT $name diagnostics: ${it.second}") }
     }
     protected fun f(n: String) = File(System.getenv("LIVE_DIR"), n); protected fun w(n: Int) = List(n) { W }
@@ -100,4 +104,19 @@ class LiveLabSlowOneTest : LiveLab() { @Test fun shot() = go("ll10", LiveServer(
 /** A channel that sends 2 pictures a second itself. */
 class LiveLabStillTest : LiveLab() { @Test fun shot() = go("ll11", LiveServer(f("still-join.ts"), small = f("good-join.ts")), "", w(8)) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
-class LiveLabHlsTest : LiveLab() { @Test fun shot() = go("ll8", LiveServer(f("good-join.ts"), text = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\n1.ts\n"), "", w(5)) }
+class LiveLabHlsTest : LiveLab() { @Test fun shot() = go("ll8", LiveServer(f("good-join.ts"), text = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:85\n#EXTINF:85,\n1.ts\n"), "", w(4)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+/** A connection limit that ends after 10 s. */
+class LiveLabLimitEndsTest : LiveLab() { @Test fun shot() = go("ll12", LiveServer(f("good-join.ts"), status = 458, until = 10_000), "", w(6)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+/** An event that begins after 12 s. */
+class LiveLabEventTest : LiveLab() { @Test fun shot() = go("ll13", LiveServer(f("good-join.ts"), text = "<html>no event</html>", until = 12_000), "", w(7)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+/** A line at 0.6 times real time after a gap. */
+class LiveLabSlowLineTest : LiveLab() { @Test fun shot() = go("ll14", LiveServer(f("good-join.ts"), burst = 3.0, speed = 0.6), "", w(12), learned = 2) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+/** A connection limit that does not end: the last message after a minute. */
+class LiveLabLimitLastTest : LiveLab() { @Test fun shot() = go("ll15", LiveServer(f("good-join.ts"), status = 458), "", w(16)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+/** From a good channel to an event channel (c1, known by its category) and on to one that is gone (c2), both with a 404. */
+class LiveLabGoneTest : LiveLab() { @Test fun shot() = go("ll16", LiveServer(f("good-join.ts"), status = 404), "", w(1) + listOf(KeyEvent.KEYCODE_CHANNEL_UP, W, W, KeyEvent.KEYCODE_CHANNEL_UP, W)) }
