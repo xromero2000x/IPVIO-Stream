@@ -192,6 +192,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     var scrubTarget by remember { mutableLongStateOf(-1L) }
     var scrubStart by remember { mutableLongStateOf(0L) }
     var scrubStamp by remember { mutableLongStateOf(0L) }
+    val scrubSteps = remember { intArrayOf(0) }   // T-680: presses of the jump that is being chosen
+    var soundAway by remember { mutableStateOf(false) }   // T-682: a call, the voice assistant or another app has the sound
     var lastStepT by remember { mutableLongStateOf(0L) }
     var holdStartT by remember { mutableLongStateOf(0L) }
     var lastRepeatT by remember { mutableLongStateOf(0L) }
@@ -340,7 +342,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
     fun openChannels() { focusedCh = curItem; showCats = false; chanCat = playCat; showChannels = true }
 
-    fun togglePlay() { if (player.isPlaying) player.pause() else player.play() }
+    // T-682: while another app has the sound for a moment, Play takes it back (a pause first, or the player only goes on waiting)
+    fun resumePlay() { if (soundAway && player.playWhenReady) player.pause(); player.play() }
+    fun togglePlay() { if (player.isPlaying) player.pause() else resumePlay() }
 
     // Seeking: single press = configured jump size. Holding speeds up in levels (fast seeking).
     // Several jumps are collected and executed only after a short pause.
@@ -359,7 +363,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         if (refuseJump()) return
         val dd = player.duration
         val base = if (scrubTarget >= 0) scrubTarget else player.currentPosition
-        if (scrubTarget < 0) scrubStart = base
+        if (scrubTarget < 0) { scrubStart = base; scrubSteps[0] = 0 }
+        scrubSteps[0]++
         var t = (base + d * amount).coerceAtLeast(0L)
         if (dd > 0) t = t.coerceAtMost((dd - 1000).coerceAtLeast(0L))
         scrubTarget = t
@@ -1586,7 +1591,13 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { pWhenReady = playWhenReady; if (playWhenReady) { sleepExpired = false; soundOnly() } }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                pWhenReady = playWhenReady
+                if (playWhenReady) { sleepExpired = false; soundAway = false; soundOnly() }
+                // T-682: another app took the sound over; asked again, because after a refusal the title already plays on (SoundFocus)
+                else if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS && !player.playWhenReady) { soundAway = true; flash = Flash(PIcon.Pause, null) }
+            }
+            override fun onPlaybackSuppressionReasonChanged(reason: Int) { soundAway = reason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS }
             override fun onTracksChanged(tracks: Tracks) {
                 tracksVer++
                 ensureAudio()
@@ -1883,7 +1894,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
     LaunchedEffect(scrubStamp) {
         if (scrubTarget >= 0) {
-            delay(450)
+            delay(SeekSettleLogic.waitMs(scrubSteps[0], scrubTarget, player.currentPosition, player.bufferedPosition, player.playbackState == Player.STATE_BUFFERING))
             val t = scrubTarget
             if (t >= 0) { player.seekTo(t); pos = t }
             scrubTarget = -1L
@@ -2005,7 +2016,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             if (LiveTimeshift.active) { behindSec = LiveTimeshift.behindMs(player) / 1000; continue }
             val off = player.currentLiveOffset
             if (off != C.TIME_UNSET) behindSec = if (off > 3000) off / 1000 else 0L
-            else if (!player.playWhenReady && player.playbackState == Player.STATE_READY) behindSec++
+            else if ((!player.playWhenReady || soundAway) && player.playbackState == Player.STATE_READY) behindSec++
         }
     }
     // T-379d: a new stream for the quality line (the provider-host rule is the one of the error handling)
@@ -2082,7 +2093,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 }
                 when {
                     k == Key.MediaPlayPause || k == Key.Spacebar -> { togglePlay(); true }
-                    k == Key.MediaPlay -> { player.play(); true }
+                    k == Key.MediaPlay -> { resumePlay(); true }
                     k == Key.MediaPause -> { player.pause(); true }
                     k == Key.MediaFastForward && !cur.live -> { stepSeek(1); true }
                     k == Key.MediaRewind && !cur.live -> { stepSeek(-1); true }
@@ -2136,7 +2147,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                 player.play()
                                 true
                             }
-                            else if (System.currentTimeMillis() - lastStepT < 1500L) {
+                            else if (System.currentTimeMillis() - lastStepT < SeekSettleLogic.CONFIRM_MS) {
                                 if (!player.isPlaying) player.play()
                                 true
                             }
@@ -2219,7 +2230,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             SecondStream(
                 s2, dualSplit, audioOnSecond,
                 if (dualSplit) Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.5f)
-                else pipModifier()
+                else pipModifier(),
+                muted = soundAway   // T-682: a call or another app has the sound
             )
         }
         // Phone/tablet (round 20): tap shows or hides the control bar, double-tap left/right seeks,

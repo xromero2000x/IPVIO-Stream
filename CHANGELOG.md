@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Movies, episodes and catch-up: several presses of Left or Right with short pauses are now one jump, so they no longer open a connection to the provider each. A place that is already loaded is reached as fast as before, OK jumps at once (T-680). Not device tested.
+- The detail page and the search show the name only ("Title" instead of "FR ★ Title - 2023"); the mark and the year stand beside it (T-681).
+- Only one app is heard: when a title starts, music of another app stops. During a call or a question to the voice assistant the title pauses and goes on by itself; when another app takes the sound over, it stays paused until Play (T-682). Not device tested.
 - Live TV: the picture no longer goes black while you watch a channel. The TV now changes to 50 Hz only when a channel opens, while it loads (T-679). Not device tested.
 - Slow lines: while a channel, a movie or an episode plays, the app watches how much is loaded ahead. When data keeps arriving slower than it is played, it takes a smaller version of the same title at the same place, and after a second
   title it opens the others in that size at once. The next day it tries a larger one again. New setting "Internet connection" (Automatic, Slow (ADSL), Fast (fiber)) under Settings > Player > Source & quality. On a slow line there is

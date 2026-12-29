@@ -1,0 +1,51 @@
+// Laboratory for T-680 (jumps) and T-682 (sound of the system), not part of the app: the real player screen. Needs PictureLab.kt.txt and SeekLab.kt.txt next to it.
+// Then docs/redesign/tools/shots.sh OUT.png '*SoundFocusLab*' sf0 sf1 sf2 sf3
+package com.ipvio.stream
+
+import android.media.AudioManager
+import android.view.KeyEvent
+import androidx.media3.exoplayer.ExoPlayer
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+abstract class SoundLabBase : PictureLab() {
+    protected val am = shadowOf(RuntimeEnvironment.getApplication().getSystemService(AudioManager::class.java))
+    protected fun change(what: Int) { am.lastAudioFocusRequest?.listener?.onAudioFocusChange(what) ?: am.lastAudioFocusRequest?.audioFocusRequest?.let { r ->
+        r.javaClass.getMethod("getOnAudioFocusChangeListener").invoke(r).let { (it as AudioManager.OnAudioFocusChangeListener).onAudioFocusChange(what) } } }
+    protected fun say(n: Int, p: ExoPlayer, what: String) = println("SHOT sound $n: $what; wants ${p.playWhenReady}, plays ${p.isPlaying}, held ${p.playbackSuppressionReason}, asked ${am.lastAudioFocusRequest != null}")
+}
+private const val TV0 = "fr-w960dp-h540dp-land-television-xhdpi"
+
+/** Assistant and back, assistant and OK, music in another app, OK. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class SoundFocusLabGivenTest : SoundLabBase() {
+    override fun spanMs(n: Int) = 3_000
+    override fun after(n: Int, p: ExoPlayer) {
+        say(n, p, "before")
+        when (n) { 2 -> change(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT); 3 -> change(AudioManager.AUDIOFOCUS_GAIN); 4 -> change(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT); 6 -> change(AudioManager.AUDIOFOCUS_LOSS) }
+    }
+    @Test fun shot() = go("sf0", "light.mp4", "", false, listOf(W, W, W, W, W, KeyEvent.KEYCODE_DPAD_CENTER, W, W, KeyEvent.KEYCODE_DPAD_CENTER, W), quiet = true)
+}
+
+/** A box that gives the sound to no app. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class SoundFocusLabRefusedTest : SoundLabBase() {
+    init { am.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED) }
+    override fun spanMs(n: Int) = 3_000
+    override fun after(n: Int, p: ExoPlayer) { say(n, p, "refused"); if (n == 3) Diag.history.filter { "Sound" in it.second }.forEach { println("SHOT sound: ${it.second}") } }
+    @Test fun shot() = go("sf1", "light.mp4", "", false, List(4) { W }, quiet = true)
+}
+
+/** Ten presses to the right, one every 700 ms. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class SoundFocusLabJumpsTest : SoundLabBase() {
+    init { lineRate = 700_000 }
+    override fun spanMs(n: Int) = if (n in 2..12) 300 else 4_000
+    override fun after(n: Int, p: ExoPlayer) = println("SHOT jumps $n: at ${p.currentPosition}, connections ${connections()}, clock ${android.os.SystemClock.uptimeMillis()}")
+    @Test fun shot() = go("sf2", "line.mp4", "", false, listOf(W, W) + List(10) { R } + listOf(W, W, W), quiet = true)
+}
