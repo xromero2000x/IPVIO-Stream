@@ -1,3 +1,7 @@
+## UPDATE 2026-12-29 - Audit: search for titles in Movies and Series, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/search-in-movies-2026-12-29.md`, no code. Proposed, waiting for approval: T-687 (the bar of the category page finds titles too), T-688 (search button in an opened category). Next free: T-689.
+
 ## UPDATE 2026-12-29 - Keep the good list, storage full (T-683, T-684), branch `claude/vigilant-sagan-xy0u0z`
 
 - A much shorter list no longer replaces the stored titles; "from scratch" gives the previous list back when the download fails; a failed write of the playlists is repeated and shown. 5,016 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; `docs/testing/ShortListLab.kt.txt` (SQLite, local provider) 4 of 4. Not device tested. Not merged.
