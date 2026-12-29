@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - Audit: protection of the playlists
+
+- `docs/audit/playlist-protection-2026-12-29.md`: nine findings, proposals T-683 to T-686, no code. Wait for approval. Next free: T-687, B-999, TESTING T553.
+- Decision of the repository owner: the test signing key stays; PX-01 is closed.
+
 ## UPDATE 2026-12-29 - Jumps, names, sound (T-680, T-681, T-682)
 
 - Audit and solutions: `docs/audit/jumps-names-sound-2026-12-29.md`. Not device tested. Merged into `dev` and `main`. Next free: T-683, B-999, TESTING T553.
