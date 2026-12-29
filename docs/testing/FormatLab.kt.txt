@@ -1,0 +1,51 @@
+// Laboratory for docs/audit/formats-2026-12-29.md, not part of the app. Copy as FormatLab.kt into $SHOT_DIR/extra together with SeekLab.kt.
+// FMT_DIR = short files made with ffmpeg, SEEK_OUT = folder for the results. It shows what the reader part of the player makes of a file, and what
+// happens when no decoder takes the picture. It decodes nothing.
+package com.ipvio.stream
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.*
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
+import java.time.Duration
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+/** takes the samples of the formats in [can] (null = all of the type) and counts them */
+@androidx.media3.common.util.UnstableApi
+class PickRenderer(private val type: Int, private val can: Set<String>?) : BaseRenderer(type) {
+    private val b = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL); private var last = Long.MIN_VALUE; private var end = false; var n = 0
+    override fun getName() = "pick$type"
+    override fun supportsFormat(f: Format) = RendererCapabilities.create(if (MimeTypes.getTrackType(f.sampleMimeType) != type) C.FORMAT_UNSUPPORTED_TYPE else if (can == null || f.sampleMimeType in can) C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_SUBTYPE)
+    override fun onPositionReset(p: Long, joining: Boolean, k: Boolean) { last = Long.MIN_VALUE; end = false }
+    override fun render(pos: Long, rt: Long) { while (!end && last < pos + 100_000) { b.clear(); when (readSource(formatHolder, b, 0)) { C.RESULT_NOTHING_READ -> return; C.RESULT_BUFFER_READ -> if (b.isEndOfStream) end = true else { last = b.timeUs; n++ } } } }
+    override fun isReady() = last != Long.MIN_VALUE
+    override fun isEnded() = end
+}
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [36])
+@androidx.media3.common.util.UnstableApi
+class FormatLabTest {
+    private fun one(f: File, can: Set<String>?): String {
+        val c = RuntimeEnvironment.getApplication(); val srv = Server(f, true); val v = PickRenderer(C.TRACK_TYPE_VIDEO, can); val a = PickRenderer(C.TRACK_TYPE_AUDIO, null); var err = ""
+        val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(v, a) }).setLoadControl(Mem.loadControl(c).also { it.setOnDemand(true) })
+            .setMediaSourceFactory(DefaultMediaSourceFactory(c, TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(), { }), TsSpliceSwitch())).setDataSourceFactory(DefaultHttpDataSource.Factory()).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+        p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = e.errorCodeName } })
+        fun until(ms: Long, ok: () -> Boolean) { val t = System.currentTimeMillis(); while (System.currentTimeMillis() - t < ms && !ok()) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(5) } }
+        p.setMediaItem(MediaItem.fromUri(srv.url)); p.playWhenReady = true; p.prepare()
+        until(5_000) { p.playbackState == Player.STATE_READY || err != "" }; until(400) { false }
+        val t = p.currentTracks.groups.map { g -> val x = g.getTrackFormat(0); "${x.sampleMimeType}${x.codecs?.let { " ($it)" } ?: ""}${if (x.channelCount > 0) " ${x.channelCount} ch" else ""}${if (g.isSelected) "" else " NOT PLAYED"}" }
+        val r = "%-20s state %d at %4d ms, pictures %3d, sound %3d, error '%s'  %s".format(f.name, p.playbackState, p.currentPosition, v.n, a.n, err, t)
+        p.release(); srv.ss.close(); return r
+    }
+    @Test fun formats() {
+        val d = File(System.getenv("FMT_DIR")); val out = StringBuilder("== every picture format has a decoder\n")
+        d.listFiles()!!.filter { it.isFile && it.extension in setOf("mkv", "mp4", "ts", "avi", "mpg", "webm") }.sorted().forEach { out.append(one(it, null)).append('\n') }
+        out.append("== the device only decodes H.264\n")
+        for (n in listOf("hevc_aac.mkv", "xvid_mp3.avi", "mpeg2_ac3.mpg", "av1_opus.mkv")) out.append(one(File(d, n), setOf(MimeTypes.VIDEO_H264))).append('\n')
+        File(System.getenv("SEEK_OUT"), "formats.txt").writeText(out.toString())
+    }
+}
