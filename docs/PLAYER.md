@@ -85,6 +85,9 @@ the list, host only as an 8-digit tag). `LiveTap` (OkHttp) and downloads do not 
 - AVI sound (T-656, `AviSoundLogic`, `AviSoundTrack`): older programs cut the sound by bytes. `SoundFrames` puts whole AC-3 and MPEG frames together; a frame found by searching counts
   only when another one follows. The first piece after a start or a jump brings the time, then the frames count. Without a frame in 128 KB of sound or 2 MB of film the pieces pass
   unchanged. The AVI reader is asked first, because the MP3 and AC-3 readers also accept an AVI.
+- AVI pictures (T-660, `PictureOrder`, `AviPictureTrack`): an AVI has no times, Media3 numbers the pictures in file order. A B picture gets the time of the place before it, the picture it stands behind the time after its B pictures. Only the time of a picture waits, not its data.
+- AVI in parts (T-661, `AviPartsLogic`, `AviPartsReader`): with "AVIX" parts and an "indx" list in the header, Media3 reads the header only and the app reads the film data. An AVI whose pictures end far before the announced end gets the shorter length; `KeptPlace` keeps the announced one for the stored place.
+- MKV from AVI (T-662, `MkvPictures`): `V_MS/VFW/FOURCC` tracks that Media3 calls unknown get their format by the AVI name in their set-up block, and the times of T-660.
 - No picture (T-654, `NoPictureLogic`, `pictureCheck`): Media3 leaves out a track without a decoder and reports no error. Checked when the tracks are known and when the player is ready. `SlowPicture` watches the shown pictures.
 - Refused connection (T-648, `ConnectionGate`, `GateDataSource`): directly around the HTTP source of the main player. For the file of a movie or an
   episode of the own provider that has answered before, 401, 403, 429, 458 and 509 are waited out on the loading thread (3, 5, 8, 12, 30 s), so the player

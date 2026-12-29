@@ -7,18 +7,22 @@ package com.ipvio.stream
  */
 object AviSoundLogic {
     /** Sound whose pieces have to be cut into whole frames. */
-    enum class Sound { AC3, MPEG }
+    enum class Sound { AC3, MPEG, DTS }
 
-    /** [patch] = bytes of the header to replace, by position in the file; [sound] by stream number; [notes] for Diagnostics. */
-    class Fix(val patch: Map<Long, Byte>, val sound: Map<Int, Sound>, val notes: List<String>)
+    /** Picture formats, by what a picture says about its order (T-660): MPEG-4 and H.264 can hold B pictures, [MS] (DivX 3) not, [WHOLE] = every picture is one of its own. */
+    enum class Picture { MPEG4, H264, MS, WHOLE }
+
+    /** [patch] = bytes of the header to replace, by position in the file; [sound] by stream number; [picture] too; [setUp] = what an MPEG-4 decoder needs first, where it stands in the header; [notes] for Diagnostics. */
+    class Fix(val patch: Map<Long, Byte>, val sound: Map<Int, Sound>, val notes: List<String>, val picture: Map<Int, Picture> = emptyMap(), val setUp: Map<Int, ByteArray> = emptyMap())
 
     private const val EXTENSIBLE = 0xFFFE
     private const val MP2 = 0x50
     private const val MP3 = 0x55
     private const val AC3 = 0x2000
+    private const val DTS = 0x2001
     /** PCM, MP3, AC-3, DTS: what Media3 reads. AAC (0xFF) is not in it: its set-up data stand elsewhere in the extensible header. */
-    private val INSIDE = setOf(1, MP2, MP3, AC3, 0x2001)
-    private val KNOWN = setOf(1, MP3, 0xFF, AC3, 0x2001)
+    private val INSIDE = setOf(1, MP2, MP3, AC3, DTS)
+    private val KNOWN = setOf(1, MP3, 0xFF, AC3, DTS)
 
     /** Names Media3 knows, exactly as written. */
     private val PICTURE = setOf("MP42", "MP43", "H264", "avc1", "AVC1", "3VID", "divx", "DIVX", "DX50", "FMP4", "xvid", "XVID", "MJPG", "mjpg")
@@ -30,6 +34,22 @@ object AviSoundLogic {
         "H264" to "H264", "X264" to "H264", "AVC1" to "H264", "MJPG" to "MJPG"
     )
 
+    /** The picture format behind a name in a header, or null. */
+    fun picture(name: String): Picture? = when (SAME[name.uppercase()] ?: if (name == "3VID") "MP43" else null) {
+        "XVID" -> Picture.MPEG4
+        "H264" -> Picture.H264
+        "MP42", "MP43" -> Picture.MS
+        "MJPG" -> Picture.WHOLE
+        else -> null
+    }
+
+    /** DivX 3 comes in two kinds that need different decoders. */
+    fun isMp42(name: String): Boolean = SAME[name.uppercase()] == "MP42"
+
+    /** The set-up data behind the 40 bytes of a picture header [b], or null when there are none that a decoder understands. */
+    fun setUp(b: ByteArray): ByteArray? =
+        if (b.size > 44 && b[40].toInt() == 0 && b[41].toInt() == 0 && (b[42].toInt() == 1 || (b[42].toInt() == 0 && b[43].toInt() == 1))) b.copyOfRange(40, b.size) else null
+
     private fun u16(b: ByteArray, i: Int): Int = (b[i].toInt() and 255) or ((b[i + 1].toInt() and 255) shl 8)
 
     /** [len] valid bytes from the start of the file in [b]. */
@@ -37,6 +57,8 @@ object AviSoundLogic {
         val patch = HashMap<Long, Byte>()
         val sound = HashMap<Int, Sound>()
         val notes = ArrayList<String>()
+        val picture = HashMap<Int, Picture>()
+        val setUp = HashMap<Int, ByteArray>()
         fun put(at: Int, bytes: List<Byte>) = bytes.forEachIndexed { i, v -> if (b[at + i] != v) patch[(at + i).toLong()] = v }
         var p = 12L
         var stream = -1
@@ -56,20 +78,23 @@ object AviSoundLogic {
                 if (kind == "auds" && size >= 14) {
                     var tag = u16(b, at + 8)
                     if (tag == EXTENSIBLE && size >= 40) u16(b, at + 8 + 24).let { if (it in INSIDE) tag = it }
-                    if (tag == MP2 || tag == MP3) sound[stream] = Sound.MPEG else if (tag == AC3) sound[stream] = Sound.AC3
+                    if (tag == MP2 || tag == MP3) sound[stream] = Sound.MPEG else if (tag == AC3) sound[stream] = Sound.AC3 else if (tag == DTS) sound[stream] = Sound.DTS
                     val name = if (tag == MP2) MP3 else tag   // the frames say themselves which of the two they are
                     if (name in KNOWN) put(at + 8, listOf(name.toByte(), (name shr 8).toByte()))
                     else notes += "AVI: sound format 0x" + tag.toString(16) + " cannot be read"
                 } else if (kind == "vids" && size >= 20) {
                     val raw = String(b, at + 24, 4, Charsets.ISO_8859_1)
                     val same = SAME[raw.uppercase()]
+                    picture(raw)?.let { picture[stream] = it }
+                    // Programs that copy a film into an AVI leave the set-up data here only, others repeat them in the film
+                    if (picture[stream] == Picture.MPEG4) setUp(b.copyOfRange(at + 8, at + 8 + size.toInt()))?.let { setUp[stream] = it }
                     if (raw !in PICTURE && same != null) put(at + 24, same.map { it.code.toByte() })
                     else if (raw !in PICTURE) notes += "AVI: picture format " + raw.map { if (it in '0'..'9' || it in 'A'..'Z' || it in 'a'..'z') it else '?' }.joinToString("") + " cannot be read"
                 }
             }
             p += 8 + size + (size and 1)
         }
-        return Fix(patch, sound, notes)
+        return Fix(patch, sound, notes, picture, setUp)
     }
 }
 

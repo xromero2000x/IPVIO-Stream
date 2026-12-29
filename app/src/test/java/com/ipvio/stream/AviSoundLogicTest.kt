@@ -50,6 +50,28 @@ class AviSoundLogicTest {
     }
 
     @Test
+    fun dtsIsCutIntoFramesToo() {
+        val b = file(picture("XVID"), sound(0x2001), sound(0xFFFE, 0x2001)); val f = AviSoundLogic.look(b, b.size)
+        assertEquals(mapOf(1 to Sound.DTS, 2 to Sound.DTS), f.sound); assertTrue(f.notes.isEmpty())
+    }
+
+    /** T-660 */
+    @Test
+    fun theKindOfPictureIsKnownByStream() {
+        val b = file(sound(0x55), picture("xvid"), picture("H264"), picture("DIV3"), picture("MJPG"), picture("WMV2"))
+        assertEquals(mapOf(1 to AviSoundLogic.Picture.MPEG4, 2 to AviSoundLogic.Picture.H264, 3 to AviSoundLogic.Picture.MS, 4 to AviSoundLogic.Picture.WHOLE), AviSoundLogic.look(b, b.size).picture)
+    }
+
+    /** T-662: programs that copy a film into an AVI */
+    @Test
+    fun setUpDataOfTheHeaderReachTheDecoder() {
+        val data = byteArrayOf(0, 0, 1, 0xB0.toByte(), 1, 0, 0, 1)
+        fun of(name: String, more: ByteArray) = file(stream("vids", le(40) + ByteArray(12) + id(name) + ByteArray(20) + more)).let { AviSoundLogic.look(it, it.size).setUp[0] }
+        assertArrayEquals(data, of("XVID", data))
+        assertEquals(null, of("XVID", ByteArray(8))); assertEquals(null, of("XVID", ByteArray(0))); assertEquals(null, of("DIV3", data))
+    }
+
+    @Test
     fun brokenHeadersDoNoHarm() {
         val b = file(picture("DIV3"), sound(0xFFFE, 0x2000))
         for (n in 0..b.size) AviSoundLogic.look(b, n)

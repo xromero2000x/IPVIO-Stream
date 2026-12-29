@@ -1,0 +1,38 @@
+// Laboratory for T-661, not part of the app. Copy as EndLab.kt into $SHOT_DIR/extra together with SeekLab.kt. ORD_DIR = AVI files (lparts.avi made with avi-parts.py; the cut ones are the first 62 % of a file),
+// SEEK_OUT = folder for the results: where the player ends, and which length the app measures the place by.
+package com.ipvio.stream
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.*
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
+import java.time.Duration
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.*
+import org.robolectric.Shadows.shadowOf
+@androidx.media3.common.util.UnstableApi
+class SlowRenderer(private val type: Int) : BaseRenderer(type) {
+    private val b = androidx.media3.decoder.DecoderInputBuffer(androidx.media3.decoder.DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL); private var last = Long.MIN_VALUE; private var end = false; var n = 0
+    override fun getName() = "slow$type"
+    override fun supportsFormat(f: Format) = RendererCapabilities.create(if (MimeTypes.getTrackType(f.sampleMimeType) == type) C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE)
+    override fun onPositionReset(p: Long, joining: Boolean, k: Boolean) { last = Long.MIN_VALUE; end = false }
+    override fun render(pos: Long, rt: Long) { while (!end && last < pos + 100_000) { b.clear(); when (readSource(formatHolder, b, 0)) { C.RESULT_NOTHING_READ -> return; C.RESULT_BUFFER_READ -> if (b.isEndOfStream) end = true else { last = b.timeUs; n++ } } } }
+    override fun isReady() = last != Long.MIN_VALUE
+    override fun isEnded() = end
+}
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [36])
+@androidx.media3.common.util.UnstableApi
+class EndLabTest {
+    @Test fun end() { val out = StringBuilder(); val c = RuntimeEnvironment.getApplication()
+        for (n in listOf("lpartscut.avi", "lplaincut.avi", "lparts.avi", "lpartscut.avi jump")) { val srv = Server(File(System.getenv("ORD_DIR"), n.substringBefore(" ")), true); val v = SlowRenderer(C.TRACK_TYPE_VIDEO); val a = SlowRenderer(C.TRACK_TYPE_AUDIO); var err = ""
+            val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(v, a) }).setLoadControl(Mem.loadControl(c).also { it.setOnDemand(true) })
+                .setMediaSourceFactory(DefaultMediaSourceFactory(c, TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(), { }), TsSpliceSwitch())).setDataSourceFactory(DefaultHttpDataSource.Factory()).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+            p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = e.errorCodeName }; override fun onPlaybackStateChanged(s: Int) { out.append("  state $s at ${p.currentPosition}, pictures ${v.n}\n") } })
+            p.setMediaItem(MediaItem.fromUri(srv.url.replace(".mp4", ".avi"))); p.playWhenReady = true; p.setPlaybackSpeed(4f); p.prepare(); if (n.contains("jump")) p.seekTo(550_000L); val kept = KeptPlace(); p.addListener(object : Player.Listener { override fun onTimelineChanged(t: Timeline, r: Int) { if (!t.isEmpty) { val w = t.getWindow(0, Timeline.Window()); kept.length("a", 0, w.uid, w.durationMs); out.append("  length ${w.durationMs} at ${p.currentPosition}, full ${kept.fullOf("a", 0, w.durationMs)}\n") } } }); out.append(n + "\n"); var polled = 0L; var i = 0
+            while (i++ < 9000 && p.playbackState != Player.STATE_ENDED && err == "") { polled = p.currentPosition; shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); if (i % 4 == 0) Thread.sleep(1) }
+            out.append("  last polled $polled, end ${p.currentPosition}, duration ${p.duration}, err '$err'\n"); if (false) { p.seekTo(9_000); val q = v.n; for (k in 0..150) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(4) }; out.append("  after a jump to 9 s: at ${p.currentPosition}, pictures ${v.n - q}, state ${p.playbackState}\n") }
+            p.release(); srv.ss.close() }
+        File(System.getenv("SEEK_OUT"), "end.txt").writeText(out.toString()) }
+}

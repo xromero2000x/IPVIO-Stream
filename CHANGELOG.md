@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- AVI films: many XviD, DivX and H.264 files were jerky, because up to half of their pictures were dropped. All pictures are shown now. DTS sound in AVI files is complete (T-660). Not device tested.
+- MKV films made from an old AVI had no picture. XviD and DivX are recognised there now and play where your device has the decoder (T-662). Not device tested.
+- AVI films over 1 GB play to their end and can jump everywhere; before, they stopped after the first part and counted as watched. An incomplete
+  AVI ends where its data end instead of showing a still picture for the rest, and really is no longer marked as watched (T-661). Not device tested.
 - When your device cannot show the picture of a movie or an episode, the screen no longer stays black while the sound plays. The player takes another version if there is
   one, or says "This device cannot show the picture of this title" and offers the external player or the sound alone. When a decoder is much too slow, a notice says so (T-654). Not device tested.
 - AVI files: AC-3 5.1, MP3 and MP2 sound that was silent or broken is played, also after a jump and in files without an index (T-656). Not device tested.

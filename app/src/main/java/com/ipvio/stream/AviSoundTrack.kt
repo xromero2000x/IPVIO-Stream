@@ -9,6 +9,7 @@ import androidx.media3.common.util.ParsableBitArray
 import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.Ac3Util
+import androidx.media3.extractor.DtsUtil
 import androidx.media3.extractor.MpegAudioUtil
 import androidx.media3.extractor.TrackOutput
 import java.io.EOFException
@@ -84,6 +85,9 @@ class AviSoundTrack(private val out: TrackOutput, private val kind: AviSoundLogi
         if (kind == AviSoundLogic.Sound.AC3) {
             count = Ac3Util.parseAc3SyncframeAudioSampleCount(java.nio.ByteBuffer.wrap(data))
             if (mode == Mode.SEARCH) Ac3Util.parseAc3SyncframeInfo(ParsableBitArray(data)).let { found(it.mimeType ?: MimeTypes.AUDIO_AC3, it.channelCount, it.sampleRate) }
+        } else if (kind == AviSoundLogic.Sound.DTS) {
+            count = DtsUtil.parseDtsAudioSampleCount(data)
+            if (mode == Mode.SEARCH) DtsUtil.parseDtsFormat(data, null, null, 0, MimeTypes.VIDEO_AVI, null).let { found(MimeTypes.AUDIO_DTS, it.channelCount, it.sampleRate) }
         } else {
             val h = MpegAudioUtil.Header()
             h.setForHeaderData(int(data, 0))
@@ -105,13 +109,17 @@ class AviSoundTrack(private val out: TrackOutput, private val kind: AviSoundLogi
     private fun int(b: ByteArray, i: Int): Int =
         ((b[i].toInt() and 255) shl 24) or ((b[i + 1].toInt() and 255) shl 16) or ((b[i + 2].toInt() and 255) shl 8) or (b[i + 3].toInt() and 255)
 
-    private fun frameSize(b: ByteArray, at: Int): Int =
-        if (kind == AviSoundLogic.Sound.MPEG) MpegAudioUtil.getFrameSize(int(b, at))
-        else if (b[at] == 0x0B.toByte() && b[at + 1] == 0x77.toByte()) Ac3Util.parseAc3SyncframeSize(b.copyOfRange(at, at + HEAD)) else -1
+    private fun frameSize(b: ByteArray, at: Int): Int = when (kind) {
+        AviSoundLogic.Sound.MPEG -> MpegAudioUtil.getFrameSize(int(b, at))
+        AviSoundLogic.Sound.AC3 -> if (b[at] == 0x0B.toByte() && b[at + 1] == 0x77.toByte()) Ac3Util.parseAc3SyncframeSize(b.copyOfRange(at, at + HEAD)) else -1
+        AviSoundLogic.Sound.DTS -> if (int(b, at) == DTS_MARK) DtsUtil.getDtsFrameSize(b.copyOfRange(at, at + HEAD)) else -1
+    }
 
     private companion object {
         const val HEAD = 8
-        const val MAX_FRAME = 8192
+        /** A DTS frame can have up to 16 KB. */
+        const val MAX_FRAME = 16 * 1024
+        const val DTS_MARK = 0x7FFE8001
         const val SEARCH_BYTES = 128 * 1024
     }
 }

@@ -6751,7 +6751,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `AviIndexExtractor.Factory(CuelessMkvExtractor.Factory())` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `fun cannotJump() = !cur.live && cur.archive == null && readyOnce && !player.isCurrentMediaItemSeekable` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `val p = kept.toSave(cur.url, cur.startMs, now0, player.isCurrentMediaItemSeekable) ?: return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `kept.endedAt(cur.url, cur.startMs, pos)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `kept.endedAt(cur.url, cur.startMs, last)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `!(nowLive || p.isCurrentMediaItemSeekable)` in `app/src/main/java/com/ipvio/stream/RemoteHub.kt`
 - Test steps (**not device tested**, Fire TV): 1. Several episodes that are AVI files: each starts; jump to the middle. 2. Settings > Diagnostics: look for "AVI:" and "Jump: not possible". 3. For a title with such a line: Right, the time bar, digit 5: it plays on, the message appears. 4. Such a title with a stored place: "Resume", watch a minute, leave: the place is still the old one. 5. MKV and MP4: jumps and "Resume" as before.
 - Status: **not device tested**. JVM `AviIndexLogicTest`, `NoJumpLogicTest`; Media3 engine with a local server (`docs/testing/AviLab.kt.txt`).
@@ -6783,3 +6783,31 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Test steps (**not device tested**, Fire TV): 1. A title that showed a black screen with sound: the message or another version appears. 2. Try all buttons with the remote; "External player" opens VLC when it is installed. 3. "Play sound only", leave, "Resume": the place is right. 4. Held title, "Back": it is not in "Continue
   watching" anew. 5. A radio channel: no message. 6. Settings > Diagnostics: "Video decoder: ...". 7. A normal movie and a 4K movie as before.
 - Status: **not device tested**. JVM `NoPictureLogicTest`, `PlayerRecoveryLogicTest`; the real player screen without decoders in a test environment.
+
+### B-977 All pictures of an AVI are shown in order (T-660)
+
+- Expected: AVI films with B pictures (most XviD and DivX files, H.264) play as smoothly as other films, from the start, after a jump and in "packed" files. DTS sound in an AVI is whole. Pictures the reader cannot judge keep the time they had.
+- Marker: `AviPictureTrack(t, picture)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `if (packed && size <= Mpeg4Logic.EMPTY && first != B && order.owed)` in `app/src/main/java/com/ipvio/stream/AviPictureTrack.kt`
+- Marker: `AviSoundLogic.Sound.DTS -> if (int(b, at) == DTS_MARK)` in `app/src/main/java/com/ipvio/stream/AviSoundTrack.kt`
+- Test steps (**not device tested**, Fire TV): 1. An AVI episode with a moving camera: as smooth as in VLC. 2. Jump forward and back several times: picture and sound go on together. 3. A normal MKV and MP4 as before.
+- Status: **not device tested**. JVM `PictureOrderLogicTest`, `AviSoundLogicTest`; `docs/testing/OrderLab.kt.txt` with `order-check.py`.
+
+### B-978 MKV films made from an AVI have a picture (T-662)
+
+- Expected: an MKV whose picture is XviD, DivX or MPEG-4 in the way of an AVI is played by the MPEG-4 decoder of the device. Without a decoder the message of B-976 names the format. Other MKV files are not changed.
+- Marker: `pictures.track(output, id, type)` in `app/src/main/java/com/ipvio/stream/CuelessMkvExtractor.kt`
+- Marker: `format.sampleMimeType == MimeTypes.VIDEO_UNKNOWN || format.sampleMimeType == MimeTypes.VIDEO_DIVX` in `app/src/main/java/com/ipvio/stream/MkvPictures.kt`
+- Test steps (**not device tested**, Fire TV): 1. An older MKV that showed "This device cannot show the picture of this title": it plays, or the message names the format. 2. Jump in it. 3. A normal MKV with subtitles as before.
+- Status: **not device tested**. JVM `MkvPictureLogicTest`.
+
+### B-979 AVI files over 1 GB play to their end (T-661)
+
+- Expected: an AVI in several parts plays from the first to the last part without a break and can jump everywhere, also with "Resume". A film whose data end more than a minute and 5 % before the announced end stops there at once, without a still picture for the rest; it is not marked
+  as watched, and the place reached is stored.
+- Marker: `AviPartsReader(it, tracks, length, note)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `NoJumpLogic.cutShort(last / 1000, m.durationUs / 1000)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `kept.length(cur.url, cur.startMs, w.uid, w.durationMs)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `kept.fullOf(cur.url, cur.startMs, player.duration.coerceAtLeast(0L))` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Fire TV): 1. A long AVI film (over 1 GB): jump near its end, picture and sound are there and together. 2. Leave there and "Resume". 3. Let it end: marked as watched. 4. Series on AVI: the next episode starts at the end as before.
+- Status: **not device tested**. JVM `AviPartsLogicTest`, `NoJumpLogicTest`; `docs/testing/EndLab.kt.txt`, `docs/testing/OrderLab.kt.txt`.

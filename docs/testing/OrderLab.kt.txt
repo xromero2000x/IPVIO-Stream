@@ -1,0 +1,63 @@
+// Laboratory for T-660, T-661 and T-662, not part of the app. Copy as OrderLab.kt into $SHOT_DIR/extra and run '*OrderLabTest' with docs/redesign/tools/shots.sh.
+// ORD_DIR = AVI and MKV files, SEEK_OUT = folder for the results. It reads each file with the extractors of the app, from the start and after jumps, and writes
+// every sample (time, flags, bytes) to <file>.<place>.bin. docs/testing/order-check.py then decodes them with libavcodec: the pictures must leave the decoder in rising times.
+package com.ipvio.stream
+import android.net.Uri
+import androidx.media3.common.*
+import androidx.media3.common.util.ParsableByteArray
+import androidx.media3.extractor.*
+import java.io.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [36])
+@androidx.media3.common.util.UnstableApi
+class OrderLabTest {
+    /** Keeps the samples of one track the way the queue of the player does: data in one stream, a sample by its distance to the end. */
+    private class Keep(val id: Int, val type: Int, val sink: (Keep, Long, Int, ByteArray) -> Unit) : TrackOutput {
+        var format: Format? = null; private var b = ByteArray(1 shl 20); private var n = 0; var lastEnd = 0L; var total = 0L
+        private fun room(k: Int) { if (n + k > b.size) { val cut = maxOf(0, n - (24 shl 20)); if (cut > 0) { System.arraycopy(b, cut, b, 0, n - cut); n -= cut }; if (n + k > b.size) b = b.copyOf((n + k) * 2) } }
+        override fun format(f: Format) { format = f }
+        override fun sampleData(input: DataReader, length: Int, allowEndOfInput: Boolean, part: Int): Int { room(length); val k = input.read(b, n, length); if (k < 0) throw EOFException(); n += k; total += k; return k }
+        override fun sampleData(d: ParsableByteArray, length: Int, part: Int) { room(length); d.readBytes(b, n, length); n += length; total += length }
+        override fun sampleMetadata(t: Long, flags: Int, size: Int, offset: Int, c: TrackOutput.CryptoData?) {
+            val end = total - offset; check(end - size >= lastEnd) { "samples overlap" }; lastEnd = end
+            sink(this, t, flags, b.copyOfRange(n - offset - size, n - offset))
+        }
+    }
+    @Test fun order() {
+        val say = StringBuilder(); val out = File(System.getenv("SEEK_OUT"))
+        for (f in File(System.getenv("ORD_DIR")).listFiles()!!.filter { it.extension in setOf("avi", "mkv") }.sorted()) {
+            val notes = ArrayList<String>(); val all = AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(), { notes += it }).createExtractors(Uri.parse("http://x/" + f.name), emptyMap())
+            val raf = RandomAccessFile(f, "r"); val len = f.length(); val reader = DataReader { b, o, n -> raf.read(b, o, n) }
+            fun at(p: Long): ExtractorInput { raf.seek(p); return DefaultExtractorInput(reader, p, len) }
+            val ex = all.first { e -> val i = at(0); try { e.sniff(i) } catch (_: EOFException) { false } }
+            var map: SeekMap? = null; val tracks = ArrayList<Keep>(); var file: DataOutputStream? = null; var stop = Long.MAX_VALUE; var over = false; var bytes = 0L
+            val first = HashMap<Int, Long>(); val last = HashMap<Int, Long>(); val count = HashMap<Int, Int>()
+            ex.init(object : ExtractorOutput {
+                override fun track(id: Int, type: Int): TrackOutput = tracks.firstOrNull { it.id == id } ?: Keep(id, type) { k, t, fl, d ->
+                    first.putIfAbsent(k.id, t); last[k.id] = maxOf(last[k.id] ?: 0, t); count.merge(k.id, 1, Int::plus)
+                    if (bytes < 150_000_000) file?.apply { writeInt(k.id); writeInt(k.type); writeLong(t); writeInt(fl); writeInt(d.size); write(d) }; bytes += d.size
+                    if (k.type == C.TRACK_TYPE_VIDEO && t > stop) over = true }.also { tracks += it }
+                override fun endTracks() {}
+                override fun seekMap(m: SeekMap) { map = m }
+            })
+            fun go(name: String, from: Long, us: Long, limit: Long) {
+                first.clear(); last.clear(); count.clear(); bytes = 0; over = false; stop = us + limit; file = DataOutputStream(BufferedOutputStream(FileOutputStream(File(out, f.name + "." + name + ".bin"))))
+                val csd = tracks.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }?.format?.initializationData?.fold(ByteArray(0)) { a, x -> a + x } ?: ByteArray(0); File(out, f.name + ".csd").writeBytes(csd)
+                val h = PositionHolder(); var input = at(from); var asked = 1; var r: Int; var read = 0L; var begin = from; if (name != "start") ex.seek(from, us)
+                while (true) { r = ex.read(input, h); if (r == Extractor.RESULT_SEEK) { read += input.position - begin; input = at(h.position); begin = h.position; asked++ } else if (r == Extractor.RESULT_END_OF_INPUT || over) break }
+                read += input.position - begin; file!!.close()
+                say.append("%-26s %-6s %s requests %d, read %.1f MB, seekable %s, duration %.2f s, %s\n".format(f.name, name, if (over) "stopped" else "END    ", asked, read / 1e6, map?.isSeekable, (map?.durationUs ?: 0) / 1e6,
+                    tracks.joinToString { "${it.format?.sampleMimeType} csd ${it.format?.initializationData?.size} n ${count[it.id]} %.3f-%.3f".format((first[it.id] ?: 0) / 1e6, (last[it.id] ?: 0) / 1e6) }))
+            }
+            runCatching {
+                go("start", 0, 0, Long.MAX_VALUE / 2)
+                val d = map!!.durationUs
+                if (map!!.isSeekable) for (part in listOf(97, 40, 70, 41)) { val t = d / 100 * part; go("j$part", map!!.getSeekPoints(t).first.position, t, 3_000_000) }
+            }.onFailure { say.append(f.name + " FAILED " + it + " " + it.stackTrace.take(4) + "\n") }
+            say.append("    $notes\n"); raf.close()
+        }
+        File(out, "order.txt").writeText(say.toString())
+    }
+}

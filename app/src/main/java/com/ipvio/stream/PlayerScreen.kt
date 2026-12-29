@@ -81,6 +81,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
@@ -757,7 +758,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     fun saveProgress(fromTick: Boolean = false) {
         if (cur.live || cur.archive != null || noPicture != null) return
         // Duration unknown (some provider streams report none): remember the position anyway, otherwise "Continue watching" would stay on the old episode
-        val d = player.duration.coerceAtLeast(0L)
+        val d = kept.fullOf(cur.url, cur.startMs, player.duration.coerceAtLeast(0L))   // T-661
         val now0 = player.currentPosition
         if (now0 <= 0) return
         // T-653: a file that cannot jump started at 0 although a place is stored: that place stays until playback has passed it
@@ -1177,7 +1178,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     // T-093: the limit counts ends in a row only; after a minute of clean playback it starts again, so a
                     // provider that ends streams every few minutes no longer stops the channel after some hours.
                     // T-653: an incomplete file: the place reached counts, not the full length, so the title is not marked as watched
-                    if (cannotJump() && NoJumpLogic.cutShort(pos, player.duration)) kept.endedAt(cur.url, cur.startMs, pos)
+                    // T-661: such a file ends where its last picture is; the length it announced decides
+                    val last = if (player.duration > 0L) minOf(player.currentPosition, player.duration) else player.currentPosition
+                    if (!cur.live && NoJumpLogic.cutShort(last, kept.fullOf(cur.url, cur.startMs, player.duration))) kept.endedAt(cur.url, cur.startMs, last)
                     if (cur.live && cur.archive == null) liveEnds = LiveRecoverLogic.nextEnds(liveEnds, readySince, System.currentTimeMillis())
                     readySince = 0L
                     if (cur.live && cur.archive == null && liveEnds <= LiveRecoverLogic.MAX_ENDS) {
@@ -1194,6 +1197,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         msg = PLAYER_STALLED; stuck = true
                     } else onEnded()
                 }
+            }
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {   // T-661
+                if (timeline.isEmpty || cur.live) return
+                val w = timeline.getWindow(player.currentMediaItemIndex.coerceIn(0, timeline.windowCount - 1), Timeline.Window())
+                kept.length(cur.url, cur.startMs, w.uid, w.durationMs)
             }
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {

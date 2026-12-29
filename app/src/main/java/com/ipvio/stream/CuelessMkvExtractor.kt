@@ -12,6 +12,7 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.SeekPoint
+import androidx.media3.extractor.TrackOutput
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleParser
 
@@ -21,9 +22,11 @@ import androidx.media3.extractor.text.SubtitleParser
  * seek map instead. After a seek it looks for the next Cluster, reads its timecode and corrects the byte position
  * (see [MkvSeekLogic]) until the Cluster is close to the target, then hands over to the normal extractor.
  * Files with Cues and all other formats are not touched.
+ * T-662: the picture of a file made from an AVI gets its format and times from [MkvPictures].
  */
 @OptIn(UnstableApi::class)
-class CuelessMkvExtractor(private val delegate: Extractor) : Extractor {
+class CuelessMkvExtractor(private val delegate: Extractor, note: (String) -> Unit = Diag::note) : Extractor {
+    private val pictures = MkvPictures(note)
     private var durationUs = C.TIME_UNSET
     private var length = C.LENGTH_UNSET.toLong()
     private var estimating = false
@@ -46,17 +49,21 @@ class CuelessMkvExtractor(private val delegate: Extractor) : Extractor {
                     output.seekMap(EstimatedMap(d, length))
                 } else output.seekMap(seekMap)
             }
+            override fun track(id: Int, type: Int): TrackOutput = pictures.track(output, id, type)
+            override fun endTracks() { pictures.tracksDone(); output.endTracks() }
         })
     }
 
     override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int {
         if (input.length != C.LENGTH_UNSET.toLong()) length = input.length
-        return if (scanning) scan(input, seekPosition) else delegate.read(input, seekPosition)
+        return (if (scanning) scan(input, seekPosition) else delegate.read(pictures.input(input), seekPosition))
+            .also { if (it == Extractor.RESULT_END_OF_INPUT) pictures.finish() }
     }
 
     override fun seek(position: Long, timeUs: Long) {
         scanning = estimating && timeUs > 0 && position > 0
         if (scanning) { targetUs = timeUs; hops = 0; windows = 0; points.clear() }
+        pictures.jumped()
         delegate.seek(position, timeUs)
     }
 
