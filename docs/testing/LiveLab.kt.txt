@@ -157,3 +157,9 @@ class FreezeLiveOneTest : LiveLab() { @Test fun shot() = go("fz1", LiveServer(f(
 class FreezeLiveCureTest : LiveLab() { @Test fun shot() = go("fz4", LiveServer(f("big-join.ts")), "freeze1", w(9), two = false) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
 class FreezeLiveBufferTest : LiveLab() { @Test fun shot() { LiveSettings.init(org.robolectric.RuntimeEnvironment.getApplication()); LiveSettings.setTimeshift(org.robolectric.RuntimeEnvironment.getApplication(), true); go("fz6", LiveServer(f("big-join.ts")), "freeze1", w(9), two = false) } }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class LineLive6Test : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("ln6", LiveServer(f("good-join.ts"), burst = 5.0, speed = 0.6), "", w(12)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class LineLive8Test : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("ln8", LiveServer(f("good-join.ts"), burst = 5.0, speed = 0.85), "", w(12)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class LineLive10Test : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("ln10", LiveServer(f("good-join.ts"), burst = 5.0, speed = 1.0), "", w(12)) }

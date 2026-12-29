@@ -1,3 +1,7 @@
+## UPDATE 2026-12-29 - Audit: slow line
+
+- `docs/audit/slow-line-2026-12-29.md`: proposal T-678 (the reserve runs out), waits for approval. T-677 is not merged yet. Next free: T-679, B-995, TESTING T549.
+
 ## UPDATE 2026-12-29 - Standing picture is opened anew (T-677), branch `claude/vigilant-sagan-xy0u0z`
 
 - New decoder at the same place, then a smaller version or the software decoder, then the message. 4,988 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. The laboratory runs of T-663 and T-666 (healthy, slow, hanging from the start, radio with a still) show no false alarm. Not device tested. Not merged.
