@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A movie or an episode without sound is no longer silent without a word. The player takes another version if there is one, or says "No readable sound was found in this title" and
+  offers the other sources, the external player or "Play without sound". When a movie does not open because of its format, "External player" is offered too. DTS sound in TS
+  movies is played (T-664). Not device tested.
 - AVI films: many XviD, DivX and H.264 files were jerky, because up to half of their pictures were dropped. All pictures are shown now. DTS sound in AVI files is complete (T-660). Not device tested.
 - MKV films made from an old AVI had no picture. XviD and DivX are recognised there now and play where your device has the decoder (T-662). Not device tested.
 - AVI films over 1 GB play to their end and can jump everywhere; before, they stopped after the first part and counted as watched. An incomplete

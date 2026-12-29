@@ -3,6 +3,7 @@ package com.ipvio.stream
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
@@ -31,6 +32,9 @@ class TsSpliceExtractor(private val delegate: Extractor, private val switch: TsS
     private val timeline = TsSpliceLogic.Timeline()
     private val notes = TsSpliceLogic.JumpNotes()   // R-18
     private var decided = false
+    /** T-664: sound tracks of a movie that have not said what they are yet, and what was read since they were found. */
+    private val silent = ArrayList<TrackOutput>()
+    private val since = TsSpliceLogic.BytesRead()
 
     override fun sniff(input: ExtractorInput): Boolean = delegate.sniff(input)
 
@@ -39,7 +43,13 @@ class TsSpliceExtractor(private val delegate: Extractor, private val switch: TsS
             override fun track(id: Int, type: Int): TrackOutput {
                 val inner = output.track(id, type)
                 val track = timeline.addTrack(audio = type == C.TRACK_TYPE_AUDIO, video = type == C.TRACK_TYPE_VIDEO)
+                val title = type == C.TRACK_TYPE_AUDIO && switch.title
+                if (title) silent += inner
                 return object : TrackOutput by inner {
+                    override fun format(format: Format) {
+                        if (title) silent -= inner
+                        inner.format(format)
+                    }
                     override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, cryptoData: TrackOutput.CryptoData?) {
                         val out = timeline.map(track, timeUs)
                         timeline.takeJump()?.let { j -> notes.onJump(j)?.let { Diag.note(it) } }
@@ -55,7 +65,19 @@ class TsSpliceExtractor(private val delegate: Extractor, private val switch: TsS
             decided = true
             timeline.active = switch.on && input.length == C.LENGTH_UNSET.toLong()
         }
-        return delegate.read(input, seekPosition)
+        val r = delegate.read(input, seekPosition)
+        if (silent.isNotEmpty()) giveUpSilent(input.position)
+        return r
+    }
+
+    /**
+     * T-664: a movie starts only when every track has said what it is. The number for DTS also stands for a kind of subtitles, which never does:
+     * after [SILENT_BYTES] such a track counts as unknown sound, so that the movie starts.
+     */
+    private fun giveUpSilent(at: Long) {
+        if (since.at(at) < SILENT_BYTES) return
+        silent.forEach { it.format(Format.Builder().setSampleMimeType("audio/x-unknown").build()) }
+        silent.clear()
     }
 
     /** A load restarted from its start (a new connection of this item): the times start over. */
@@ -70,13 +92,17 @@ class TsSpliceExtractor(private val delegate: Extractor, private val switch: TsS
         delegate.release()
     }
 
+    private companion object { const val SILENT_BYTES = 8_000_000L }
+
     override fun getUnderlyingImplementation(): Extractor = delegate.underlyingImplementation
 
     /** Extractors as by default; only the TS one gets the wrapper. Settings are passed on to [inner]. */
-    class Factory(private val inner: ExtractorsFactory, private val switch: TsSpliceSwitch) : ExtractorsFactory {
-        override fun createExtractors(): Array<Extractor> = wrap(inner.createExtractors())
-        override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
-            wrap(inner.createExtractors(uri, responseHeaders))
+    class Factory(private val inner: ExtractorsFactory, private val switch: TsSpliceSwitch, private val prepare: () -> Unit = {}) : ExtractorsFactory {
+        override fun createExtractors(): Array<Extractor> { prepare(); return wrap(inner.createExtractors()) }
+        override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> {
+            prepare()   // T-664
+            return wrap(inner.createExtractors(uri, responseHeaders))
+        }
         override fun experimentalSetTextTrackTranscodingEnabled(enabled: Boolean): ExtractorsFactory {
             inner.experimentalSetTextTrackTranscodingEnabled(enabled); return this
         }
@@ -100,4 +126,6 @@ class TsSpliceExtractor(private val delegate: Extractor, private val switch: TsS
  */
 class TsSpliceSwitch {
     @Volatile var on = false
+    /** T-664: a movie or an episode (not a channel, not catch-up). */
+    @Volatile var title = false
 }

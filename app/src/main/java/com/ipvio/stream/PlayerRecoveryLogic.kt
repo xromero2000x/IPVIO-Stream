@@ -9,7 +9,7 @@ object PlayerRecoveryLogic {
     enum class Stall { WAIT, RECONNECT, GIVE_UP }
 
     /** Buttons of the message box, in their order. */
-    enum class Choice { RETRY, SOURCE, PREVIOUS_CHANNEL, EXTERNAL, SOUND_ONLY, BACK }
+    enum class Choice { RETRY, SOURCE, PREVIOUS_CHANNEL, EXTERNAL, SOUND_ONLY, WITHOUT_SOUND, BACK }
 
     /**
      * Next step for a picture that buffers since [stalledMs] after [tries] reconnects of at most [maxTries]. Live reconnects
@@ -44,10 +44,17 @@ object PlayerRecoveryLogic {
         add(Choice.BACK)
     }
 
-    /** [sources] = playable sources of the title including the current one; [previousChannel] = there is one to go back to. */
-    fun choices(live: Boolean, sources: Int, previousChannel: Boolean): List<Choice> = buildList {
+    /** T-664: a title without sound that has other sources. */
+    fun soundChoices(): List<Choice> = listOf(Choice.SOURCE, Choice.EXTERNAL, Choice.WITHOUT_SOUND, Choice.BACK)
+
+    /**
+     * [sources] = playable sources of the title including the current one; [previousChannel] = there is one to go back to.
+     * [format] = the player cannot read this kind of file (T-664): another player may.
+     */
+    fun choices(live: Boolean, sources: Int, previousChannel: Boolean, format: Boolean = false): List<Choice> = buildList {
         add(Choice.RETRY)
         if (sources > 1) add(Choice.SOURCE)
+        if (!live && format) add(Choice.EXTERNAL)
         if (live && previousChannel) add(Choice.PREVIOUS_CHANNEL)
         add(Choice.BACK)
     }

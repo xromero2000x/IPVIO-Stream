@@ -29,6 +29,8 @@ Weak device: made for it; nothing to compute. Risk: medium. A wrong alarm would 
 
 ## T-664 Clear words (FR-08, FR-10, FR-11)
 
+**Done on 29 Dec 2026**, see `docs/tasks/T-664-clear-words.md`.
+
 | Step | What | Files |
 |---|---|---|
 | 1 | A film without a readable sound track: told once, with the button "Other source" when there is one | `AudioCheckLogic.kt`, `PlayerScreen.kt` |

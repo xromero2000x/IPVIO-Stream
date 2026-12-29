@@ -9,6 +9,8 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 
 /**
  * T-342b (b2): the main player with the objects that belong to it. Built by [buildMainPlayer].
@@ -45,6 +47,9 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
     val tsSplice = TsSpliceSwitch()
     // Own HTTP settings: follows redirects even from http to https (many IPTV servers do that)
     // and gives up after 10 s connect time or 15 s read time instead of waiting forever.
+    // T-664: DTS sound in the TS file of a movie. In a channel the same number stands for subtitles and signals, so it stays off there.
+    val files = DefaultExtractorsFactory()
+    val dtsInTs = { files.setTsExtractorFlags(if (tsSplice.title) DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS else 0); Unit }
     val traffic = TransferCount()
     val gate = ConnectionGate()
     val plainHttp = DefaultHttpDataSource.Factory()
@@ -68,7 +73,7 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
                 // MKV files without a Cues index stay seekable (#10, see CuelessMkvExtractor)
                 // T-653: AVI files with a wrong header about their index (see AviIndexExtractor)
                 // T-268: live MPEG-TS keeps its sample times continuous when the provider's clock jumps (see TsSpliceExtractor)
-                { dsf -> DefaultMediaSourceFactory(ctx, TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory()), tsSplice)).setDataSourceFactory(dsf) },
+                { dsf -> DefaultMediaSourceFactory(ctx, TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(files)), tsSplice, dtsInTs)).setDataSourceFactory(dsf) },
                 // Short network hiccups are retried inside the player (several times) instead of ending in an error
                 IptvLoadErrorPolicy()
             )

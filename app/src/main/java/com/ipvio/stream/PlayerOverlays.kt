@@ -72,6 +72,7 @@ internal fun RecoveryButtons(choices: List<PlayerRecoveryLogic.Choice>, focus: F
             PlayerRecoveryLogic.Choice.PREVIOUS_CHANNEL -> "Vorheriger Sender"
             PlayerRecoveryLogic.Choice.EXTERNAL -> "Externer Player"
             PlayerRecoveryLogic.Choice.SOUND_ONLY -> SOUND_ONLY
+            PlayerRecoveryLogic.Choice.WITHOUT_SOUND -> WITHOUT_SOUND
             PlayerRecoveryLogic.Choice.BACK -> "Zurück"
         }
         PillButton(label, (if (i == 0) Modifier.focusRequester(focus) else Modifier).onFocusChanged { if (it.isFocused) onFocus(i) }) { onChoose(c) }

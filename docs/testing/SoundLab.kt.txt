@@ -1,0 +1,75 @@
+// Laboratory for T-664, not part of the app: (1) what the reader finds in TS files for a channel and for a movie, (2) the real player screen with silent and unreadable files.
+// Copy as SoundLab.kt into $SHOT_DIR/extra together with SeekLab.kt.txt (server). FMT_DIR = folder with dts.ts, two.ts (AC-3 and DTS), junk.ts (as two.ts, 30 s, DTS overwritten),
+// quiet.mp4, quiet.mkv (no sound), good.mp4, flv_h263.flv; SEEK_OUT = results. Then docs/redesign/tools/shots.sh OUT.png '*SoundLab*' sl0 sl1 sl2 sl3 sl4 sl5
+package com.ipvio.stream
+
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
+import java.time.Duration
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.MediaCodecInfoBuilder
+import org.robolectric.shadows.ShadowMediaCodecList
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [36])
+class SoundLabReadTest {
+    @Test fun read() {
+        val c = RuntimeEnvironment.getApplication(); val out = StringBuilder()
+        for (n in listOf("dts.ts", "two.ts", "junk.ts", "quiet.mkv", "flv_h263.flv")) for (title in listOf(false, true)) {
+            val srv = Server(File(System.getenv("FMT_DIR"), n), true); var err = ""
+            val built = buildMainPlayer(c); val p = built.player; built.tsSplice.title = title; built.loadControl.setOnDemand(true)
+            p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = e.errorCodeName } })
+            p.setMediaItem(MediaItem.fromUri(srv.url)); p.prepare()
+            val t = System.currentTimeMillis()
+            while (System.currentTimeMillis() - t < 6_000 && p.currentTracks.isEmpty && err == "") { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(5) }
+            out.append("%-14s movie %-5s %5d ms %s %s\n".format(n, title, System.currentTimeMillis() - t, p.currentTracks.groups.map { it.getTrackFormat(0).sampleMimeType }, err))
+            p.release(); srv.ss.close()
+        }
+        File(System.getenv("SEEK_OUT"), "sound.txt").writeText(out.toString())
+    }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi")
+class SoundLabScreenTest : PlayerShotBase() {
+    private fun file(n: String) = Server(File(System.getenv("FMT_DIR"), n), true).url
+    private var last = ""
+    private fun watch(n: Int) {
+        val p = RemoteHub.player as? ExoPlayer ?: return
+        val now = "tracks ${p.currentTracks.groups.map { it.getTrackFormat(0).sampleMimeType }}, state ${p.playbackState}, plays ${p.playWhenReady}, ${p.currentMediaItem?.localConfiguration?.uri}"
+        if (now != last) { last = now; println("SHOT   key $n: $now") }
+    }
+    private fun movie(id: String, url: String, alts: List<Variant> = emptyList()) = PlayReq("Nebel", url, id, false, 0L, alts = alts)
+
+    @Test fun shot() {
+        ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder().setName("test.avc.decoder").setCapabilities(MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
+            .setMediaFormat(MediaFormat.createVideoFormat("video/avc", 1920, 1080)).setColorFormats(intArrayOf(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible))
+            .setProfileLevels(arrayOf(MediaCodecInfo.CodecProfileLevel().apply { profile = MediaCodecInfo.CodecProfileLevel.AVCProfileHigh; level = MediaCodecInfo.CodecProfileLevel.AVCLevel51 })).build()).build())
+        ShadowMediaCodecList.addCodec(MediaCodecInfoBuilder.newBuilder().setName("test.aac.decoder").setCapabilities(MediaCodecInfoBuilder.CodecCapabilitiesBuilder.newBuilder()
+            .setMediaFormat(MediaFormat.createAudioFormat("audio/mp4a-latm", 48000, 2)).setProfileLevels(arrayOf(MediaCodecInfo.CodecProfileLevel().apply { profile = MediaCodecInfo.CodecProfileLevel.AACObjectLC })).build()).build())
+        seed(); beforeKey = ::watch
+        val wait = List(14) { W }; val ok = android.view.KeyEvent.KEYCODE_DPAD_CENTER
+        val q1 = file("quiet.mp4"); val q2 = file("quiet.mkv"); val good = file("good.mp4"); val flv = file("flv_h263.flv"); val dts = file("dts.ts")
+        fun two(a: String, b: String) = listOf(Variant(a, "A", "SD", "DE"), Variant(b, "B", "FHD", "DE"))
+        parts(false,
+            Part("sl0", wait) { PlayerScreen(movie("a", q1), emptyList(), live) {} },
+            Part("sl1", wait + wait) { PlayerScreen(movie("b", q1, two(q1, q2)), emptyList(), live) {} },
+            Part("sl2", wait) { PlayerScreen(movie("c", q1, two(q1, good)), emptyList(), live) {} },
+            Part("sl3", wait + wait + wait) { PlayerScreen(movie("d", flv), emptyList(), live) {} },
+            Part("sl4", wait + wait + listOf(B, W, B, W, R, W, R, W, ok, W, W, W)) { PlayerScreen(movie("e", q1, two(q1, q2)), emptyList(), live) {} },
+            Part("sl5", wait) { PlayerScreen(movie("f", dts), emptyList(), live) {} })
+        Diag::class.java.declaredFields.forEach { f -> f.isAccessible = true; val v = runCatching { f.get(Diag) }.getOrNull(); if (v is Iterable<*>) v.map { "$it" }.filter { "Sound:" in it || "Picture:" in it }.forEach { println("SHOT diagnostics: $it") } }
+    }
+}

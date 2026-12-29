@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - T-664 clear words, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-664-clear-words.md`: movies without sound, files the player cannot read, DTS in TS. 4,900 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; `docs/testing/SoundLab.kt.txt`.
+  Not device tested, no pull request yet. Next free: T-665, B-981, TESTING T535. Planned, not approved: T-655, T-663 (`docs/audit/formats-plan-2026-12-29.md`). Also open T-657, T-658, T-659.
+
 ## UPDATE 2026-12-29 - T-660, T-662, T-661 AVI and MKV from AVI, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-660-avi-picture-order.md`, `T-662-mkv-made-from-avi.md`, `T-661-avi-over-1-gb.md`. T-661 also repairs the rule of T-653 for incomplete files, which never took effect. 4,891 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; the laboratories of T-653 and T-656 give the same results as before.

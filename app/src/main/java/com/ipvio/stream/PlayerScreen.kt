@@ -209,6 +209,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val stuckFocus = remember { FocusRequester() }
     /** T-654: this title is held because the device cannot show its picture: the text of the message box. */
     var noPicture by remember { mutableStateOf<String?>(null) }
+    /** T-664: this title is held because it would play without sound and has other sources: the text of the message box. */
+    var noSound by remember { mutableStateOf<String?>(null) }
+    /** T-664: addresses whose missing sound was told; versions taken because of it. */
+    val soundTold = remember { HashSet<String>() }
+    val soundTries = remember { intArrayOf(0) }
     /** T-654: addresses the viewer wants to hear without a picture, or that were told already. */
     val pictureTold = remember { HashSet<String>() }
     val slowPicture = remember { SlowPicture() }
@@ -434,7 +439,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
 
     /** T-489: buttons of the message box when nothing more happens by itself. */
-    fun stuckChoices() = if (noPicture != null) PlayerRecoveryLogic.pictureChoices(currentAlts().size) else PlayerRecoveryLogic.choices(cur.live, currentAlts().size, zapSrc.any { it.id == lastChId })
+    fun stuckChoices() = when {
+        noPicture != null -> PlayerRecoveryLogic.pictureChoices(currentAlts().size)
+        noSound != null -> PlayerRecoveryLogic.soundChoices()
+        else -> PlayerRecoveryLogic.choices(cur.live, currentAlts().size, zapSrc.any { it.id == lastChId },
+            format = cur.archive == null && msg?.let { HelpLinkLogic.forPlayer(it, failed)?.code } == "format")   // T-664
+    }
 
     /** T-489: "Try again": opens the title anew at the same place (a portal address is fetched again). */
     fun tryAgain() {
@@ -515,11 +525,35 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         msg = noPicture; stuck = true
     }
 
-    /** T-654: the viewer wants the sound alone. */
+    /**
+     * T-664: a movie or an episode that would play without sound, told once: another version, else the message box when there are other sources,
+     * else a notice. Runs after [pictureCheck], which goes first.
+     */
+    fun soundCheck(ready: Boolean = false) {
+        if (opening[0] || PlayerHandover.isPreviewing(player) || noPicture != null || noSound != null || cur.url in soundTold) return
+        val formats = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.flatMap { g ->
+            (0 until g.length).map { g.getTrackFormat(it) to AudioCheckLogic.Track(g.getTrackFormat(it).sampleMimeType, 0, 0, g.isTrackSupported(it), g.isTrackSelected(it)) }
+        }
+        val off = player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_AUDIO)
+        if (!AudioCheckLogic.titleSilent(cur.live || cur.archive != null, formats.size, AudioCheckLogic.check(formats.map { it.second }, off).verdict, off, ready)) return
+        val mime = formats.firstOrNull()?.first?.sampleMimeType
+        val url = cur.url
+        soundTold.add(url)
+        val other = soundTries[0] < AudioCheckLogic.MAX_SWITCHES && otherVersion()
+        Diag.note(AudioCheckLogic.titleLine(mime, formats.size, other))
+        if (other) { soundTries[0]++; PictureMemory.app.failed(cur.itemId, url); return }
+        if (!AudioCheckLogic.holds(currentAlts().size, Boomer.enabled)) { notice = AudioCheckLogic.titleText(mime); return }
+        noSound = AudioCheckLogic.titleText(mime)
+        player.pause()
+        playing = false; notice = null
+        msg = noSound; stuck = true
+    }
+
+    /** T-654, T-664: the viewer wants the title as it is: the sound alone, or the picture alone. */
     fun soundOnly() {
-        if (noPicture == null) return
-        pictureTold.add(cur.url)
-        noPicture = null; msg = null; stuck = false
+        if (noPicture == null && noSound == null) return
+        if (noPicture != null) pictureTold.add(cur.url)
+        noPicture = null; noSound = null; msg = null; stuck = false
         player.play()
     }
 
@@ -613,7 +647,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     .setOverrideForType(androidx.media3.common.TrackSelectionOverride(ref.first.mediaTrackGroup, ref.second)).build()
             }
             AudioCheckLogic.Verdict.UNPLAYABLE -> {
-                if (audioNoticed) return
+                if (audioNoticed || (!cur.live && cur.archive == null)) return   // T-664: titles, see soundCheck
                 audioNoticed = true
                 AudioCheckLogic.line(r, list.size)?.let { Diag.note(it) }
                 notice = AudioCheckLogic.notice(AudioCheckLogic.codec(r.track?.mime))
@@ -756,7 +790,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val savedUrl = remember { arrayOf("") }
     val savedAt = remember { longArrayOf(-1L, -1L) }
     fun saveProgress(fromTick: Boolean = false) {
-        if (cur.live || cur.archive != null || noPicture != null) return
+        if (cur.live || cur.archive != null || noPicture != null || noSound != null) return
         // Duration unknown (some provider streams report none): remember the position anyway, otherwise "Continue watching" would stay on the old episode
         val d = kept.fullOf(cur.url, cur.startMs, player.duration.coerceAtLeast(0L))   // T-661
         val now0 = player.currentPosition
@@ -1139,8 +1173,10 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 if (state == Player.STATE_READY) {
                     msg = null; retries = 0; boomerFail = false; stuck = false; limitWait = false
                     built.gate.ready(); quiet.alive(System.currentTimeMillis())   // T-648
+                    val opened = cur.url
                     pictureCheck(ready = true)   // T-654
-                    noPicture?.let { msg = it; stuck = true }
+                    if (cur.url == opened) soundCheck(ready = true)   // T-664
+                    (noPicture ?: noSound)?.let { msg = it; stuck = true }
                     val net = built.traffic
                     if (jump[0] != 0L && net.opens.toLong() != jump[2])
                         Diag.note(StallDataLogic.jumpLine(net.code, net.fromStart, net.total - jump[1], System.currentTimeMillis() - jump[0]))
@@ -1225,7 +1261,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 tracksVer++
                 ensureAudio()
                 silentAudioCheck()
+                val opened = cur.url
                 pictureCheck()
+                if (cur.url == opened) soundCheck()   // T-664: not with the tracks of the version just left
                 autoSubs()
                 val vf = player.videoFormat
                 if (vf != null) showInfo(vf.width, vf.height)
@@ -1396,11 +1434,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
 
     LaunchedEffect(cur.url, openTick) {
-        noPicture = null; slowPicture.reset()
+        noPicture = null; noSound = null; slowPicture.reset()
         // T-654: this kind of file showed no picture for this title before (next episode): its other version at once
         if (!cur.live && cur.archive == null && cur.url !in triedUrls && PictureMemory.app.knows(cur.itemId, cur.url) && otherVersion(opened = false)) return@LaunchedEffect
         loadControl.setOnDemand(!cur.live || cur.archive != null)
         tsSplice.on = cur.live && cur.archive == null
+        tsSplice.title = !cur.live && cur.archive == null   // T-664
         readyOnce = false; stalls = emptyList()
         stuck = false; stallWatch.fill(0L); jump[0] = 0L; quiet.alive(System.currentTimeMillis())
         signBegins(LoadSignLogic.Wait.START)
@@ -1615,6 +1654,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         PlaybackSummary.begin(cur.itemId, cur.live, PortalRetryLogic.ownProvider(cur.url, PlayerUaHttp.sources(ctx)))
     }
     LaunchedEffect(cur.itemId, cur.url) { audioFixTries = 0; audioFallbacks = 0; audioChecks = 0; audioNoticed = false; audioLines.clear() }
+    LaunchedEffect(cur.itemId, cur.season, cur.episode) { soundTries[0] = 0 }   // T-664
     LaunchedEffect(cur.itemId) {
         triedUrls.clear()
         applyTrackPrefs()
@@ -1883,7 +1923,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                 PlayerRecoveryLogic.Choice.SOURCE -> openPanel(Panel.QUALITY)
                                 PlayerRecoveryLogic.Choice.PREVIOUS_CHANNEL -> lastChannel()
                                 PlayerRecoveryLogic.Choice.EXTERNAL -> openExternal(ctx, PlayedAddressLogic.of(cur.url, resolvedFor, resolvedUrl), cur.title)
-                                PlayerRecoveryLogic.Choice.SOUND_ONLY -> soundOnly()
+                                PlayerRecoveryLogic.Choice.SOUND_ONLY, PlayerRecoveryLogic.Choice.WITHOUT_SOUND -> soundOnly()
                                 PlayerRecoveryLogic.Choice.BACK -> handleBack()
                             }
                         }

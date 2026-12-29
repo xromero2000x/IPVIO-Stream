@@ -184,4 +184,24 @@ object TsSpliceLogic {
             if (newestUs == UNSET || outUs > newestUs) newestUs = outUs
         }
     }
+
+    /**
+     * T-664: bytes read one after the other. The place in the file is no measure: Media3 looks at the end of the file for its length and comes back
+     * to the start before the first sound is read.
+     */
+    class BytesRead {
+        private var last = -1L
+        private var sum = 0L
+
+        /** [position] in the file after a piece was read. Returns the bytes read since the first call. */
+        fun at(position: Long): Long {
+            val step = position - last
+            if (last >= 0 && step in 1..MAX_STEP) sum += step
+            last = position
+            return sum
+        }
+
+        /** More than any single piece; larger steps are jumps. */
+        private companion object { const val MAX_STEP = 1_000_000L }
+    }
 }

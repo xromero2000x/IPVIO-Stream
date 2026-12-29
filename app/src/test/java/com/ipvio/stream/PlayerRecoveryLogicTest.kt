@@ -91,4 +91,19 @@ class PlayerRecoveryLogicTest {
         // the cursor was on a button that is gone now
         assertTrue(L.takesFocus(open = true, hasFocus = false))
     }
+
+    @Test fun `a movie the player cannot read offers the external player, a channel does not`() {
+        assertEquals(listOf(Choice.RETRY, Choice.EXTERNAL, Choice.BACK), L.choices(live = false, sources = 1, previousChannel = false, format = true))
+        assertEquals(listOf(Choice.RETRY, Choice.SOURCE, Choice.EXTERNAL, Choice.BACK), L.choices(live = false, sources = 2, previousChannel = false, format = true))
+        assertEquals(listOf(Choice.RETRY, Choice.PREVIOUS_CHANNEL, Choice.BACK), L.choices(live = true, sources = 1, previousChannel = true, format = true))
+    }
+
+    @Test fun `a refused file is known by the help code of its error`() {
+        for (code in listOf(3001, 3003, 4001, 4003, 4005)) assertEquals("format", HelpLinkLogic.playerCode(code, 0, tls = false, thirdParty = false))
+        assertEquals("404", HelpLinkLogic.playerCode(3003, 404, tls = false, thirdParty = false))
+    }
+
+    @Test fun `a title without sound starts with the other source`() {
+        assertEquals(listOf(Choice.SOURCE, Choice.EXTERNAL, Choice.WITHOUT_SOUND, Choice.BACK), L.soundChoices())
+    }
 }

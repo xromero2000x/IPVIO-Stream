@@ -89,6 +89,7 @@ the list, host only as an 8-digit tag). `LiveTap` (OkHttp) and downloads do not 
 - AVI in parts (T-661, `AviPartsLogic`, `AviPartsReader`): with "AVIX" parts and an "indx" list in the header, Media3 reads the header only and the app reads the film data. An AVI whose pictures end far before the announced end gets the shorter length; `KeptPlace` keeps the announced one for the stored place.
 - MKV from AVI (T-662, `MkvPictures`): `V_MS/VFW/FOURCC` tracks that Media3 calls unknown get their format by the AVI name in their set-up block, and the times of T-660.
 - No picture (T-654, `NoPictureLogic`, `pictureCheck`): Media3 leaves out a track without a decoder and reports no error. Checked when the tracks are known and when the player is ready. `SlowPicture` watches the shown pictures.
+- No sound in a movie or an episode (T-664, `soundCheck`, `AudioCheckLogic.titleSilent`): runs after `pictureCheck`, not with the tracks of a version just left. Another version, the box, or a notice. DTS in TS: `TsSpliceSwitch.title`, set for each connection; a sound track that has not said what it is after 8 MB read counts as unknown.
 - Refused connection (T-648, `ConnectionGate`, `GateDataSource`): directly around the HTTP source of the main player. For the file of a movie or an
   episode of the own provider that has answered before, 401, 403, 429, 458 and 509 are waited out on the loading thread (3, 5, 8, 12, 30 s), so the player
   keeps header and place; a restart would open two connections and be refused again. The pause that helped stays before further connections to
@@ -185,7 +186,7 @@ the buffer is given up and starts empty again.
 
 `PlayerScreen.silentAudioCheck` runs from `onTracksChanged` (live and on demand). The rule is `AudioCheckLogic.check`: audio tracks exist, none is
 selected, the audio type is not switched off (Home preview) -> select the first supported track (`MAX_SWITCHES` = 2 per stream) or, when none is
-supported, show the notice once per stream. Report lines carry codec, channel count and sample rate only. An `AnalyticsListener`
+supported, show the notice once per stream (channels and catch-up; for titles see T-664). Report lines carry codec, channel count and sample rate only. An `AnalyticsListener`
 (`onAudioDecoderInitialized`, `onAudioTrackInitialized`) writes the decoder name and the output path (PCM or passthrough, tunneling, offload) once
 per stream. `SoftAudio.available` writes one "FFmpeg audio: ..." line at its first call (first player build) with the reason when the renderer
 class cannot be created, whether the native library loaded and the FFmpeg version (only for the line; they do not change the result).
