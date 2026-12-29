@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - Keep the good list, storage full (T-683, T-684), branch `claude/vigilant-sagan-xy0u0z`
+
+- A much shorter list no longer replaces the stored titles; "from scratch" gives the previous list back when the download fails; a failed write of the playlists is repeated and shown. 5,016 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; `docs/testing/ShortListLab.kt.txt` (SQLite, local provider) 4 of 4. Not device tested. Not merged.
+- Waiting for approval: T-685 (undo for a deleted playlist), T-686 (protected backup by phone). Next free: T-687, B-1001, TESTING T554.
+
 ## UPDATE 2026-12-29 - Audit: protection of the playlists
 
 - `docs/audit/playlist-protection-2026-12-29.md`: nine findings, proposals T-683 to T-686, no code. Wait for approval. Next free: T-687, B-999, TESTING T553.

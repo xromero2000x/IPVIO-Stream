@@ -1701,6 +1701,7 @@ private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, on
         }
     }
     PlaylistStore.extraError?.let { Text(it, color = DS.Error, fontSize = 15.sp) }
+    if (PlaylistStore.notStored) Text(ListWriteLogic.MSG, color = DS.Error, fontSize = 15.sp)   // T-684
     if (editing in PlaylistStore.lists.indices) PlaylistEditDialog(ctx, editing, scope, onAdd) { editing = -1 }
     // T-082: edit the playlists (name, main server, backup servers, content) on the phone
     var phoneEdit by remember { mutableStateOf(false) }

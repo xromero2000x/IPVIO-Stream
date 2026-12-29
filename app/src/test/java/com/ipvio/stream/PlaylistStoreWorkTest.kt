@@ -61,6 +61,8 @@ class PlaylistStoreWorkTest {
     /** Stored values in memory; notes the thread of every commit() that carries the playlists. */
     private class Prefs : SharedPreferences {
         val map = ConcurrentHashMap<String, Any>()
+        /** true = the storage is full: like Android, the values are there until the app ends, but not on the disk. */
+        @Volatile var full = false
         val listCommits = CopyOnWriteArrayList<Thread>()
         override fun getAll(): MutableMap<String, *> = HashMap(map)
         override fun getString(k: String, d: String?) = map[k] as? String ?: d
@@ -84,7 +86,7 @@ class PlaylistStoreWorkTest {
             override fun remove(k: String) = set(k, null)
             override fun clear(): SharedPreferences.Editor { map.clear(); return this }
             override fun apply() { for ((k, v) in put) if (v == null) map.remove(k) else map[k] = v }
-            override fun commit(): Boolean { if ("lists" in put) listCommits.add(Thread.currentThread()); apply(); return true }
+            override fun commit(): Boolean { if ("lists" in put) listCommits.add(Thread.currentThread()); apply(); return !full }
         }
     }
 
@@ -320,5 +322,17 @@ class PlaylistStoreWorkTest {
         } finally {
             (old + today + other).forEach { it.delete() }
         }
+    }
+
+    /** T-684: storage full: the app says so, and stores the playlists as soon as there is room. */
+    @Test
+    fun aFullStorageIsNotSilent() {
+        start("http://a.example/1.m3u")
+        main.full = true
+        PlaylistStore.rename(ctx, 0, "New")
+        assertTrue(waitFor { PlaylistStore.notStored })
+        main.full = false
+        PlaylistStore.rename(ctx, 0, "Newer")
+        assertTrue(waitFor { !PlaylistStore.notStored })
     }
 }

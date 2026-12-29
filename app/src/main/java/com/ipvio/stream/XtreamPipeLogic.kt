@@ -54,7 +54,7 @@ object XtreamPipe {
      * Runs a streamed load. Any failure ends the attempt: [stop] frees the producer, [note] reports it (Diagnostics), the result is
      * null and the caller runs the file path. Cancel from the user passes on (after [stop]). [cancelled] is asked once: a failure
      * that comes from a cancel is a cancel. A provider error ([isProviderError]) is passed on (after [stop]) as the producer's own
-     * [PlaylistError].
+     * [PlaylistError]. T-683: so is a complete list that is refused for its length: it would be downloaded a second time.
      */
     inline fun <T> orNull(stop: () -> Unit, cancelled: () -> Boolean, note: (Throwable) -> Unit, body: () -> T): T? {
         try {
@@ -66,6 +66,7 @@ object XtreamPipe {
             stop()
             if (cancelled()) throw java.util.concurrent.CancellationException("abgebrochen")
             if (isProviderError(e)) throw e.cause!!
+            if (e is PlaylistError && e.incomplete) throw e
             note(e)
             return null
         }

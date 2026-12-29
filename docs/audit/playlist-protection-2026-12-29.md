@@ -1,6 +1,6 @@
 # Audit: protection of the playlists, 2026-12-29
 
-Read at `3fd520ec`. Findings and a proposal, no code changed, nothing device tested. Follows `playlist-loss-2026-12-26.md` (PX) and
+Read at `3fd520ec`. Findings and a proposal. T-683 and T-684 were ordered and coded the same day (task files); T-685 and T-686 wait for approval. Follows `playlist-loss-2026-12-26.md` (PX) and
 `general-2026-12-26.md` (GA). Assumed devices: old Xiaomi boxes, old Fire TV sticks, Android TV sets; M3U Plus and Xtream logins.
 
 Decision of the repository owner: the test signing key stays. PX-01 (permanent key) is closed and is not proposed again. Every
@@ -39,7 +39,7 @@ All copies are inside the app's own storage. They do not help after uninstalling
 - One check for every way of loading, in `buildOnce`: after the parse and **before** `CatalogWriter.finish`, because that call
   already replaces the database. A check in `loadInner` would come too late. Only for a list that was just downloaded, not for
   one read from the device again.
-- Compared per kind (live, movies, series) with the counts of the last good load. Refused when a kind of at least 100 entries lost
+- Compared per kind (live, movies, series) with the counts of the last good load. Refused when a kind lost at least 50 entries and
   more than half. The limits are a proposal, not measured.
 - Compared only under the same conditions: languages, content types and category choice. Without this, hiding a language would look
   like a loss. This needs a small stored mark beside the counts; without a mark nothing is refused.
@@ -48,7 +48,7 @@ All copies are inside the app's own storage. They do not help after uninstalling
 - A real reduction must get through: accepted when about the same short list came three times over at least 24 hours. "Reload
   playlist completely" accepts it at once.
 - "Reload playlist completely" keeps the stored whole list until the new one is in place, and shows it again when the download fails.
-  The new list is written beside the old one, so this needs room for both; when there is not enough room, it asks before deleting.
+  The new list is written beside the old one, so this needs room for both; without it the storage message appears and the old list stays.
 - Weak and strong devices: the counts exist after the parse anyway, so there is no second pass and no second list in memory.
 
 Not chosen: storing the short list and only telling the user (original project, T-730), because the titles are gone then; keeping

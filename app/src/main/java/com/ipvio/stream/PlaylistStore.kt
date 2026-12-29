@@ -901,6 +901,7 @@ object PlaylistStore {
      */
     fun retryUnreadable(c: Context, delayFirst: Boolean = false) {
         val app = c.applicationContext
+        if (notStored) persistSoon(app)   // T-684
         if (delayFirst) retryLong = true
         if (retrying) return
         retrying = true
@@ -989,6 +990,14 @@ object PlaylistStore {
     /** T-580 (S2-15): for a key press: encrypting and storing (at once, #255) take their time in the background, one write for several changes. */
     private fun persistSoon(c: Context) { val app = c.applicationContext; listWrite.soon { writeLists(app) } }
 
+    /** T-684: the playlists on screen are not on the device (storage full). Shown in the playlist settings; tried again on every return to the app. */
+    var notStored by mutableStateOf(false)
+        private set
+
+    /** T-684: the note of the playlist being added stays while its entry could not be stored: the next start goes on with it. */
+    @Volatile private var pendingKept = false
+    private const val KEY_AGAIN = "lists_write_again"
+
     /** Only through [listWrite]: stores the playlists as they are now. */
     private fun writeLists(c: Context) {
         val a = JSONArray()
@@ -1006,7 +1015,18 @@ object PlaylistStore {
         if (token != null) e.putString("lists_enc", token).remove("lists")
         else e.putString("lists", a.toString()).remove("lists_enc")
         // T-175 (#255): written at once, not later (a box that is switched off right after adding lost the list)
-        if (!e.commit()) Diag.report("The playlist list could not be stored (storage full?)")
+        // T-684: storage full: the pictures make room (they load again) and it is written once more. Android skips a second write
+        // without a change, so that one carries a number of its own
+        val done = ListWriteLogic.store(
+            { again -> if (again) prefs(c).edit().putInt(KEY_AGAIN, prefs(c).getInt(KEY_AGAIN, 0) + 1).commit() else e.commit() },
+            free = { c.filesDir.usableSpace },
+            makeRoom = { Diag.note("Storage full: stored pictures deleted for the playlists"); runCatching { File(c.cacheDir, "image_cache").deleteRecursively() } }
+        )
+        if (!done) Diag.report("The playlist list could not be stored (storage full?)")
+        val before = notStored
+        notStored = !done
+        if (!done && !before && Reminders.foreground) switchScope.launch { AppToast.show(c, Lang.tr(ListWriteLogic.MSG), true) }
+        if (done && pendingKept) { pendingKept = false; clearPending(c) }
         // T-633: after the preferences, so the copy is never ahead of them
         val copy = PlaylistListLogic.encodeCopy(PlaylistListLogic.Copy(active, token, if (token == null) a.toString() else null))
         val copied = runCatching { StoredFileLogic.write(copyFile(c)) { it.write(copy.toByteArray(Charsets.UTF_8)) } }.getOrDefault(false)
@@ -1354,6 +1374,7 @@ object PlaylistStore {
 
     private fun deleteFiles(c: Context, url: String) {
         bumpGen(url)
+        prefs(c).edit().remove(goodKey(url)).apply()   // T-683
         setDbMarker(c, url, 0L)   // T-108f
         if (url.startsWith("file://")) runCatching { File(java.net.URI(url)).takeIf { it.path.contains("/imports/") }?.delete() }
         val db = CatalogDb.file(c, key(url))   // T-108b: playlist database and the files SQLite may leave next to it
@@ -2275,8 +2296,53 @@ object PlaylistStore {
     private class Built(
         val parsed: ParsedPlaylist, val hidden: Set<String>, val db: CatalogModeLogic.Window? = null, val stamp: Long = 0L,
         /** T-108 (F53): the window after a reload was read with a quarter of the budget ([topUpLater] reads the whole one). */
-        val quarter: Boolean = false
+        val quarter: Boolean = false,
+        /** T-683: what a later list is measured against, stored with the list ([goodStored]); null = not a fresh download. */
+        val good: ShortListLogic.State? = null
     )
+
+    // ------------------------------------------------------------------ T-683: a list that arrives much too short
+
+    private fun goodKey(url: String) = "good_" + key(url)
+
+    /** The playlist that is read again "from scratch": its new list is taken whatever its length, the stored one is not shown first. */
+    @Volatile private var fromScratch: String? = null
+
+    /** Languages, content types, categories and detection rules a list was read with: other conditions give other counts. */
+    private fun listScope(c: Context, u: String, hidden: Set<String>): Long =
+        NewChannelsLogic.nameKey(hidden.sorted().joinToString("\n") + "\n" + downloadScope(c, u) + "\n" + LangTagLogic.RULES)
+
+    /**
+     * Before anything stored is replaced: throws when the fresh list [now] is much shorter than the last good one ([ShortListLogic]),
+     * so the load ends like a failed download and the stored titles stay. Returns what to remember with the list.
+     * Not for files and Stalker portals (their movies and series can arrive in parts), and only while there is a list to keep.
+     */
+    private fun checkLength(c: Context, u: String, hidden: Set<String>, now: PlaylistCountLogic.TypeCounts, gzTmp: File?): ShortListLogic.State? {
+        if (u.startsWith("file://") || StalkerLogic.parse(u) != null) return null
+        val scope = listScope(c, u, hidden)
+        val before = ShortListLogic.decode(prefs(c).getString(goodKey(u), null))
+        val keep = fromScratch != u && (cacheFile(c, u).exists() || gzFile(c, u).exists())
+        val bad = if (keep) ShortListLogic.refused(before, scope, now, System.currentTimeMillis()) else null
+        if (bad == null) return ShortListLogic.State(scope, now)
+        prefs(c).edit().putString(goodKey(u), ShortListLogic.encode(bad)).apply()
+        // The downloaded file would be read again as if it were a new answer
+        dropRaw(c, u); gzTmp?.delete()
+        Diag.note(hostOf(u) + ": incomplete list refused (${bad.times}x), live/movies/series ${PlaylistCountLogic.encode(now)} instead of ${PlaylistCountLogic.encode(bad.good)}")
+        if (bad.times == 1 && Reminders.foreground) switchScope.launch { AppToast.show(c, Lang.tr(ShortListLogic.NOTICE), true) }
+        throw PlaylistError(ShortListLogic.MSG, incomplete = true)
+    }
+
+    private fun goodStored(c: Context, u: String, b: Built) {
+        b.good?.let { prefs(c).edit().putString(goodKey(u), ShortListLogic.encode(it)).apply() }
+    }
+
+    /** The very list that is stored came again: it ends a row of short ones, and is what later lists are measured against. */
+    private fun goodUnchanged(c: Context, u: String) {
+        if (u.startsWith("file://") || StalkerLogic.parse(u) != null) return
+        val s = ShortListLogic.decode(prefs(c).getString(goodKey(u), null))
+            ?: ShortListLogic.State(listScope(c, u, PlaylistMode.withMode(c, u, LangFilter.hidden)), typeCounts(c, u) ?: return)
+        prefs(c).edit().putString(goodKey(u), ShortListLogic.encode(s.copy(short = null, times = 0, since = 0L))).apply()
+    }
 
     /** T-108 (R4): the last parse attempt was in the database mode (an OutOfMemoryError there is not retried into the database). */
     @Volatile private var lastBuildDb = false
@@ -2388,7 +2454,7 @@ object PlaylistStore {
                 }
             }
         ) {
-            val b = buildOnce(
+            val b = buildOnce(   // T-683: a refused list passes [XtreamPipe.orNull] as the provider's error, no second download
                 c, u, NO_FILE, false, Charsets.UTF_8, ask, gzTmp, forceAsk, dbAllowed = true,
                 pipe = pipe, pipeSize = XtreamPipe.sizeEstimate(gzLen), newch = newch
             )
@@ -2608,6 +2674,14 @@ object PlaylistStore {
         if (window != null) Diag.note("Database mode: ${gate.forced} forced memory collections while reading")
         // T-108b: download time not included; time spent writing the database is left out, so the line stays comparable
         SpeedLog.since("S7", "list read and parsed", t0 + (cw?.insertMs ?: 0L), window?.total?.sum() ?: parsed.items.size)
+        // T-683: before the database is replaced (finish below). An empty list has its own message
+        val good = if (newch == null || parsed.counts.isEmpty()) null else try {
+            val n = window?.total ?: IntArray(3).also { for (i in parsed.items) it[i.kind.ordinal]++ }
+            checkLength(c, url, hidden, PlaylistCountLogic.TypeCounts(n[Kind.LIVE.ordinal], n[Kind.MOVIE.ordinal], n[Kind.SERIES.ordinal]), teeTo)
+        } catch (e: PlaylistError) {
+            cw?.abort()
+            throw e
+        }
         if (cw != null) {
             val t1 = SpeedLog.now()
             val epg = epgFor(url, parsed.epgUrls)
@@ -2662,9 +2736,9 @@ object PlaylistStore {
             val d = defer
             Diag.note(CatalogModeLogic.modeLine(window.total, kept.size, d?.dropped ?: window.dropped, d?.bytes ?: window.bytes, wb, CatalogSwitch.forced))
             val p = ParsedPlaylist(kept, parsed.epgUrls, parsed.counts, parsed.bytes, parsed.catchup, parsed.report)
-            return Built(p, hidden, window, cw!!.stamp, quarter = d != null && quarterUsed)
+            return Built(p, hidden, window, cw!!.stamp, quarter = d != null && quarterUsed, good = good)
         }
-        return Built(parsed, hidden)
+        return Built(parsed, hidden, good = good)
     }
 
     /**
@@ -3441,6 +3515,7 @@ object PlaylistStore {
         writeCache(c, u, p.items, urls, order, p.counts, p.bytes, b.hidden)
         Catchup.saveParsed(c, u, p.catchup)
         commitGz(c, u, gzTmp)
+        goodStored(c, u, b)   // T-683
         NewChannels.commit(c, u, newch, downloadScope(c, u))   // T-632
         PlaylistRefresh.markForExtra(c, u)   // T-316: this list was downloaded now
         return Extra(p.items, urls, order)
@@ -3885,7 +3960,7 @@ object PlaylistStore {
         chooseFor = if (save && !resumed && ask && AppSettings.chooseContent && ContentChoiceStore.get(c, u) == null) u else null
         var usedCache = false
         var wholeRead = skipNetworkWhenCached   // T-548: the stored whole list was read (or tried) before the download
-        if (rawChannels.isEmpty()) {
+        if (rawChannels.isEmpty() && fromScratch != u) {   // T-683: from scratch: the stored list comes back only when the download fails
             val r = withContext(Dispatchers.IO) { fromLocal(c, u, allowGz = skipNetworkWhenCached, ask = ask) }
             usedCache = r == Local.OK
             if (r == Local.FAILED) wholeRead = true
@@ -3931,6 +4006,7 @@ object PlaylistStore {
                     if (shown && sameListAsStored(c, u, src, cs, forceAsk || chooseFor == u)) {
                         if (src.path == rawFile(c, u).path) dropRaw(c, u)
                         downloadDone = true
+                        goodUnchanged(c, u)   // T-683
                         Diag.note(hostOf(u) + ": list unchanged since the last load, parse and database write skipped")
                         loadExtras(c, network = !startup && !scheduled)   // T-316: automatic extras follow their own plan
                         if (save) finishSave(c, u)
@@ -3953,6 +4029,7 @@ object PlaylistStore {
                 if (b.db == null) saveTypeCounts(c, u, parsed.items)   // T-580 (S2-19): else [afterStore] writes the real ones, never those of the window
                 Catchup.saveParsed(c, u, parsed.catchup)
                 commitGz(c, u, gzTmp)
+                goodStored(c, u, b)   // T-683
                 afterStore(c, u, b)   // T-108f: mode marker, real type counts, clean-up (after the whole list is in place)
                 NewChannels.commit(c, u, newch, downloadScope(c, u))   // T-632
                 val list = parsed.items
@@ -4078,7 +4155,7 @@ object PlaylistStore {
         if (idx >= 0) active = idx else { lists.add(PL(hostOf(u), u)); active = lists.size - 1 }
         persist(c)
         syncFailover(c)
-        clearPending(c)
+        if (notStored) { pendingKept = true; adding = null } else clearPending(c)   // T-684
     }
 
     /**
@@ -4178,6 +4255,7 @@ object PlaylistStore {
                         if (b.db == null) saveTypeCounts(c, u, b.parsed.items)   // T-580 (S2-19)
                         Catchup.saveParsed(c, u, b.parsed.catchup)
                         commitGz(c, u, gzTmp)
+                        goodStored(c, u, b)   // T-683
                         afterStore(c, u, b)   // T-108f
                         NewChannels.commit(c, u, newch, downloadScope(c, u))   // T-632
                         stored = true
@@ -4199,9 +4277,10 @@ object PlaylistStore {
     }
 
     /**
-     * "Reload playlist from scratch" (playlist settings): forgets everything stored for the active playlist – cache,
-     * stored whole list, downloaded and partial files, and the remembered "load via API" – and downloads it again.
-     * The old list is released first, so old and new list are never in memory at once.
+     * "Reload playlist from scratch" (playlist settings): downloads the active playlist again without anything of an earlier load:
+     * downloaded and partial files and the remembered "load via API" are forgotten, and the new list replaces cache, stored whole
+     * list and database whatever its length. T-683: those stay until then and are shown again when the download fails (before,
+     * they were deleted first, and a provider that did not answer left nothing). The old list is released first, so old and new list are never in memory at once.
      * Kept: the playlist itself, its name, backup servers, content mode and language selection. false = a load is running.
      */
     suspend fun reloadFromScratch(c: Context): Boolean = switchScope.outlive { reloadFromScratchNow(c) }   // T-580 (S9-07): else a list without its files
@@ -4211,15 +4290,37 @@ object PlaylistStore {
         val u = savedUrl(c) ?: return false
         if (loading || !takeLoadLock(u)) return false
         try {   // T-548: with the lock, so no refresh writes these files while they are deleted
-            val files = listOf(cacheFile(c, u), gzFile(c, u), rawFile(c, u), partFile(c, u), infoFile(c, u))
+            val files = listOf(rawFile(c, u), partFile(c, u), infoFile(c, u))
             bumpGen(u)
-            withContext(Dispatchers.IO) { (files + files.map { tmp(it) }).forEach { runCatching { it.delete() } } }
+            withContext(Dispatchers.IO) { (files + (files + cacheFile(c, u) + gzFile(c, u)).map { tmp(it) }).forEach { runCatching { it.delete() } } }
         } finally { loadLock.give() }
         prefs(c).edit().remove(apiKey(u)).apply()
-        PlaylistDiag.log("reload from scratch", "stored files deleted")
+        PlaylistDiag.log("reload from scratch", "downloaded files deleted")
         refreshError = null
         emptyShown(primaryUrl)
-        return load(c, u, save = false)
+        fromScratch = PlaylistLogic.normalizeUrl(u) ?: u
+        try {
+            return load(c, u, save = false)
+        } finally {
+            fromScratch = null
+            if (rawChannels.isEmpty()) withContext(NonCancellable) { storedAgain(c, u) }
+        }
+    }
+
+    /** T-683: the download "from scratch" brought nothing (no answer, login refused, cancelled): the stored list is shown again. */
+    private suspend fun storedAgain(c: Context, u: String) {
+        if (savedUrl(c) != u || !takeLoadLock(u)) return
+        try {
+            job = null   // the read guard stops on a cancelled job, see [restoreAfterSlim]
+            val msg = error
+            if (withContext(Dispatchers.IO) { fromLocal(c, u, allowGz = true, ask = false) } != Local.OK) { error = msg; return }
+            withContext(Dispatchers.IO) { runCatching { loadExtras(c, network = false) } }
+            error = null
+            if (msg != null) refreshError = msg
+            Diag.note("Reload from scratch brought no list: the stored one is shown again")
+        } finally {
+            endLoad()
+        }
     }
 
     /** Delete a fully downloaded raw file that is unusable in the background (space); a partial file stays for resuming. */

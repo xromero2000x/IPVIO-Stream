@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A list that arrives much shorter than the last one (more than half of the channels, movies or series missing) no longer replaces your titles: the previous list stays and the app says so. When the provider really has less, it is taken after a day, or at once with "Reload playlist from scratch" (T-683). Not device tested.
+- "Reload playlist from scratch" shows the previous list again when the provider does not answer. Before, nothing was left (T-683). Not device tested.
+- Storage full: the app makes room for the playlists by deleting stored pictures, and says when they still could not be saved. Before, a playlist just added could be gone after closing the app without a word (T-684). Not device tested.
 - Movies, episodes and catch-up: several presses of Left or Right with short pauses are now one jump, so they no longer open a connection to the provider each. A place that is already loaded is reached as fast as before, OK jumps at once (T-680). Not device tested.
 - The detail page and the search show the name only ("Title" instead of "FR ★ Title - 2023"); the mark and the year stand beside it (T-681).
 - Only one app is heard: when a title starts, music of another app stops. During a call or a question to the voice assistant the title pauses and goes on by itself; when another app takes the sound over, it stays paused until Play (T-682). Not device tested.

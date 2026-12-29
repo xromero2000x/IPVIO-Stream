@@ -549,4 +549,5 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T550 | Several presses are one jump (T-680): `SeekSettleLogicTest`; by hand `docs/testing/SoundFocusLab.kt.txt`. Device steps: B-996 | exists; run with Gradle; not device tested |
 | T551 | Clean names (T-681): `PosterCaptionLogicTest`. Device steps: B-997 | exists; run with Gradle; not device tested |
 | T552 | Sound of the system (T-682), needs Android: by hand `docs/testing/SoundFocusLab.kt.txt` (short loss, loss for good, Play, refusal). Device steps: B-998 | by hand; not device tested |
+| T553 | Incomplete list, storage full (T-683, T-684): `ShortListLogicTest`, `PlaylistStoreWorkTest`; with SQLite and a local provider by hand `docs/testing/ShortListLab.kt.txt`. Device steps: B-999, B-1000 | exists; run with Gradle; not device tested |
 | T548 | Standing picture with sound (T-677): `FrozenPictureLogicTest` (detection, no false alarm, steps, count, decoder choice), `NoPictureLogicTest`; by hand the `Freeze*` tests of `docs/testing/LiveLab.kt.txt` and `PictureLab.kt.txt`. Device steps: B-994 | exists; run with Gradle; not device tested |

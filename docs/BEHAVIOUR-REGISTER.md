@@ -7009,3 +7009,22 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `!stands && pictures` in `app/src/main/java/com/ipvio/stream/NoPictureLogic.kt`
 - Test steps (**not device tested**, an old Xiaomi box and an old Fire TV stick): 1. A channel for an hour: no loading sign without a reason; Settings > Diagnostics shows no "Picture: stands" line. 2. A channel or a film whose picture is known to freeze: it comes back by itself after about 10 to 15 seconds. 3. A radio channel with a still for two minutes, a pause of a minute, the screen off and on: nothing happens. 4. Zap through ten channels, next episode: as before. 5. With rewind on, go back two minutes and watch: as before.
 - Status: **not device tested**. JVM `FrozenPictureLogicTest`, `NoPictureLogicTest`; `docs/testing/LiveLab.kt.txt`, `docs/testing/PictureLab.kt.txt` (tests `Freeze*`).
+
+### B-999 An incomplete list does not replace the good one (T-683)
+
+- Expected: when more than half (and at least 50) of the channels, movies or series are missing from a new download, all stored titles stay, a short message says so and Settings > Playlists names it. Three alike short lists over at least 24 hours are accepted; "Reload playlist from scratch" accepts at once. That button shows the previous list again, with the reason, when the download fails. Changing languages, content types or categories is never taken for a loss. Not for Stalker portals and files.
+- Marker: `checkLength(c, url, hidden,` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (bad == null) return ShortListLogic.State(scope, now)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (rawChannels.isEmpty()) withContext(NonCancellable) { storedAgain(c, u) }` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (e is PlaylistError && e.incomplete) throw e` in `app/src/main/java/com/ipvio/stream/XtreamPipeLogic.kt`
+- Test steps (**not device tested**, a weak box and a TV): 1. Start twice with the usual playlist: no message, new titles arrive as before. 2. Hide a language with many titles, then show it again: no message. 3. Network off, "Reload playlist from scratch": the previous list is there again with a red line. 4. Network on, the same: the list loads. 5. When the subscription of a test login ends: the titles stay, the message appears.
+- Status: **not device tested**. JVM `ShortListLogicTest`; `docs/testing/ShortListLab.kt.txt`.
+
+### B-1000 The playlists are not lost silently when the storage is full (T-684)
+
+- Expected: the app deletes stored pictures and writes the playlists again. When that fails too, a message appears and Settings > Playlists shows it until they are stored; it is tried again with every change and every return to the app.
+- Marker: `val done = ListWriteLogic.store(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (notStored) persistSoon(app)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
+- Marker: `if (PlaylistStore.notStored) Text(ListWriteLogic.MSG` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Test steps (**not device tested**): 1. Fill the storage of a box, rename a playlist: at worst the message. 2. Free storage, leave the app with Home and come back: the line is gone; close and open the app: the new name is there.
+- Status: **not device tested**. JVM `ShortListLogicTest`, `PlaylistStoreWorkTest`.

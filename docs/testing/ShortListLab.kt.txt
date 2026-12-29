@@ -1,0 +1,164 @@
+// Laboratory for T-683 (a list that arrives much too short), not part of the app: the real PlaylistStore with SQLite and a small local
+// provider. Copy to $SHOT_DIR/extra/ShortListLab.kt, then docs/redesign/tools/shots.sh OUT.png '*ShortListLab*'
+package com.ipvio.stream
+
+import android.content.Context
+import android.os.Looper
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.concurrent.thread
+
+abstract class ShortListLab {
+    protected val ctx: Context get() = RuntimeEnvironment.getApplication()
+    protected val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+    protected val base = "http://127.0.0.1:${socket.localPort}"
+    protected val seen = CopyOnWriteArrayList<String>()
+    @Volatile protected var channels = 200
+    @Volatile protected var movies = 300
+    @Volatile protected var code = 200
+    protected val prefs get() = ctx.getSharedPreferences("ipvio", 0)
+
+    protected fun cats(n: String) = """[{"category_id":"1","category_name":"$n"}]"""
+    protected fun answer(p: String): String = when {
+        "get.php" in p || ".m3u" in p -> buildString {
+            append("#EXTM3U\n")
+            for (i in 1..channels) append("#EXTINF:-1 group-title=\"News\",Channel $i\n$base/live/$i.ts\n")
+            for (i in 1..movies) append("#EXTINF:-1 group-title=\"Films\",Film $i\n$base/movie/u/p/$i.mkv\n")
+        }
+        "get_live_categories" in p -> cats("News")
+        "get_vod_categories" in p -> cats("Films")
+        "get_live_streams" in p -> (1..channels).joinToString(",", "[", "]") { """{"stream_id":$it,"name":"Channel $it","category_id":"1"}""" }
+        "get_vod_streams" in p -> (1..movies).joinToString(",", "[", "]") { """{"stream_id":$it,"name":"Film $it","category_id":"1","container_extension":"mkv"}""" }
+        "action=" in p -> "[]"
+        else -> """{"user_info":{"auth":1,"status":"Active"},"server_info":{}}"""
+    }
+
+    @Before fun before() {
+        thread(isDaemon = true) {
+            while (!socket.isClosed) {
+                val s = runCatching { socket.accept() }.getOrNull() ?: break
+                thread(isDaemon = true) { runCatching { s.use {
+                    val r = it.getInputStream().bufferedReader()
+                    val path = r.readLine().split(' ')[1]
+                    while (r.readLine().isNotEmpty()) Unit
+                    seen.add(path)
+                    val b = (if (code == 200) answer(path) else "no").toByteArray()
+                    it.getOutputStream().apply { write("HTTP/1.1 $code X\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(b); flush() }
+                } } }
+            }
+        }
+    }
+    @After fun after() = socket.close()
+
+    /** Off the main thread, while the main thread works through its messages. */
+    protected fun <T> run(what: suspend () -> T): T {
+        var r: Result<T>? = null
+        val t = thread { r = runCatching { runBlocking { what() } } }
+        val end = System.nanoTime() + 60_000_000_000L
+        while (t.isAlive && System.nanoTime() < end) { shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(5) }
+        shadowOf(Looper.getMainLooper()).idle()
+        check(!t.isAlive) { "hangs" }
+        return r!!.getOrThrow()
+    }
+
+    protected fun start(url: String) {
+        prefs.edit().putString("lists", PlaylistListLogic.toJson(listOf(PlaylistListLogic.Entry("L", url)))).commit()
+        assertEquals(url, PlaylistStore.savedUrl(ctx))
+    }
+    protected fun load(url: String) = run { PlaylistStore.load(ctx, url, false, ask = false) }
+    protected fun shown() = PlaylistStore.channels.groupingBy { it.kind }.eachCount()
+    protected fun counts(url: String) = PlaylistStore.typeCounts(ctx, url)!!.let { it.live to it.movies }
+    protected fun files() = ctx.filesDir.listFiles().orEmpty().filter { it.name.startsWith("pl_") && !it.name.endsWith("-journal") }.associate { it.name to it.readBytes().contentHashCode() }
+
+    protected fun shortIsRefused(url: String, requests: Int) {
+        start(url)
+        assertTrue(load(url))
+        println("SHOT stored: ${files().keys} database ${PlaylistStore.dbKey != null} error ${PlaylistStore.error} ${PlaylistStore.refreshError}")
+        assertEquals(200 to 300, counts(url))
+        val before = files(); val all = shown()
+        channels = 1; movies = 1; seen.clear()
+        load(url)
+        println("SHOT refused: ${PlaylistStore.refreshError} requests ${seen.size} files same ${files() == before}")
+        assertEquals(ShortListLogic.MSG, PlaylistStore.refreshError)
+        assertEquals(before, files()); assertEquals(all, shown()); assertEquals(200 to 300, counts(url))
+        assertTrue("requests ${seen.size}", seen.size <= requests)
+        channels = 210; movies = 310
+        load(url)
+        assertEquals(null, PlaylistStore.refreshError)
+        assertEquals(210 to 310, counts(url))
+    }
+}
+
+// One class each: the store is an object, every class gets its own process
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [33])
+class ShortListLabPlainTest : ShortListLab() {
+    @Test fun plainList() = shortIsRefused("$base/list.m3u", 6)
+}
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [33])
+class ShortListLabXtreamTest : ShortListLab() {
+    @Test fun xtreamThroughTheApi() {
+        val url = "$base/get.php?username=u&password=p&type=m3u_plus&output=ts"
+        start(url); load(url)
+        val first = seen.count { "get_vod_streams" in it }
+        println("SHOT first load: $first movie requests, get.php ${seen.count { "get.php" in it }}")
+        channels = 1; movies = 1; seen.clear()
+        load(url)
+        println("SHOT xtream refused: ${PlaylistStore.refreshError}, movie requests ${seen.count { "get_vod_streams" in it }}, get.php ${seen.count { "get.php" in it }}")
+        assertEquals(ShortListLogic.MSG, PlaylistStore.refreshError)
+        assertEquals(1, seen.count { "get_vod_streams" in it }); assertEquals(0, seen.count { "get.php" in it })
+        assertEquals(200 to 300, counts(url))
+    }
+}
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [33])
+class ShortListLabBackgroundTest : ShortListLab() {
+    @Test fun backgroundRefresh() {
+        val url = "$base/list.m3u"; start(url)
+        for (db in listOf(true, false)) {
+            channels = 200; movies = 300
+            assertTrue(run { PlaylistStore.refreshCacheOnly(ctx, url, db = db) })
+            val before = files()
+            channels = 200; movies = 3
+            assertFalse(run { PlaylistStore.refreshCacheOnly(ctx, url, db = db) })
+            assertEquals(before, files())
+        }
+        // Three times over a day: accepted
+        repeat(2) { assertFalse(run { PlaylistStore.refreshCacheOnly(ctx, url) }) }
+        val k = prefs.all.keys.single { it.startsWith("good_") }
+        val s = ShortListLogic.decode(prefs.getString(k, null))!!
+        prefs.edit().putString(k, ShortListLogic.encode(s.copy(since = s.since - ShortListLogic.ACCEPT_MS))).commit()
+        assertTrue(run { PlaylistStore.refreshCacheOnly(ctx, url) })
+        assertEquals(200 to 3, counts(url))
+    }
+}
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [33])
+class ShortListLabScratchTest : ShortListLab() {
+    /** The provider does not answer, refuses the login, then sends a short list, all "from scratch". */
+    @Test fun fromScratch() {
+        val url = "$base/list.m3u"; start(url); load(url)
+        val all = shown()
+        for (c in listOf(503, 403)) {
+            code = c
+            val before = files()
+            run { PlaylistStore.reloadFromScratch(ctx) }
+            println("SHOT from scratch, HTTP $c: ${shown()} message ${PlaylistStore.refreshError} error ${PlaylistStore.error}")
+            assertEquals(all, shown()); assertEquals(before.keys, files().keys); assertEquals(null, PlaylistStore.error)
+            assertTrue(PlaylistStore.refreshError != null); assertFalse(PlaylistStore.loading); assertFalse(PlaylistStore.loadRunning)
+        }
+        code = 200; channels = 5; movies = 0
+        run { PlaylistStore.reloadFromScratch(ctx) }
+        assertEquals(5 to 0, counts(url)); assertEquals(5, PlaylistStore.channels.size); assertEquals(null, PlaylistStore.refreshError)
+    }
+}
