@@ -24,15 +24,18 @@ import org.robolectric.shadows.ShadowMediaCodecList
 /** Full HD fails in the way [mode] says; every other size works. */
 @Implements(android.media.MediaCodec::class)
 class WeakCodec : ShadowMediaCodec() {
-    companion object { @Volatile var mode = "" }
+    companion object { @Volatile var mode = ""; @Volatile var made = 0 }
+    private var fed = 0; private var nth = 0
     @RealObject private lateinit var real: android.media.MediaCodec
     private var big = false
     @Implementation(minSdk = 26) override fun native_configure(keys: Array<String>?, values: Array<Any>?, s: android.view.Surface?, c: android.media.MediaCrypto?, b: Any?, flags: Int) {
         big = keys != null && keys.indexOf("width").let { it >= 0 && (values!![it] as Int) >= 1920 }
+        if (big) nth = ++made
         super.native_configure(keys, values, s, c, b, flags)
     }
     @Implementation override fun native_queueInputBuffer(i: Int, off: Int, size: Int, t: Long, flags: Int) {
         if (big && mode == "hang") return
+        if (big && (mode == "freeze" || mode == "freeze1" && nth == 1) && ++fed > 300) return   // works for a while, then nothing comes out any more
         if (big && mode == "slow") Thread.sleep(250)
         runCatching { super.native_queueInputBuffer(i, off, size, t, flags) }.onFailure { println("SHOT codec: $it"); throw it }
     }
@@ -54,6 +57,7 @@ abstract class PictureLab : PlayerShotBase() {
         val p = RemoteHub.player as? ExoPlayer ?: return; val c = p.videoDecoderCounters
         val now = "${p.videoFormat?.width}, state ${p.playbackState}, plays ${p.isPlaying}, error ${p.playerError?.errorCodeName}"
         if (now != last || true) { last = now; println("SHOT   key $n at ${p.currentPosition} of ${p.bufferedPosition}: $now, pictures ${c?.renderedOutputBufferCount} skipped ${c?.skippedOutputBufferCount} dropped ${c?.droppedBufferCount}") }
+        if (WeakCodec.mode == "freeze1" && n == 7) { println("SHOT restart by the test"); p.stop(); p.prepare() }
         if (twice && n == 1) { println("SHOT heavy ${PictureMemory.app.heavyRank("a", "FHD")}, connections ${servers.map { it.log.size }}; the title is opened again"); round.intValue++ }
         if (twice && n > 1) println("SHOT connections ${servers.map { it.log.size }}")
     }
@@ -90,3 +94,10 @@ class PictureLabDeepTest : PictureLab() { @Test fun shot() = go("pl3", "deep.mp4
 class PictureLabDeepOneTest : PictureLab() { @Test fun shot() = go("pl4", "deep.mp4", "", false, wait.take(1)) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
 class PictureLabFineTest : PictureLab() { @Test fun shot() = go("pl5", "heavy.mp4", "", true, wait.take(5), quiet = true) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class FreezeMovieTwoTest : PictureLab() { @Test fun shot() = go("fz2", "heavy.mp4", "freeze", true, List(13) { W }, quiet = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class FreezeMovieOneTest : PictureLab() { @Test fun shot() = go("fz3", "heavy.mp4", "freeze", false, List(13) { W }, quiet = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class FreezeMovieCureTest : PictureLab() { @Test fun shot() = go("fz5", "heavy.mp4", "freeze1", false, List(11) { W }, quiet = true) }

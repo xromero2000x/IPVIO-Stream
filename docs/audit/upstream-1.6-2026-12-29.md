@@ -17,7 +17,7 @@ Done since: UP-01 (T-673, without the change of the QR code), UP-02 (T-675), UP-
 | UP-03 | T-670: side menu not reachable with the remote on boxes without the Android TV mark | confirmed | cheap boxes; the menu, and with it the settings, cannot be opened |
 | UP-04 | three corrections of the playlist store: new address of a playlist shown next to the main one, deleted playlist still visible, content choice ignored for titles added later | confirmed | only with several playlists shown together, or a content choice |
 | UP-05 | T-672: the player asks for the audio focus | confirmed: nothing asks | sound of two apps at once, voice assistant not heard |
-| UP-06 | T-674: a picture that freezes while the sound goes on is restarted; HTTP 407 counts as a connection limit | partly: T-663 and T-666 notice it after 15 s and take a smaller version or tell the viewer, but never restart the same one; 407 is missing | weak decoders |
+| UP-06 | T-674: a picture that freezes while the sound goes on is restarted; HTTP 407 counts as a connection limit | partly: movies and episodes take a smaller version or show a notice, Live TV does not notice it at all, nothing is restarted (`frozen-picture-2026-12-29.md`); 407 is missing | weak decoders |
 | UP-07 | T-668 there: the backup with playlists is encrypted with a password | here the phone backup with playlists is open text | goes together with PX-09 |
 | UP-08 | T-642: trailers off for new installs; T-635: no full-screen tint behind the channel list | trailers on; the tint is off on weak devices already | less load, one connection fewer to other servers |
 | UP-09 | T-639, T-641: a channel enters "Recently watched" only when it plays; cursor after Back | confirmed | small |

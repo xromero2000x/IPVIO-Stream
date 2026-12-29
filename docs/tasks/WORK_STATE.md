@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - Audit: standing picture with sound
+
+- T-671, T-673 to T-676 are merged into `dev` and `main`.
+- `docs/audit/frozen-picture-2026-12-29.md`: Live TV does not notice a standing picture; proposal T-677, waits for approval. Next free: T-678, B-994, TESTING T548.
+
 ## UPDATE 2026-12-29 - Four corrections of the original project (T-673 to T-676), branch `claude/vigilant-sagan-xy0u0z`
 
 - T-673 phone code with 6 digits, T-674 side menu on touch boxes, T-675 ESPN address, T-676 trailers off for new installs. 4,980 unit tests, 0 failed, 3 skipped (all four together); debug and bench builds and check scripts clean. Not device tested. Not merged.
