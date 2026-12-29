@@ -2467,7 +2467,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Expected: in a movie, an episode or a catch-up (archive) show, after a seek that leaves no buffer the picture resumes only once about 5 s are buffered, and after the buffer ran empty during playback (spinner) only once about 10 s are buffered (both in playback time: at 2x speed twice as much media). The wait never goes beyond the buffer's byte limit: on a high-bitrate stream with a small buffer (tier 0 box, 4K remux) playback resumes when the byte limit is full, as before. The first start of every stream is not changed (still the short start threshold), also the first start of the next episode, the next movie or a catch-up show opened from a live channel on a player that is already running (R-01: "started" is kept per stream, not per `prepare`), nor a seek while paused (the picture shows as before). Live channels and the extra players (home preview, second picture, multi view) are unchanged.
 - Marker: `val reserve = VodBufferLogic.reserveUs(onDemand, started, parameters.playWhenReady, parameters.rebuffering, maxBufferUs)` in `app/src/main/java/com/ipvio/stream/OnDemandLoadControl.kt`
 - Marker: `loadControl.setOnDemand(!cur.live || cur.archive != null)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `return OnDemandLoadControl(b.build(), p[1] * 1000L, bytes, p[0] * 1000L, Runtime.getRuntime().maxMemory(), p[2].toLong(), p[3].toLong())` in `app/src/main/java/com/ipvio/stream/Mem.kt`
+- Marker: `return OnDemandLoadControl(b.build(), p[1] * 1000L, bytes, p[0] * 1000L, Runtime.getRuntime().maxMemory(), p[2].toLong(), p[3].toLong(),` in `app/src/main/java/com/ipvio/stream/Mem.kt`
 - Test steps (**not device tested**, Fire TV and Android TV): 1. Play a movie, seek forward 10 minutes with the remote: the spinner may stay a moment longer than before, then the picture runs without a new stall in the following 30 s. 2. Repeat on a slow line (or a distant source): after the seek the picture runs smoothly instead of "play 1 s, stall, play 1 s". 3. Pause, seek, stay paused: the picture appears as quickly as before. 4. Start a movie: the start time is the same as before the change. 5. Play a live channel and a catch-up show: live starts and zaps as before; a seek inside the catch-up show behaves like a movie. 5a. (R-01) Play a movie, then the next episode or another movie without leaving the player, and a catch-up show from a live channel: each starts as fast as on `dev` (no 5 s wait). 6. 4K remux on a 1 GB stick: after a seek playback resumes (no endless spinner). 7. Playback speed 2x: seek, the picture resumes without a long wait.
 - Status: not device tested. JVM test `VodBufferLogicTest` 15/15 run with the bundled Kotlin 2.0.21 compiler and JUnit 4.13.2. `OnDemandLoadControl` is not compiled or run here (no Android SDK, no Gradle): see CI.
 
@@ -2585,7 +2585,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 - Expected: with a playlist of about 57,000 live channels, Live TV, its genre rows, the Sports Hub, "Watch live", the search and switching parental control never block the screen: passes over the whole channel list (genre patterns, quality bundles, sports filter, search index, parental filter) run in the background. Until a result is ready the screen shows what it showed before for the same list, or nothing for that part (no genre rows, unbundled channels, the hub's loading text); it never shows a result of another list. Genre rows, bundles and sports channels are the same as before.
 - Marker: `value = live to kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LiveGenre.split(live) }` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
-- Marker: `fun cached(items: List<Item>): Result? = cache.get(items)` in `app/src/main/java/com/ipvio/stream/LiveBundle.kt`
+- Marker: `fun cached(items: List<Item>, limit: Int = LiveVersionLogic.NO_LIMIT): Result? = cache.get(items)` in `app/src/main/java/com/ipvio/stream/LiveBundle.kt`
 - Marker: `value = live to withContext(Dispatchers.IO) { SportWatch.sportChannelsInBackground(live) }` in `app/src/main/java/com/ipvio/stream/SportChannels.kt`
 - Marker: `val hitsOrNull = SportWatch.hitsShown(g, hub.live)` in `app/src/main/java/com/ipvio/stream/SportWatch.kt`
 - Marker: `fun chansShown(g: SportData.Game): List<Item> = SportWatch.hitsShown(g, live)?.map { it.ch }.orEmpty()` in `app/src/main/java/com/ipvio/stream/SportHub.kt`
@@ -3613,9 +3613,9 @@ _Since T-650 only after `adb shell setprop log.tag.StartPerf D` (B-972)._
 ### B-396 Live 401 or 403 is retried a few times (#392)
 
 - Expected (since T-379b only for a stream on the provider's own server, see B-434): a live channel (not catch-up) that answers HTTP 401 or 403 is retried 4 times with pauses of 3, 5, 8 and 12 seconds (the loading circle shows first, "Connection lost - retry" appears from the third try). If the 4th try fails too, the error text and the source switch work as before. Movies, episodes and other HTTP codes keep their rules (401, 403, 404, 410, 451 are not retried there). Since T-543 this also holds for a Stalker portal, with a new address for each try (B-823). Since T-546 the live buffer waits as well (B-826).
-- Marker: `if (limitTry) LiveRecoverLogic.limitDelayMs(retries)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (limitTry) LiveRecoverLogic.limitDelayMs(answers[0])` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `fun limitRetry(live: Boolean, status: Int, retries: Int, providerHost: Boolean): Boolean` in `app/src/main/java/com/ipvio/stream/LiveRecoverLogic.kt`
-- Marker: `val limitTry = LiveRecoverLogic.limitRetry(liveNow, status, retries, providerHost)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `val limitTry = LiveRecoverLogic.limitRetry(liveNow, status, answers[0], providerHost)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**): on an account with 1 connection, play a channel on a second device, then open a channel here (picture should start after the other device stops, within about 30 s, without a manual retry); wrong password (error text after about 30 s); a movie with a wrong password (error at once as before).
 - Status: not device tested.
 
@@ -3986,6 +3986,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-439 Match frame rate: Off, Only seamless, Always (T-379f)
 
+- Changed by T-671 (B-989): "Automatic" is a fourth value and the default; "Always" takes 50 Hz before 25 Hz. The rest below still holds for "Off", "Only seamless" and "Always".
 - Expected: Settings > Player > Network and frame rate has "Match frame rate" with three values: "Off", "Only seamless" and "Always (short black picture)". Existing users keep what they had: the old on switch is "Only seamless" (the default), the old off switch is "Off"; the new value is stored under a new key and only counts while matching is on. "Only seamless" and "Off" behave exactly as before. "Always": Media3's own seamless-only switch stays off and the app asks the display for the rate of the title itself, also when the TV needs a mode change with a short black picture: Android 12 and newer on the player's surface with the "always change" strategy, Android 6 to 11 as the window's preferred display mode (same resolution only, lowest matching refresh multiple, for example 50 Hz for 25 fps), set back to the system's choice when the player closes. The rate is the one from the frame probe, else the one the format declares. A report line "Frame rate: always, 25 fps via surface" or "... via display mode, mode N / no matching mode" is written. The player settings reset gives back "Only seamless".
 - Marker: `object FrameRateModeLogic` in `app/src/main/java/com/ipvio/stream/FrameRateModeLogic.kt`
 - Marker: `object DisplayRate` in `app/src/main/java/com/ipvio/stream/DisplayRate.kt`
@@ -6687,7 +6688,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 ### B-968 A long jump goes on as long as data arrives (T-646)
 
 - Expected: a movie, an episode or a catch-up show that loads after a jump (or after "Resume") is not reconnected while data still arrives, however long it takes. Without data (less than 32 KB in 5 seconds) it reconnects after 30 seconds as before, twice, then the buttons of B-637 appear. When the server ignores the wanted place and sends the file from its start, the player says so with the percentage until the place is reached (movies and episodes: in the loading sign, B-969; catch-up: "The server cannot jump and loads the title from the start ... n %"); Back and another jump work meanwhile. Settings > Diagnostics gets a line "Jump: HTTP ..." with the answer, the amount and the time, without an address. Live TV is unchanged.
-- Marker: `if (!tooLong && (stallWatch[0] == 0L || flowing)) stallWatch[0] = nowT` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (!tooLong && (stallWatch[0] == 0L || flowing)) stallWatch[0] = ticks` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `msg = skip; stuck = false` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `.setTransferListener(PlayerTransfer(traffic))` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `Diag.note(StallDataLogic.jumpLine(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
@@ -6779,7 +6780,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `if (cur.live || cur.archive != null || noPicture != null || noSound != null) return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `PictureMemory.app.knows(cur.itemId, cur.url, label) && otherVersion(opened = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `if (playWhenReady) { sleepExpired = false; soundOnly() }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `PlayerRecoveryLogic.pictureChoices(currentAlts().size)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PlayerRecoveryLogic.pictureChoices(currentAlts().size, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**, Fire TV): 1. A title that showed a black screen with sound: the message or another version appears. 2. Try all buttons with the remote; "External player" opens VLC when it is installed. 3. "Play sound only", leave, "Resume": the place is right. 4. Held title, "Back": it is not in "Continue
   watching" anew. 5. A radio channel: no message. 6. Settings > Diagnostics: "Video decoder: ...". 7. A normal movie and a 4K movie as before.
 - Status: **not device tested**. JVM `NoPictureLogicTest`, `PlayerRecoveryLogicTest`; the real player screen without decoders in a test environment.
@@ -6847,8 +6848,8 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Expected (movies and episodes; the automatic changes only with "Switch automatically on problems" on): 1. The film is loaded, but no picture comes for about 10 seconds: another version in the same language at the same place; without one the title is opened anew once, then "This device cannot show the picture of this title" with its buttons.
   "Play sound only" goes on without the picture. 2. The sound runs, but only stills are shown for about 15 seconds: a smaller version, once per title, never a larger one; without one the notice "The picture of this title is too heavy for this device". 3. The next episode, or the same title again, takes the smaller version at once until the
   app is closed. 4. A 10-bit picture the decoder does not name: another version of at most the same size, else it plays with a notice, once per series. A version the viewer took in the player menu is never left by itself, except when nothing is shown: then it is opened anew once and the message comes. Loading, jumps, a pause and
-  a screen that is off do not count. Live TV and catch-up are as before.
-- Marker: `if (slowPicture.look(ticks, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+  a screen that is off do not count. Catch-up is as before; Live TV: B-984.
+- Marker: `val slow = slowPicture.look(ticks, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `if (hungPicture.look(ticks, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `override fun onRenderedFirstFrame() { hungPicture.shown = true }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `lighterVersion(it, opened = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
@@ -6857,3 +6858,73 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Test steps (**not device tested**, Fire TV, a weak one): 1. A 4K movie that has an HD version and stutters badly: after about 15 seconds the notice names the smaller version and the film goes on at the same place. 2. The next episode of such a series starts with the smaller version. 3. Take 4K again in the player menu: it stays. 4. A 4K movie
   without another version: only the notice. 5. A title that stayed on the loading sign: another version or the message. 6. Ten normal movies, jumps of several minutes, a pause of a minute: nothing changes by itself. 7. Settings > Diagnostics: "Picture: ..." lines.
 - Status: **not device tested**. JVM `NoPictureLogicTest`; `docs/testing/PictureLab.kt.txt` (real player screen).
+
+### B-983 Live TV opens the version that fits the device (T-665)
+
+- Expected (with "Bundle channel qualities" on): 1. On a weak device (setting "Weak device", or "Automatic" with up to 2 GB), without a 4K screen or 4K decoder, or after 4K has stuttered several times, a channel row opens its best version up to Full HD. If only larger ones exist, the smallest of them. 2. All versions, also 4K, stay in the menu of the channel (hold OK) and in the player menu. 3. "With several sources" wins: "Always the highest" opens 4K, "At most HD" opens HD.
+  4. After a version was taken in the menu of the channel, Up and Down go to the neighbours of its row. Favorites, own lists, search and recent channels open the version they name. A strong device with a 4K TV is as before.
+- Marker: `val row = LiveVersionLogic.pick(sorted, limit)` in `app/src/main/java/com/ipvio/stream/LiveBundle.kt`
+- Marker: `PlaybackPrefs.liveLimit(ctx) }   // T-665` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Marker: `LiveVersionLogic.rowOf(zapSrc, cur.itemId` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Fire TV, a weak one): 1. Live TV, a channel with 4K and Full HD: the row names the Full HD version and plays it. 2. Hold OK: 4K is in the menu and plays. 3. Then Up and Down: the neighbours of this channel. 4. Settings > "With several sources" > "Always the highest": the row is the 4K version again. 5. Back from the player: the cursor is on the channel.
+- Status: **not device tested**. JVM `LiveVersionLogicTest`.
+
+### B-984 Help when the picture of a channel is too heavy (T-666)
+
+- Expected ("Switch automatically on problems" on): 1. Only stills for about 15 seconds because the decoder is too slow: a smaller version of the same channel with a notice, at most twice per visit. Without one: "The picture of this channel is too heavy for this device. There is no smaller quality." 2. Data is there but no picture comes for about 10 seconds: another version; without one the channel is opened anew once, then "This device cannot show the picture of this channel" with its buttons; Up and Down still change the channel.
+  3. The next visit to the channel opens the version that worked at once, until the app is closed. 4. A version the viewer took in the player menu stays; then only the notice comes. 5. A channel that sends few pictures itself (radio with a still) is left alone. Own fallback channels are never used for this. While the decoder is watched, no reconnect is made. Two pictures at once: no check.
+- Marker: `if (slow && late && cur.live) {` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `fun otherLive(nothing: Boolean): Boolean {` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `(cur.live && hungPicture.watching)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PictureMemory.app.insteadOf(cur.itemId, cur.url)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Fire TV, a weak one): 1. Take the 4K version of a channel from its menu (hold OK) that stutters badly: after about 15 seconds the notice, then the smaller version. 2. Go to another channel and back: the smaller one at once. 3. Take 4K in the player menu: it stays. 4. A radio channel with a still for two minutes: nothing changes. 5. Ten normal channels, zapping, a pause: nothing changes by itself. 6. Settings > Diagnostics: "Picture: ..." lines.
+- Status: **not device tested**. JVM `LiveVersionLogicTest`; `docs/testing/LiveLab.kt.txt` (real player screen).
+
+### B-985 French channel names and "Original version" (T-670)
+
+- Expected: 1. Versions of one channel are one row although the names differ in spaces or accents ("C NEWS" and "CNEWS", "13 EME RUE" and "13EME RUE", "LIGUE 1+ 2" and "LIGUE1 + 2"), also "BEIN SPORT 1" and "BEIN SPORTS 1". Numbers stay apart ("LIGUE 1+ 1" and "LIGUE 1+ 10"), and so does "+1" (one hour later). 2. The audio menu shows "Original version" for the code qaa and "Audio description" for qad.
+- Marker: `BEIN.replace(JOIN.replace(t, ""), "beinsport")` in `app/src/main/java/com/ipvio/stream/LiveBundle.kt`
+- Marker: `"qaa" -> TRACK_ORIGINAL` in `app/src/main/java/com/ipvio/stream/PlayerLogic.kt`
+- Test steps (**not device tested**): 1. Live TV, French sports: beIN 1 to 3 one row each, their menu has all versions. 2. Ligue 1+ 1 to 10: ten rows. 3. A film on a French channel with two sound tracks: the audio menu says "French" and "Original version".
+- Status: **not device tested**. JVM `FrenchChannelNamesTest`, `LiveBundleCountryTest`.
+
+### B-986 A channel keeps what arrives after a gap (T-667)
+
+- Expected: 1. After a break of the line a channel goes on with 5 seconds of reserve (6 or 8 on devices with more memory), also after "Automatic" has learned a larger buffer. A size chosen for "Buffer" in the player settings is kept as chosen. 2. While the reserve grows the app does not reconnect, at most 30 seconds. 3. A line that brings nothing is still replaced after 10 to 15 seconds, also when the device corrects its time of day.
+- Marker: `val fills = refill.grows(ticks, cur.live && cur.archive == null` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (LiveRefill.enough(!onDemand && !preview, parameters.rebuffering` in `app/src/main/java/com/ipvio/stream/OnDemandLoadControl.kt`
+- Marker: `LiveRefill.refillMs(AppSettings.bufferMode, bufferPlan(tier(ctx))[3])` in `app/src/main/java/com/ipvio/stream/Mem.kt`
+- Test steps (**not device tested**, Fire TV, a weak one): 1. A channel runs, switch the router's internet off for about 8 seconds and on again: the picture comes back without "Connection stalled – retrying" as soon as a few seconds are loaded. 2. Off for a minute: the app reconnects by itself. 3. Movies: as before.
+- Status: **not device tested**. JVM `LiveWaitLogicTest`; `docs/testing/LiveLab.kt.txt` (real player screen).
+
+### B-987 Connection limit and calm zapping (T-668)
+
+- Expected: 1. When the provider answers "too many connections" (429, 458, 509), a channel waits 3, 5, 8, 12 and 30 seconds; from the second refusal on the screen says "The provider allows no further connection at the moment. The app tries again shortly." After about a minute "Maximum provider connections reached" with the buttons. 401 and 403 as before (B-396). 2. After a change of channel the old connection is closed at once and the new one opens after 0.25 seconds; name and number come at once. 3. In a series of key presses (less than 1.2 seconds apart) only the first and the last channel open a stream. Another version of the channel and "Try again" open without this rest.
+- Marker: `val rest = calm.take()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (it.url != cur.url) calm.zapped(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `!decoder && (limitTry || !tooMany)) {` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `IptvLoadErrorPolicy { tsSplice.on }` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Test steps (**not device tested**, account with one connection): 1. Eight quick presses on Channel up: the names run through, the last channel plays. 2. One press: the picture comes as fast as before. 3. Play a channel on another device, then one here: the message, and the picture as soon as the other device stops. 4. Digits, the channel list and "last channel" work as before. 5. With "Rewind live TV" on: zapping and rewinding.
+- Status: **not device tested**. JVM `LiveWaitLogicTest`, `LiveRecoverLogicTest`; `docs/testing/LiveLab.kt.txt`.
+
+### B-988 Channels that send nothing (T-669)
+
+- Expected: 1. A channel that answers with nothing or with a page says after three attempts (about 3 seconds) "This channel is not sending anything at the moment. Some channels are only on the air during an event." with the buttons. The app looks again after 5, 10 and then every 30 seconds for about 4 minutes; an event that begins plays by itself. 2. A channel with PPV, EVENT, EVENTS or "LIVE" and a number in its name or category does the same with a 404 and never gets the mark "Broken". Other channels as before. 3. An address without an ending that answers with an HLS list plays (not with "Rewind live TV").
+- Marker: `SilentChannelLogic.nothing(e.errorCode, status, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (cur.archive == null && !event && DeadLinkLogic.counts(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (HlsAnswers.isList(buffer, offset, n)) HlsAnswers.note(it)` in `app/src/main/java/com/ipvio/stream/GateDataSource.kt`
+- Marker: `if (HlsAnswers.knows(clean)) media.buildUpon()` in `app/src/main/java/com/ipvio/stream/PlayerStream.kt`
+- Test steps (**not device tested**): 1. A PPV channel without an event: the message after a few seconds, "Back" and zapping work, no warning sign on the channel afterwards. 2. The same channel during its event: it plays. 3. A normal channel that no longer exists: the message as before. 4. With "Hide broken titles" on, the PPV channel stays in the list.
+- Status: **not device tested**. JVM `LiveWaitLogicTest`; `docs/testing/LiveLab.kt.txt`.
+
+### B-989 Match frame rate: Automatic, Live TV at 50 Hz (T-671)
+
+- Expected: 1. "Match frame rate" has "Off", "Automatic" (default), "Only seamless" and "Always (short black picture)". 2. With "Automatic" on a TV or box that offers 50 Hz in the size it shows, channels and catch-up with 25 or 50 pictures play at 50 Hz: one short black picture, then no more between channels and in the menus. Films, series and leaving the app give the usual mode back. 3. The very first change comes after 20 seconds on a channel; leaving within a minute gives the old mode back, and after two such exits the app stops changing on this display. Later the change comes while the channel loads. 4. Without 50 Hz, on phones, or with frame rate changes off in the system: nothing changes. 5. The report says what the display offers, what was asked and what was reached.
+- Marker: `class LiveRateMachine(` in `app/src/main/java/com/ipvio/stream/LiveRateLogic.kt`
+- Marker: `if (foreground) LiveRate.opened(findActivity(ctx), cur.live || cur.archive != null)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (output && DisplayRate.settling() && soundFails[0] == 0)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `LiveRate.closed()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `LiveRate.stopped()` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `fpsAuto = p.getBoolean("fps_auto", true)` in `app/src/main/java/com/ipvio/stream/Playback.kt`
+- Test steps (**not device tested**): 1. Old Xiaomi box and old Fire TV stick at 60 Hz: open a French channel and stay. After about 20 seconds the picture goes black for a moment, then a news ticker runs evenly; the TV's info display says 50 Hz. 2. Stay 4 minutes, zap through ten channels and open some from the list: no further black picture. 3. Open a film: the TV goes back once. 4. Press Home: other apps have their usual mode. 5. Open Live TV again: the change comes while the channel loads. 6. Settings > Diagnostics: lines "Live TV at 50 Hz". 7. With an amplifier and AC-3 5.1: the sound comes back after the change and the menu still names AC-3. 8. A box set to 60 Hz only: nothing happens. 9. "Only seamless": no change of the display on Android below 11.
+- Status: **not device tested**. JVM `LiveRateLogicTest`, `FrameRateModeLogicTest`; `docs/testing/LiveLab.kt.txt`.

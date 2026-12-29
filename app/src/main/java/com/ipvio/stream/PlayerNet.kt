@@ -13,10 +13,14 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
  * No retries where they cannot help (login, subscription or address wrong, certificate does not match): the app's own
  * error handling then switches to another source or shows the message at once.
  */
-class IptvLoadErrorPolicy : DefaultLoadErrorHandlingPolicy(RETRIES) {
+class IptvLoadErrorPolicy(
+    /** T-668: the stream is a live channel. "Too many connections" then goes to the player screen, which waits seconds instead of asking again at once. */
+    private val live: () -> Boolean = { false }
+) : DefaultLoadErrorHandlingPolicy(RETRIES) {
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val e = loadErrorInfo.exception
         if (e is HttpDataSource.InvalidResponseCodeException && isFinalStatus(e.responseCode)) return C.TIME_UNSET
+        if (e is HttpDataSource.InvalidResponseCodeException && live() && LiveRecoverLogic.connectionLimit(e.responseCode)) return C.TIME_UNSET
         if (TlsFallback.isHostMismatch(e)) return C.TIME_UNSET
         return super.getRetryDelayMsFor(loadErrorInfo)
     }

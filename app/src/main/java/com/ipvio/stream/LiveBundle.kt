@@ -32,8 +32,22 @@ object LiveBundleLogic {
         var t = LangTagLogic.stripDashTag(title)
         PREFIX.find(t)?.let { m -> if (m.range.last + 1 < t.length) t = t.substring(m.range.last + 1) }
         t = QUALITY.replace(t, " ")
-        return t.lowercase().replace(SEPARATORS, " ").trim()
+        t = SHIFT.replace(plain(t.lowercase()), " plus$1 ")
+        t = t.replace(SEPARATORS, " ").trim()
+        return BEIN.replace(JOIN.replace(t, ""), "beinsport")
     }
+
+    // T-670: one channel written in several ways: "13 EME RUE" and "13EME RUE", "C NEWS" and "CNEWS", "LIGUE 1+ 2" and "LIGUE1 + 2", "Planète" and
+    // "PLANETE". A space between two digits stays, it separates "LIGUE 1 10" from "LIGUE 11 0"; other scripts are left alone. "+1" is the channel one hour later, not channel 1.
+    private val JOIN = Regex("""(?<=[a-z]) (?=[a-z0-9])|(?<=[0-9]) (?=[a-z])""")
+    private val SHIFT = Regex("""(?<=\s)\+([1-9])(?![\p{L}0-9])""")
+    private val BEIN = Regex("""beinsports(?=[0-9]|max|\b)""")
+    private val ACCENTS = Regex("[\u0300-\u036F]")
+
+    /** Without the accents of Latin letters; other scripts stay as they are. */
+    private fun plain(t: String): String =
+        if (t.all { it.code < 0xC0 }) t
+        else java.text.Normalizer.normalize(ACCENTS.replace(java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD), ""), java.text.Normalizer.Form.NFC)
 
     private val R8K = Regex("""(?<![\p{L}0-9])(8k|4320p?)(?![\p{L}0-9])""")
     private val R4K = Regex("""(?<![\p{L}0-9])(4k|uhd|2160p?)(?![\p{L}0-9])""")
@@ -55,10 +69,11 @@ object LiveBundleLogic {
     }
 
     class Result(
-        /** One item per channel: the best variant, in order of first appearance. */
+        /** One item per channel: the best variant up to [limit] (T-665), in order of first appearance. */
         val list: List<Item>,
-        /** Best variant id → all variants (best first), only for channels with more than one variant. */
-        val variants: Map<String, List<Item>>
+        /** Id of the variant in [list] → all variants (best first), only for channels with more than one variant. */
+        val variants: Map<String, List<Item>>,
+        val limit: Int = LiveVersionLogic.NO_LIMIT
     )
 
     // Bundling a big list (all channels) takes noticeable time: results of the last lists are kept (same list object = same result)
@@ -72,19 +87,19 @@ object LiveBundleLogic {
      * caller with a small list (Boomer tiles, a category on the UI thread) never waits for the pass over all channels that
      * Home prepares in the background. Lists of up to [CACHE_MIN] channels are not cached and need no lock.
      */
-    fun bundle(items: List<Item>): Result {
-        if (items.size <= CACHE_MIN) return bundleNow(items)
-        cached(items)?.let { return it }
+    fun bundle(items: List<Item>, limit: Int = LiveVersionLogic.NO_LIMIT): Result {
+        if (items.size <= CACHE_MIN) return bundleNow(items, limit)
+        cached(items, limit)?.let { return it }
         synchronized(computeLock) {
-            cached(items)?.let { return it }
-            val r = bundleNow(items)
+            cached(items, limit)?.let { return it }
+            val r = bundleNow(items, limit)
             cache.put(items, r)
             return r
         }
     }
 
     /** The stored result for this list object, or null. Never bundles: safe while composing (T-277). */
-    fun cached(items: List<Item>): Result? = cache.get(items)
+    fun cached(items: List<Item>, limit: Int = LiveVersionLogic.NO_LIMIT): Result? = cache.get(items)?.takeIf { it.limit == limit }
 
     /** Lists up to this size are bundled at once (cheap) and not kept in the cache. */
     const val CACHE_MIN = 300
@@ -113,7 +128,7 @@ object LiveBundleLogic {
         return (byCountry(same, HashMap()).firstOrNull { p -> p.any { it.id == me.id } } ?: listOf(me)).sortedByDescending { rank(it.title, it.quality) }
     }
 
-    private fun bundleNow(items: List<Item>): Result {
+    private fun bundleNow(items: List<Item>, limit: Int): Result {
         val groups = LinkedHashMap<String, ArrayList<Item>>()
         for (i in items) {
             val base = baseName(i.title)
@@ -127,9 +142,10 @@ object LiveBundleLogic {
         for (g in groups.values.flatMap { byCountry(it, countries) }) {
             if (g.size == 1) { out.add(g[0]); continue }
             val sorted = g.sortedByDescending { rank(it.title, it.quality) }
-            out.add(sorted[0])
-            variants[sorted[0].id] = sorted
+            val row = LiveVersionLogic.pick(sorted, limit)
+            out.add(row)
+            variants[row.id] = sorted
         }
-        return Result(out, variants)
+        return Result(out, variants, limit)
     }
 }

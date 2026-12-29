@@ -20,7 +20,9 @@ internal fun openStream(player: androidx.media3.exoplayer.ExoPlayer, url: String
         itemUri != null && StreamHeaderLogic.clean(itemUri).length != itemUri.length -> item.buildUpon().setUri(StreamHeaderLogic.clean(itemUri)).build()
         else -> item
     }
-    player.setMediaItem(media, startMs)
+    // T-669: this address answered with an HLS list, although nothing in it says so
+    val known = if (HlsAnswers.knows(clean)) media.buildUpon().setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8).build() else media
+    player.setMediaItem(known, startMs)
     player.prepare()
     player.playWhenReady = true
     true

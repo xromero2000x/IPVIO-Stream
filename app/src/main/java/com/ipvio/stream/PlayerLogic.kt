@@ -81,7 +81,16 @@ fun channelLabel(n: Int): String = when (n) {
     else -> if (n > 0) "$n Kanäle" else ""
 }
 
-fun langLabel(code: String?): String? =
+/** T-670: codes for a kind of sound instead of a language: "qaa" = original sound (EN 300 468), "qad" = audio description (French television). */
+fun trackKind(code: String?): String? = when (code?.trim()?.lowercase()) {
+    "qaa" -> TRACK_ORIGINAL
+    "qad" -> TRACK_DESCRIBED
+    else -> null
+}
+
+fun langLabel(code: String?): String? = trackKind(code)?.let { Lang.tr(it) } ?: langName(code)
+
+private fun langName(code: String?): String? =
     code?.takeIf { it != "und" && it.isNotBlank() }
         ?.let { Locale.forLanguageTag(it).getDisplayLanguage(PlayerLocale.locale).replaceFirstChar { c -> c.uppercase() } }
 

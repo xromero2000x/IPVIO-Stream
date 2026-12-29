@@ -1,3 +1,29 @@
+## UPDATE 2026-12-29 - T-671 Live TV at 50 Hz by itself, branch `claude/vigilant-sagan-xy0u0z`
+
+- "Match frame rate: Automatic" is the new default (`LiveRateLogic.kt`, `LiveRate.kt`). 4,965 unit tests, 0 failed, 3 skipped; debug and bench builds green; all check scripts clean.
+  Not device tested, no pull request yet. Open: T-672 (report lines for interlaced pictures and teletext), not approved. Next free: T-673, B-990, TESTING T544.
+
+## UPDATE 2026-12-29 - Audit of the rest of Live TV, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/live-tv-rest-2026-12-29.md`: LT-07 (frame rate), LT-12 (guide identifiers), LT-13 (interlaced, teletext). No code changed, nothing approved. Proposals: T-671 frame rate "Always" (recommended), T-672 report lines for interlaced and teletext; LT-12 stays as it is.
+  Second round for T-671 (old Xiaomi, Fire TV, Android TVs): recommended is "Live TV at 50 Hz", asked once with a way back; plan in the same file, waiting for approval.
+  Next free: T-673, B-989, TESTING T543.
+
+## UPDATE 2026-12-29 - T-667, T-668, T-669 Live TV connections, branch `claude/vigilant-sagan-xy0u0z`
+
+- A channel keeps what arrives after a gap (T-667), calm pauses with a connection limit and calm zapping (T-668), message for channels that send nothing and HLS lists without an ending (T-669). 4,945 unit tests, 0 failed, 3 skipped; debug and bench builds green; all check scripts clean.
+  All of `docs/audit/live-tv-2026-12-29.md` that needs code is done, except LT-12 and LT-13. Not device tested, no pull request yet. Next free: T-671, B-989, TESTING T543.
+
+## UPDATE 2026-12-29 - T-665, T-666, T-670 Live TV on weak devices, branch `claude/vigilant-sagan-xy0u0z`
+
+- The row of a channel is its best version up to Full HD on a weak device (T-665), a too heavy or missing picture leads to a smaller version or a message (T-666), French names and sound names (T-670). 4,932 unit tests, 0 failed, 3 skipped; debug and bench builds green.
+  Not device tested, no pull request yet. Open, not approved: T-667, T-668, T-669. Next free: T-671, B-986, TESTING T540.
+
+## UPDATE 2026-12-29 - Live TV audit, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/live-tv-2026-12-29.md`: Live TV on weak devices with French channels, 14 findings, `docs/testing/LiveLab.kt.txt`. No code changed, nothing approved. Proposals T-665 to T-670, recommended first T-665 and T-666.
+  T-655, T-663 and T-664 are merged into `dev` and `main` (b7ead820). Next free: T-671, B-983, TESTING T537.
+
 ## UPDATE 2026-12-29 - T-663 heavy picture, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-663-heavy-picture.md`: a smaller version when the decoder is too slow, another one when it shows nothing or does not name 10 bit. 4,915 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; `docs/testing/PictureLab.kt.txt`.

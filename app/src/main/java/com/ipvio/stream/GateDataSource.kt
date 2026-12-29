@@ -15,11 +15,20 @@ import java.io.InterruptedIOException
 @OptIn(UnstableApi::class)
 class GateDataSource(private val inner: DataSource, private val gate: ConnectionGate) : DataSource by inner {
     private var live = false
+    private var asked: String? = null   // T-669: address whose first bytes are looked at
 
     // A default method of the Java interface: "by" does not pass it on
     override fun getResponseHeaders(): Map<String, List<String>> = inner.responseHeaders
 
+    /** T-669: an HLS list behind an address that does not say so. */
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val n = inner.read(buffer, offset, length)
+        asked?.let { asked = null; if (HlsAnswers.isList(buffer, offset, n)) HlsAnswers.note(it) }
+        return n
+    }
+
     override fun open(dataSpec: DataSpec): Long {
+        asked = if (dataSpec.position == 0L) dataSpec.uri.toString() else null
         if (!gate.covers(dataSpec.uri.toString())) return inner.open(dataSpec)
         while (true) {
             pause()
