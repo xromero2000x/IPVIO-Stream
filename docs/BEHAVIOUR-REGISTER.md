@@ -6755,3 +6755,31 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `!(nowLive || p.isCurrentMediaItemSeekable)` in `app/src/main/java/com/ipvio/stream/RemoteHub.kt`
 - Test steps (**not device tested**, Fire TV): 1. Several episodes that are AVI files: each starts; jump to the middle. 2. Settings > Diagnostics: look for "AVI:" and "Jump: not possible". 3. For a title with such a line: Right, the time bar, digit 5: it plays on, the message appears. 4. Such a title with a stored place: "Resume", watch a minute, leave: the place is still the old one. 5. MKV and MP4: jumps and "Resume" as before.
 - Status: **not device tested**. JVM `AviIndexLogicTest`, `NoJumpLogicTest`; Media3 engine with a local server (`docs/testing/AviLab.kt.txt`).
+
+### B-975 Sound of AVI files (T-656)
+
+- Expected: AVI files with AC-3 (also 5.1 with the "extensible" header), MP3 or MP2 sound are heard from the start and after a jump, in step with the picture, however the sound is cut in the file and with or without
+  an index. When no sound frame shows up in the first part, the sound goes on as it comes. An AVI is read as an AVI also when its address does not end in ".avi". Other names of DivX, XviD and H.264 in the header are understood.
+  Diagnostics names a sound or picture format that cannot be read. MKV, MP4 and TS are read as before.
+- Marker: `fix = AviSoundLogic.look(b, n)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `a.filter(::isAvi).map` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `sounds.values.forEach { it.jumped() }` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Marker: `if (sizeAt(b, p + size) < head)` in `app/src/main/java/com/ipvio/stream/AviSoundLogic.kt`
+- Test steps (**not device tested**, Fire TV): 1. Five episodes that are AVI files: sound from the start, lips in step. 2. Jump to the middle and back: sound and lips again. 3. With a receiver: an AVI with 5.1 still arrives as Dolby. 4. An MKV and an MP4 as before.
+- Status: **not device tested**. JVM `AviSoundLogicTest`; Media3 engine and libavcodec (`docs/testing/AviSoundLab.kt.txt`).
+
+### B-976 A picture the device cannot show (T-654)
+
+- Expected: a movie or an episode whose picture has no decoder (or that has no picture the reader knows) is not played with a black screen. With "Switch automatically on problems" on, another version in the same language is taken at the same place, also a
+  larger one up to what the device shows well, AVI last; the next episode of the same series takes it at once until the app is closed. Without one the title is held and the player says "This device cannot show the picture of this title (HEVC)" with
+  "Other source" (when there is one), "External player", "Play sound only" and "Back"; Play means sound only. Nothing is stored while it is held. A channel goes on with a notice; a radio channel gets none. A decoder that shows only stills for about 10 seconds is told once,
+  nothing is stopped. Simple Mode shows its own message instead. Diagnostics gets a "Picture: ..." line and the name of the video decoder.
+- Marker: `fun pictureCheck(ready: Boolean = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `pictureCheck(ready = true)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (cur.live || cur.archive != null || noPicture != null) return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PictureMemory.app.knows(cur.itemId, cur.url) && otherVersion(opened = false)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (playWhenReady) { sleepExpired = false; soundOnly() }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PlayerRecoveryLogic.pictureChoices(currentAlts().size)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Fire TV): 1. A title that showed a black screen with sound: the message or another version appears. 2. Try all buttons with the remote; "External player" opens VLC when it is installed. 3. "Play sound only", leave, "Resume": the place is right. 4. Held title, "Back": it is not in "Continue
+  watching" anew. 5. A radio channel: no message. 6. Settings > Diagnostics: "Video decoder: ...". 7. A normal movie and a 4K movie as before.
+- Status: **not device tested**. JVM `NoPictureLogicTest`, `PlayerRecoveryLogicTest`; the real player screen without decoders in a test environment.

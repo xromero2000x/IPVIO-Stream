@@ -26,7 +26,12 @@ class PlayerRecoveryLogicTest {
         assertEquals(listOf(Choice.RETRY, Choice.BACK), L.choices(live = false, sources = 0, previousChannel = false))
         assertEquals(listOf(Choice.RETRY, Choice.BACK), L.choices(live = false, sources = 1, previousChannel = true))
         assertEquals(listOf(Choice.RETRY, Choice.SOURCE, Choice.BACK), L.choices(live = false, sources = 2, previousChannel = false))
-        assertEquals(Choice.entries.toList(), L.choices(live = true, sources = 3, previousChannel = true))
+        assertEquals(listOf(Choice.RETRY, Choice.SOURCE, Choice.PREVIOUS_CHANNEL, Choice.BACK), L.choices(live = true, sources = 3, previousChannel = true))
+    }
+
+    @Test fun `a title without a picture offers the external player and the sound alone`() {
+        assertEquals(listOf(Choice.EXTERNAL, Choice.SOUND_ONLY, Choice.BACK), L.pictureChoices(sources = 1))
+        assertEquals(listOf(Choice.SOURCE, Choice.EXTERNAL, Choice.SOUND_ONLY, Choice.BACK), L.pictureChoices(sources = 2))
     }
 
     @Test fun `retry continues where the title stopped`() {

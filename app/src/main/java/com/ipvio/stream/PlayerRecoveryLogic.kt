@@ -9,7 +9,7 @@ object PlayerRecoveryLogic {
     enum class Stall { WAIT, RECONNECT, GIVE_UP }
 
     /** Buttons of the message box, in their order. */
-    enum class Choice { RETRY, SOURCE, PREVIOUS_CHANNEL, BACK }
+    enum class Choice { RETRY, SOURCE, PREVIOUS_CHANNEL, EXTERNAL, SOUND_ONLY, BACK }
 
     /**
      * Next step for a picture that buffers since [stalledMs] after [tries] reconnects of at most [maxTries]. Live reconnects
@@ -35,6 +35,14 @@ object PlayerRecoveryLogic {
      * cursor; only when the cursor is gone ([hasFocus] false: it was on a button that has just disappeared) it is placed again.
      */
     fun takesFocus(open: Boolean, hasFocus: Boolean): Boolean = !open || !hasFocus
+
+    /** T-654: a title whose picture this device cannot show; [sources] as in [choices]. */
+    fun pictureChoices(sources: Int): List<Choice> = buildList {
+        if (sources > 1) add(Choice.SOURCE)
+        add(Choice.EXTERNAL)
+        add(Choice.SOUND_ONLY)
+        add(Choice.BACK)
+    }
 
     /** [sources] = playable sources of the title including the current one; [previousChannel] = there is one to go back to. */
     fun choices(live: Boolean, sources: Int, previousChannel: Boolean): List<Choice> = buildList {

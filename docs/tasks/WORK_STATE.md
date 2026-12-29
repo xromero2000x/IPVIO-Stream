@@ -1,7 +1,12 @@
+## UPDATE 2026-12-29 - T-656 AVI sound, T-654 no picture, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-656-avi-sound.md`, `docs/tasks/T-654-no-picture.md`. 4,859 unit tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean.
+  Not device tested, no pull request yet. Next free: T-660, B-977, TESTING T531. Open proposals: T-655, T-657, T-658 (`docs/audit/formats-2026-12-29.md`), T-659.
+
 ## UPDATE 2026-12-28 - T-653 files that cannot jump, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-653-files-that-cannot-jump.md`, analysis `docs/audit/no-jump-2026-12-28.md`. Unit tests, debug and bench build in the cloud: 4,842 tests, 0 failed, 3 skipped.
-  Not device tested. Merged into `dev` and `main` on 29 Dec 2026 (4b650eed). Format audit: `docs/audit/formats-2026-12-29.md`, proposals T-654 to T-659, nothing approved; `docs/audit/no-picture-silent-avi-2026-12-29.md` (T-654, T-656). Known gap of T-653: no index and sound counted in bytes = wrong sound times. Next free: T-660, B-975, TESTING T529. Open: WD-02, WD-06.
+  Not device tested. Merged into `dev` and `main` on 29 Dec 2026 (4b650eed). Format audit: `docs/audit/formats-2026-12-29.md`, proposals T-654 to T-659, nothing approved; `docs/audit/no-picture-silent-avi-2026-12-29.md` (T-654, T-656).  Open: WD-02, WD-06.
 
 ## UPDATE 2026-12-28 - T-652 loading sign in plain words, branch `claude/vigilant-sagan-xy0u0z`
 

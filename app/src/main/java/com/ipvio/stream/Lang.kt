@@ -96,6 +96,7 @@ object Lang {
         loadT502Texts()  // T-502: phone as keyboard for input fields on the TV
         loadT489Texts()  // T-489: ways out when the player is stuck for good
         loadT653Texts()  // T-653: file that cannot jump
+        loadT654Texts()  // T-654: picture without a decoder
         loadT648Texts()  // T-648: refused connection of a movie or an episode
         loadT647Texts()  // T-647: loading sign of movies and episodes
         loadT646Texts()  // T-646: server that cannot jump inside a movie

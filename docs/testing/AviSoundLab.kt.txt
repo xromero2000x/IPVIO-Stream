@@ -1,17 +1,13 @@
 // Laboratory for docs/audit/no-picture-silent-avi-2026-12-29.md, not part of the app. Copy as AviSoundLab.kt into $SHOT_DIR/extra together with SeekLab.kt.
-// FMT_DIR = AVI files, SEEK_OUT = folder for the results: the sound samples the player hands to a decoder, today and with the prototype below.
+// FMT_DIR = AVI files, SEEK_OUT = folder for the results: the sound samples the player hands to a decoder, by Media3 alone and by the app (T-656). Sound pieces can then be decoded one by one with libavcodec.
 package com.ipvio.stream
-import android.net.Uri
 import android.os.Looper
 import androidx.media3.common.*
-import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.datasource.*
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.*
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.*
-import androidx.media3.extractor.avi.AviExtractor
-import androidx.media3.extractor.ts.*
 import java.io.File
 import java.time.Duration
 import org.junit.Test
@@ -19,64 +15,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
-/** Prototype: corrects the format tags while the header is read, and cuts the sound into whole frames with Media3's own readers. */
-@androidx.media3.common.util.UnstableApi
-class AviSoundFix(private val d: Extractor) : Extractor by d {
-    private val patch = HashMap<Long, Byte>(); private val kinds = HashMap<Int, String>(); private var seen = false; private val cuts = ArrayList<Cut>()
-    private fun u16(b: ByteArray, i: Int) = (b[i].toInt() and 255) or ((b[i + 1].toInt() and 255) shl 8)
-    private fun look(input: ExtractorInput) {
-        val b = ByteArray(65536); var n = 0
-        while (n < b.size) { val r = input.peek(b, n, b.size - n); if (r < 0) break; n += r }
-        input.resetPeekPosition(); var p = 12; var stream = -1; var audio = false
-        while (p + 12 <= n) {
-            val size = AviIndexLogic.u32(b, p + 4)
-            if (AviIndexLogic.isId(b, p, "LIST")) { if (AviIndexLogic.isId(b, p + 8, "movi")) return; if (AviIndexLogic.isId(b, p + 8, "strl")) stream++; p += 12; continue }
-            if (AviIndexLogic.isId(b, p, "strh")) audio = AviIndexLogic.isId(b, p + 8, "auds")
-            if (AviIndexLogic.isId(b, p, "strf") && audio) {
-                var tag = u16(b, p + 8)
-                if (tag == 0xFFFE && size >= 40) tag = u16(b, p + 8 + 24)
-                kinds[stream] = when (tag) { 0x2000 -> "ac3"; 0x50, 0x55 -> "mpeg"; else -> "" }
-                val t = if (tag == 0x50) 0x55 else tag
-                patch[p + 8L] = t.toByte(); patch[p + 9L] = (t shr 8).toByte()
-            } else if (AviIndexLogic.isId(b, p, "strf") && String(b, p + 24, 4, Charsets.US_ASCII).uppercase() in setOf("DIV3", "DIV4", "DIV5", "DIV6", "MPG3", "AP41", "COL1"))
-                "MP43".forEachIndexed { i, c -> patch[p + 24L + i] = c.code.toByte() }
-            p += (8 + size + (size and 1)).toInt()
-        }
-    }
-    override fun init(output: ExtractorOutput) = d.init(object : ExtractorOutput by output {
-        override fun track(id: Int, type: Int): TrackOutput {
-            val k = kinds[id].orEmpty(); if (type != C.TRACK_TYPE_AUDIO || k == "") return output.track(id, type)
-            return Cut(if (k == "ac3") Ac3Reader("video/x-msvideo") else MpegAudioReader("video/x-msvideo"), output, id).also { cuts += it }
-        }
-    })
-    override fun read(input: ExtractorInput, pos: PositionHolder): Int {
-        if (!seen) { seen = true; look(input) }
-        return d.read(if (input.position < 65536) object : ForwardingExtractorInput(input) {
-            override fun readFully(t: ByteArray, o: Int, l: Int) { val at = position; super.readFully(t, o, l); for ((q, v) in patch) if (q >= at && q < at + l) t[o + (q - at).toInt()] = v }
-        } else input, pos)
-    }
-    override fun seek(position: Long, timeUs: Long) { cuts.forEach { it.restart() }; d.seek(position, timeUs) }
-    override fun getUnderlyingImplementation(): Extractor = d.underlyingImplementation
-    override fun getSniffFailureDetails(): List<SniffFailure> = d.sniffFailureDetails
-    private class Cut(val r: ElementaryStreamReader, out: ExtractorOutput, id: Int) : TrackOutput {
-        private val b = ParsableByteArray(8192); private var n = 0; private var first = true
-        init { r.createTracks(out, TsPayloadReader.TrackIdGenerator(id, 1)) }
-        fun restart() { r.seek(); n = 0; first = true }
-        override fun format(format: Format) {}
-        override fun sampleData(input: DataReader, length: Int, allowEnd: Boolean, part: Int): Int { b.ensureCapacity(n + length); val k = input.read(b.data, n, length); if (k > 0) n += k; return k }
-        override fun sampleData(data: ParsableByteArray, length: Int, part: Int) { b.ensureCapacity(n + length); data.readBytes(b.data, n, length); n += length }
-        // the time of the first piece counts; after that the sound frames give the time themselves
-        override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, crypto: TrackOutput.CryptoData?) {
-            if (first) { r.packetStarted(timeUs, TsPayloadReader.FLAG_DATA_ALIGNMENT_INDICATOR); first = false }
-            r.consume(ParsableByteArray(b.data, n)); n = 0
-        }
-    }
-}
-@androidx.media3.common.util.UnstableApi
-class FixFactory(private val inner: ExtractorsFactory) : ExtractorsFactory by inner {
-    private fun w(a: Array<Extractor>): Array<Extractor> = a.sortedBy { it.underlyingImplementation !is AviExtractor }.map { if (it.underlyingImplementation is AviExtractor) AviSoundFix(it) else it }.toTypedArray()
-    override fun createExtractors() = w(inner.createExtractors()); override fun createExtractors(uri: Uri, h: Map<String, List<String>>) = w(inner.createExtractors(uri, h))
-}
 /** Takes all samples at once and keeps them. */
 @androidx.media3.common.util.UnstableApi
 class KeepRenderer(private val type: Int) : BaseRenderer(type) {
@@ -94,17 +32,19 @@ class KeepRenderer(private val type: Int) : BaseRenderer(type) {
 class AviSoundLabTest {
     @Test fun sound() {
         val out = StringBuilder(); val c = RuntimeEnvironment.getApplication()
-        for (f in File(System.getenv("FMT_DIR")).listFiles()!!.filter { it.extension == "avi" && '_' in it.name }.sorted()) for ((fix, end) in listOf(false to ".avi", true to ".avi", false to "", true to "")) {
+        for (f in File(System.getenv("FMT_DIR")).listFiles()!!.filter { it.extension == "avi" && '_' in it.name }.sorted()) for ((fix, end) in listOf(false to ".avi", true to ".avi", true to "")) {
             val srv = Server(f, true); val url = srv.url.replace(".mp4", end)   // the ending decides which reader is asked first
             val v = KeepRenderer(C.TRACK_TYPE_VIDEO); val a = KeepRenderer(C.TRACK_TYPE_AUDIO); var err = ""
-            val base: ExtractorsFactory = TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(), { }), TsSpliceSwitch())
+            val notes = ArrayList<String>()
+            // "Media3" = without the wrapper of the app
+            val base: ExtractorsFactory = TsSpliceExtractor.Factory(if (fix) AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(), { notes += it }) else CuelessMkvExtractor.Factory(), TsSpliceSwitch())
             val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(v, a) }).setLoadControl(Mem.loadControl(c).also { it.setOnDemand(true) })
-                .setMediaSourceFactory(DefaultMediaSourceFactory(c, if (fix) FixFactory(base) else base).setDataSourceFactory(DefaultHttpDataSource.Factory()).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+                .setMediaSourceFactory(DefaultMediaSourceFactory(c, base).setDataSourceFactory(DefaultHttpDataSource.Factory()).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
             p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = e.errorCodeName } })
             fun until(ms: Long, ok: () -> Boolean) { val t = System.currentTimeMillis(); while (System.currentTimeMillis() - t < ms && !ok()) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10)); Thread.sleep(4) } }
-            fun say(s: String, base: Long) { out.append("%-26s %-9s %-5s %s: sound %4d samples, times %.2f to %.2f s | pictures %d, times %.2f to %.2f s %s\n".format(f.name, (if (fix) "prototype" else "today") + (if (end == "") " (address without .avi)" else ""), s,
-                a.format?.let { "${it.sampleMimeType} ${it.channelCount} ch" } ?: "no sound track", a.got.size, ((a.got.firstOrNull()?.first ?: 0) - base) / 1e6, ((a.got.lastOrNull()?.first ?: 0) - base) / 1e6, v.got.size, ((v.got.firstOrNull()?.first ?: 0) - base) / 1e6, ((v.got.lastOrNull()?.first ?: 0) - base) / 1e6, err)) }
-            p.setMediaItem(MediaItem.fromUri(url)); p.prepare(); until(4_000) { (v.isEnded && (a.isEnded || a.format == null)) || err != "" }; say("start", 0)
+            fun say(s: String, base: Long) { out.append("%-26s %-9s %-5s %s: sound %4d samples, times %.2f to %.2f s | pictures %d, times %.2f to %.2f s %s\n".format(f.name, (if (fix) "app" else "Media3") + (if (end == "") " (address without .avi)" else ""), s,
+                a.format?.let { "${it.sampleMimeType} ${it.channelCount} ch" } ?: "no sound track", a.got.size, ((a.got.firstOrNull()?.first ?: 0) - base) / 1e6, ((a.got.lastOrNull()?.first ?: 0) - base) / 1e6, v.got.size, ((v.got.firstOrNull()?.first ?: 0) - base) / 1e6, ((v.got.lastOrNull()?.first ?: 0) - base) / 1e6, err + " " + v.format?.sampleMimeType + " " + notes)) }
+            p.setMediaItem(MediaItem.fromUri(url)); p.prepare(); until(4_000) { (v.isEnded && (a.isEnded || a.format == null)) || err != "" }; until(200) { false }; say("start", 0)
             if (end == "") { p.release(); srv.ss.close(); continue }
             File(System.getenv("SEEK_OUT"), f.name + (if (fix) ".fix" else ".now")).outputStream().use { o -> val h = java.io.DataOutputStream(o); a.got.forEach { (t, x) -> h.writeLong(t); h.writeInt(x.size); h.write(x) } }
             if (p.isCurrentMediaItemSeekable) { p.seekTo(15_000); until(200) { false }; until(6_000) { v.isEnded && (a.isEnded || a.format == null) }; say("jump", 0) }

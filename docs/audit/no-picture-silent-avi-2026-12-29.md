@@ -1,6 +1,6 @@
 # Black screen with sound, and silent AVI files (29 Dec 2026)
 
-Ordered by the repository owner: deep analysis and proposal for weak decoders, FM-01 and FM-03 of `formats-2026-12-29.md`. **No app code changed, nothing approved yet.**
+Ordered by the repository owner: deep analysis and proposal for weak decoders, FM-01 and FM-03 of `formats-2026-12-29.md`. **Update:** T-656 and T-654 were approved and done the same day; the text below is the state before.
 Read at `f1e7c636`. No real device, no real title of the provider: how many titles are affected is **unknown**.
 
 ## How it was checked
@@ -60,7 +60,13 @@ Processor time to decode 60 s of film on one core of the test server (only the p
 - **Correction to `formats-2026-12-29.md`, FM-05:** a picture decoder in the app is hopeless for HEVC or 4K on weak devices, but not for old SD formats. It would need an own FFmpeg build, because the
   library in the app has no picture decoder: a new dependency, a larger app, an own way to draw. Worth it only when Diagnostics show many such titles.
 
-## Proposal (waits for approval)
+## Done differently from the proposal
+
+- The sound frames are cut by own code instead of Media3's readers: those trust a mark of two bytes, which also occurs by chance inside a frame after a jump.
+- The app remembers the kind of file per title or series, not per picture format: the format is not known before a file is opened.
+- Only versions in the same language are taken without asking.
+
+## Proposal (approved)
 
 **T-656, AVI sound and recognition (first: repairs instead of explaining)**
 1. Cut AC-3, MP3 and MP2 sound into whole frames with Media3's own readers; the frames give the time (causes 1 and 2).

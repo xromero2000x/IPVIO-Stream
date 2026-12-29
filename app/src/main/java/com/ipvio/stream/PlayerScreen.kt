@@ -206,6 +206,11 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     var stuck by remember { mutableStateOf(false) }
     var stuckIndex by remember { mutableIntStateOf(0) }
     val stuckFocus = remember { FocusRequester() }
+    /** T-654: this title is held because the device cannot show its picture: the text of the message box. */
+    var noPicture by remember { mutableStateOf<String?>(null) }
+    /** T-654: addresses the viewer wants to hear without a picture, or that were told already. */
+    val pictureTold = remember { HashSet<String>() }
+    val slowPicture = remember { SlowPicture() }
     /** Counts up with "Try again": the current title is opened anew. */
     var openTick by remember { mutableIntStateOf(0) }
     /** Stall watchdog: buffering since (ms, 0 = no), reconnects so far. */
@@ -428,7 +433,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
 
     /** T-489: buttons of the message box when nothing more happens by itself. */
-    fun stuckChoices() = PlayerRecoveryLogic.choices(cur.live, currentAlts().size, zapSrc.any { it.id == lastChId })
+    fun stuckChoices() = if (noPicture != null) PlayerRecoveryLogic.pictureChoices(currentAlts().size) else PlayerRecoveryLogic.choices(cur.live, currentAlts().size, zapSrc.any { it.id == lastChId })
 
     /** T-489: "Try again": opens the title anew at the same place (a portal address is fetched again). */
     fun tryAgain() {
@@ -461,6 +466,60 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         cur = cur.copy(url = t.url, startMs = if (cur.live) 0L else if (at > 0) at else cur.startMs, note = null)
         notice = reason + " – wechsle auf " + (if (t.url in ownUrls) t.label else t.quality ?: "andere Quelle")
         return true
+    }
+
+    /** T-654: the picture cannot be shown here: another version of the movie or episode, also a larger one. true = switched.
+     *  [opened] = this title is already in the player; before that the player still has the place of the title before. */
+    fun otherVersion(opened: Boolean = true): Boolean {
+        if (cur.live || cur.archive != null || !PlaybackPrefs.autoFallback) return false
+        triedUrls.add(cur.url)
+        val t = NoPictureLogic.other(currentAlts(), cur.url, triedUrls, PlaybackPrefs.cap(ctx)) ?: return false
+        val at = if (opened) kept.goOnAt(cur.url, cur.startMs, player.currentPosition.coerceAtLeast(0L), player.isCurrentMediaItemSeekable) else 0L
+        stalls = emptyList()
+        cur = cur.copy(url = t.url, startMs = if (at > 0) at else cur.startMs, note = null)
+        notice = NOT_PLAYABLE + " – wechsle auf " + (t.quality ?: "andere Quelle")
+        return true
+    }
+
+    /**
+     * T-654: Media3 leaves a picture without a decoder out and plays the sound, without an error. A movie or an episode then takes another version or
+     * is held with a message; a channel goes on with a notice. [ready] = the player is ready, so a file without any track counts too.
+     */
+    fun pictureCheck(ready: Boolean = false) {
+        val tracks = player.currentTracks
+        if (opening[0] || PlayerHandover.isPreviewing(player) || noPicture != null || cur.url in pictureTold || (tracks.isEmpty && !ready) ||
+            player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO)) return
+        val groups = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+        val channel = cur.live || cur.archive != null
+        val v = NoPictureLogic.check(groups.map { it.isSupported(true) }, channel, cur.url)
+        if (v == NoPictureLogic.Verdict.FINE) return
+        val f = groups.firstOrNull()?.getTrackFormat(0)
+        val url = cur.url
+        fun note(other: Boolean) = Diag.note(NoPictureLogic.line(v, f?.sampleMimeType, f?.width ?: 0, f?.height ?: 0, other))
+        if (channel) {
+            pictureTold.add(url)
+            val other = switchSource(NOT_PLAYABLE)
+            if (!other) notice = NoPictureLogic.text(f?.sampleMimeType, true)
+            note(other)
+            return
+        }
+        PictureMemory.app.failed(cur.itemId, url)
+        val other = otherVersion()
+        note(other)
+        if (other) return
+        noPicture = NoPictureLogic.text(f?.sampleMimeType, false)
+        player.pause()
+        playing = false   // held before it ever played: the player reports no change
+        notice = null     // it would lie over the message
+        msg = noPicture; stuck = true
+    }
+
+    /** T-654: the viewer wants the sound alone. */
+    fun soundOnly() {
+        if (noPicture == null) return
+        pictureTold.add(cur.url)
+        noPicture = null; msg = null; stuck = false
+        player.play()
     }
 
     /** #146: tunneled playback for Live TV when the user switched it on (the player falls back by itself if the device cannot). */
@@ -696,7 +755,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val savedUrl = remember { arrayOf("") }
     val savedAt = remember { longArrayOf(-1L, -1L) }
     fun saveProgress(fromTick: Boolean = false) {
-        if (cur.live || cur.archive != null) return
+        if (cur.live || cur.archive != null || noPicture != null) return
         // Duration unknown (some provider streams report none): remember the position anyway, otherwise "Continue watching" would stay on the old episode
         val d = player.duration.coerceAtLeast(0L)
         val now0 = player.currentPosition
@@ -903,6 +962,14 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             override fun run() {
                 saveProgress(fromTick = true)
                 val nowT = System.currentTimeMillis()
+                // T-654: a decoder that is much too slow shows stills while the sound runs; told once, nothing is stopped
+                val shown = player.videoDecoderCounters?.let { it.ensureUpdated(); it.renderedOutputBufferCount }
+                if (slowPicture.look(nowT, player.currentPosition, shown ?: 0, shown != null && player.isPlaying && player.playbackParameters.speed == 1f &&
+                        !cur.live && !PlayerHandover.isPreviewing(player) && cur.url !in pictureTold, player.videoFormat?.frameRate ?: 0f)) {
+                    pictureTold.add(cur.url)
+                    Diag.note(NoPictureLogic.slowLine(player.videoFormat?.sampleMimeType, slowPicture.pictures, slowPicture.seconds))
+                    notice = PICTURE_SLOW
+                }
                 // T-543: a portal that does not answer a reconnect is a stall as well; the player itself is stopped then
                 val asking = renewal.running
                 // T-646: a movie, episode or catch-up show whose data still arrives is not stuck, however long it takes
@@ -1052,7 +1119,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     Diag.note(StreamAccessLogic.reportLine(status, providerHost, StreamAccessLogic.uaSource(listUa, streamHost, providerHost), StreamHeaderLogic.namesOf(listHeaders), streamHost))
                     if (status == 403 && browserTried == cur.url) BrowserUa.clear(streamHost)
                     if (cur.archive == null && DeadLinkLogic.counts(status, decoder, DeviceCaps.online(ctx))) DeadLinks.fail(ctx, cur.url, DeadLinkLogic.permanent(status))
-                    if (switchSource(if (decoder) "Format nicht abspielbar" else "Quelle gestört", sameFirst = !decoder)) { pError = false; msg = null }
+                    if (switchSource(if (decoder) "Format nicht abspielbar" else "Quelle gestört", sameFirst = !decoder) ||
+                        // T-654: the picture is the problem, so a larger version is allowed too
+                        (decoder && (e as? androidx.media3.exoplayer.ExoPlaybackException)?.rendererFormat?.sampleMimeType?.startsWith("video/") == true && otherVersion())) { pError = false; msg = null }
                     else if (cur.archive != null) { msg = "Diese Sendung ist im Archiv des Anbieters nicht abrufbar.  Zurück = Live-Sender."; stuck = true }
                     else {
                         // T-648: the title was being sent and then refused for a minute: the connections, not the login
@@ -1069,6 +1138,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 if (state == Player.STATE_READY) {
                     msg = null; retries = 0; boomerFail = false; stuck = false; limitWait = false
                     built.gate.ready(); quiet.alive(System.currentTimeMillis())   // T-648
+                    pictureCheck(ready = true)   // T-654
+                    noPicture?.let { msg = it; stuck = true }
                     val net = built.traffic
                     if (jump[0] != 0L && net.opens.toLong() != jump[2])
                         Diag.note(StallDataLogic.jumpLine(net.code, net.fromStart, net.total - jump[1], System.currentTimeMillis() - jump[0]))
@@ -1141,11 +1212,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { pWhenReady = playWhenReady; if (playWhenReady) sleepExpired = false }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { pWhenReady = playWhenReady; if (playWhenReady) { sleepExpired = false; soundOnly() } }
             override fun onTracksChanged(tracks: Tracks) {
                 tracksVer++
                 ensureAudio()
                 silentAudioCheck()
+                pictureCheck()
                 autoSubs()
                 val vf = player.videoFormat
                 if (vf != null) showInfo(vf.width, vf.height)
@@ -1164,6 +1236,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             private fun once(line: String) { if (!PlayerHandover.isPreviewing(player) && audioLines.add(line)) Diag.note(line) }
             override fun onAudioDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 once(AudioCheckLogic.decoderLine(decoderName))
+            }
+            override fun onVideoDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                once("Video decoder: " + decoderName.take(48))
             }
             override fun onAudioTrackInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, audioTrackConfig: androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig) {
                 once(AudioCheckLogic.outputLine(AudioCheckLogic.encodingName(audioTrackConfig.encoding), audioTrackConfig.sampleRate, audioTrackConfig.tunneling, audioTrackConfig.offload))
@@ -1313,6 +1388,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
 
     LaunchedEffect(cur.url, openTick) {
+        noPicture = null; slowPicture.reset()
+        // T-654: this kind of file showed no picture for this title before (next episode): its other version at once
+        if (!cur.live && cur.archive == null && cur.url !in triedUrls && PictureMemory.app.knows(cur.itemId, cur.url) && otherVersion(opened = false)) return@LaunchedEffect
         loadControl.setOnDemand(!cur.live || cur.archive != null)
         tsSplice.on = cur.live && cur.archive == null
         readyOnce = false; stalls = emptyList()
@@ -1796,6 +1874,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                 PlayerRecoveryLogic.Choice.RETRY -> tryAgain()
                                 PlayerRecoveryLogic.Choice.SOURCE -> openPanel(Panel.QUALITY)
                                 PlayerRecoveryLogic.Choice.PREVIOUS_CHANNEL -> lastChannel()
+                                PlayerRecoveryLogic.Choice.EXTERNAL -> openExternal(ctx, PlayedAddressLogic.of(cur.url, resolvedFor, resolvedUrl), cur.title)
+                                PlayerRecoveryLogic.Choice.SOUND_ONLY -> soundOnly()
                                 PlayerRecoveryLogic.Choice.BACK -> handleBack()
                             }
                         }

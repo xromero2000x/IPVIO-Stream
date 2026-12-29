@@ -82,6 +82,10 @@ the list, host only as an 8-digit tag). `LiveTap` (OkHttp) and downloads do not 
 - AVI (T-653, `AviIndexExtractor`, `AviIndexLogic`): the index stands at the end of the file. The wrapper looks at the first 64 KB; film data that reaches to the
   end of the file means no index, whatever the header says. An index that is not announced is looked for behind the film data. The mark in the header is
   corrected while Media3 reads it. Files that cannot jump: `cannotJump`, `refuseJump` and `KeptPlace` in the player (every format, movies and episodes).
+- AVI sound (T-656, `AviSoundLogic`, `AviSoundTrack`): older programs cut the sound by bytes. `SoundFrames` puts whole AC-3 and MPEG frames together; a frame found by searching counts
+  only when another one follows. The first piece after a start or a jump brings the time, then the frames count. Without a frame in 128 KB of sound or 2 MB of film the pieces pass
+  unchanged. The AVI reader is asked first, because the MP3 and AC-3 readers also accept an AVI.
+- No picture (T-654, `NoPictureLogic`, `pictureCheck`): Media3 leaves out a track without a decoder and reports no error. Checked when the tracks are known and when the player is ready. `SlowPicture` watches the shown pictures.
 - Refused connection (T-648, `ConnectionGate`, `GateDataSource`): directly around the HTTP source of the main player. For the file of a movie or an
   episode of the own provider that has answered before, 401, 403, 429, 458 and 509 are waited out on the loading thread (3, 5, 8, 12, 30 s), so the player
   keeps header and place; a restart would open two connections and be refused again. The pause that helped stays before further connections to

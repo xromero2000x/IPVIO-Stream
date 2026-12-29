@@ -526,3 +526,5 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T526 | Test app without measurements (T-650): `TestBuildLogicTest`. Device steps: B-972 | exists; run with Gradle; not device tested |
 | T527 | Live preview on Home on a weak device and up to 2 GB (T-651): `DevicePerfLogicTest`. Device steps: B-973 | exists; run with Gradle; not device tested |
 | T528 | Files that cannot jump (T-653): `AviIndexLogicTest` (header, missing, incomplete, not announced), `NoJumpLogicTest` (stored place, other source, incomplete file, texts); by hand `docs/testing/AviLab.kt.txt`. Device steps: B-974 | exists; run with Gradle; not device tested |
+| T529 | Sound of AVI files (T-656): `AviSoundLogicTest` (header, whole frames, marks by chance, broken headers); by hand `docs/testing/AviSoundLab.kt.txt`. Device steps: B-975 | exists; run with Gradle; not device tested |
+| T530 | A picture the device cannot show (T-654): `NoPictureLogicTest` (when, which other version, next episode, slow decoder, texts), `PlayerRecoveryLogicTest` (buttons). Device steps: B-976 | exists; run with Gradle; not device tested |

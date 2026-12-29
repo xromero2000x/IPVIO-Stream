@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When your device cannot show the picture of a movie or an episode, the screen no longer stays black while the sound plays. The player takes another version if there is
+  one, or says "This device cannot show the picture of this title" and offers the external player or the sound alone. When a decoder is much too slow, a notice says so (T-654). Not device tested.
+- AVI files: AC-3 5.1, MP3 and MP2 sound that was silent or broken is played, also after a jump and in files without an index (T-656). Not device tested.
 - AVI files with a missing index and incomplete AVI files start now; before, they ended in an error without a picture. Some AVI files that always jumped
   back to the start can jump (T-653). Where a file really cannot jump, the movie goes on, the player says "This file does not allow jumping", and
   your saved place is no longer replaced by the first seconds. An incomplete file is not marked as watched. Not device tested.
