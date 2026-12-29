@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Live TV: the picture no longer goes black while you watch a channel. The TV now changes to 50 Hz only when a channel opens, while it loads (T-679). Not device tested.
 - Slow lines: while a channel, a movie or an episode plays, the app watches how much is loaded ahead. When data keeps arriving slower than it is played, it takes a smaller version of the same title at the same place, and after a second
   title it opens the others in that size at once. The next day it tries a larger one again. New setting "Internet connection" (Automatic, Slow (ADSL), Fast (fiber)) under Settings > Player > Source & quality. On a slow line there is
   also no live preview on Home and no trailer by itself, and pictures are smaller. A source picked by hand in the player stays (T-678). Not device tested.
@@ -11,7 +12,7 @@
 - Fixed: the Sports Hub stayed empty on networks where ESPN refuses the address used before. "Top players" is shown for soccer only (T-675). Not device tested.
 - Trailers no longer start by themselves after a new install, on the detail page and on Home; the "Trailer" button works as before. Existing installs keep their setting (T-676). Not device tested.
 - Smoother Live TV: "Match frame rate" has the new value "Automatic", now the default. Where the TV offers 50 Hz, channels with 25 or 50 pictures a second play at 50 Hz by themselves. The picture goes black
-  for a moment once, not at every channel; films, series and other apps keep their usual mode. The first change comes after 20 seconds on a channel, and if you leave the player within 30 seconds of it twice in a row, the app stops
+  for a moment once, not at every channel; films, series and other apps keep their usual mode. If you leave the player within 30 seconds of it twice in a row, the app stops
   changing on this TV; zapping does not count. "Only seamless" is the old behaviour (T-671). Not device tested.
 - After a short break of the line a channel comes back sooner: the app no longer reconnects while data is arriving, and no longer waits for the larger buffer it learned for movies (T-667). Not device tested.
 - When your provider says that all connections are in use, Live TV waits calmly (3 to 30 seconds) instead of asking again at once, and says so. Quick zapping opens only the first and the last channel, and the
