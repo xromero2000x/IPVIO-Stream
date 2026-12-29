@@ -66,8 +66,9 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
             NonIdrHlsMediaSourceFactory(
                 TapAwareDataSource.Factory(DownloadStore.playbackFactory(ctx, HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, http)))),
                 // MKV files without a Cues index stay seekable (#10, see CuelessMkvExtractor)
+                // T-653: AVI files with a wrong header about their index (see AviIndexExtractor)
                 // T-268: live MPEG-TS keeps its sample times continuous when the provider's clock jumps (see TsSpliceExtractor)
-                { dsf -> DefaultMediaSourceFactory(ctx, TsSpliceExtractor.Factory(CuelessMkvExtractor.Factory(), tsSplice)).setDataSourceFactory(dsf) },
+                { dsf -> DefaultMediaSourceFactory(ctx, TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory()), tsSplice)).setDataSourceFactory(dsf) },
                 // Short network hiccups are retried inside the player (several times) instead of ending in an error
                 IptvLoadErrorPolicy()
             )

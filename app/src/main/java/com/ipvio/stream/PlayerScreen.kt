@@ -215,6 +215,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val skipShown = remember { arrayOfNulls<String>(1) }
     /** T-647: follows the wait of a movie or an episode for the loading sign. */
     val loadSign = remember(built) { LoadSign() }
+    /** T-653: the place of a title whose file cannot jump. */
+    val kept = remember { KeptPlace() }
     fun signBegins(w: LoadSignLogic.Wait) = loadSign.begin(w, System.currentTimeMillis(), built.traffic.total)
     /** T-648: how long nothing arrives over several jumps. */
     val quiet = remember { QuietLimit() }
@@ -313,7 +315,18 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     // Seeking: single press = configured jump size. Holding speeds up in levels (fast seeking).
     // Several jumps are collected and executed only after a short pause.
     // fromBar = true: control bar disappears immediately, only the seek display and a thin timeline remain.
+    /** T-653: the running movie or episode is a file that cannot jump: every jump would start it at 0. */
+    fun cannotJump() = !cur.live && cur.archive == null && readyOnce && !player.isCurrentMediaItemSeekable
+
+    /** T-653: a jump the viewer asks for: true = not possible, and the viewer is told. */
+    fun refuseJump(): Boolean {
+        if (!cannotJump()) return false
+        notice = NO_JUMP
+        return true
+    }
+
     fun stepSeek(d: Int, amount: Long = step, fromBar: Boolean = true) {
+        if (refuseJump()) return
         val dd = player.duration
         val base = if (scrubTarget >= 0) scrubTarget else player.currentPosition
         if (scrubTarget < 0) scrubStart = base
@@ -327,6 +340,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
 
     fun repeatSeek(d: Int) {
+        if (refuseJump()) return
         val now = System.currentTimeMillis()
         if (now - lastRepeatT > 700) { holdStartT = now; turbo = 0 }   // new hold phase
         lastRepeatT = now
@@ -419,7 +433,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     /** T-489: "Try again": opens the title anew at the same place (a portal address is fetched again). */
     fun tryAgain() {
         triedUrls.clear()
-        cur = cur.copy(startMs = PlayerRecoveryLogic.retryAt(cur.live, player.currentPosition, cur.startMs), note = null)
+        cur = cur.copy(startMs = PlayerRecoveryLogic.retryAt(cur.live, kept.goOnAt(cur.url, cur.startMs, player.currentPosition, player.isCurrentMediaItemSeekable), cur.startMs), note = null)
         LiveTimeshift.stop(); player.stop(); player.clearMediaItems()
         openTick++
     }
@@ -440,7 +454,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             ?: QualityLogic.fallback(alts.map { it.quality }, curI, tried, sameFirst) ?: return false
         // 4K had to give way because of stutter/decoder: counts for the learned device limit (a dead link does not)
         if (!cur.live && !sameFirst && QualityLogic.rank(alts[curI].quality) >= 4 && QualityLogic.rank(alts[ni].quality) < 4) PlaybackPrefs.note4kTrouble(ctx)
-        val at = player.currentPosition.coerceAtLeast(0L)
+        val at = kept.goOnAt(cur.url, cur.startMs, player.currentPosition.coerceAtLeast(0L), player.isCurrentMediaItemSeekable)
         val t = alts[ni]
         stalls = emptyList()
         // Live (T-222): the other quality starts at the live picture, as when it is chosen by hand in the quality menu
@@ -685,8 +699,10 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         if (cur.live || cur.archive != null) return
         // Duration unknown (some provider streams report none): remember the position anyway, otherwise "Continue watching" would stay on the old episode
         val d = player.duration.coerceAtLeast(0L)
-        val p = player.currentPosition
-        if (p <= 0) return
+        val now0 = player.currentPosition
+        if (now0 <= 0) return
+        // T-653: a file that cannot jump started at 0 although a place is stored: that place stays until playback has passed it
+        val p = kept.toSave(cur.url, cur.startMs, now0, player.isCurrentMediaItemSeekable) ?: return
         if (fromTick && !ProgressSaveLogic.tickSaveNeeded(savedUrl[0], savedAt[0], savedAt[1], cur.url, p, d)) return
         savedUrl[0] = cur.url; savedAt[0] = p; savedAt[1] = d
         val now = System.currentTimeMillis()
@@ -1059,7 +1075,13 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     jump[0] = 0L
                     if (readySince == 0L) readySince = System.currentTimeMillis()
                     if (player.duration > 0 && player.currentPosition < player.duration - 3000) endGuard = ""
-                    if (!readyOnce) { readyOnce = true; DeadLinks.ok(ctx, cur.url) }
+                    if (!readyOnce) {
+                        readyOnce = true; DeadLinks.ok(ctx, cur.url)
+                        if (cannotJump()) {   // T-653
+                            Diag.note(NoJumpLogic.line(cur.url))
+                            if (kept.of(cur.url, cur.startMs) > player.currentPosition) notice = NO_RESUME
+                        }
+                    }
                     link[1] = 1L
                     if (bufSession[0] == 0L) bufSession[0] = System.currentTimeMillis()
                 }
@@ -1083,6 +1105,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     // Live stream ended by the server (common with IPTV): reconnect immediately instead of stalling.
                     // T-093: the limit counts ends in a row only; after a minute of clean playback it starts again, so a
                     // provider that ends streams every few minutes no longer stops the channel after some hours.
+                    // T-653: an incomplete file: the place reached counts, not the full length, so the title is not marked as watched
+                    if (cannotJump() && NoJumpLogic.cutShort(pos, player.duration)) kept.endedAt(cur.url, cur.startMs, pos)
                     if (cur.live && cur.archive == null) liveEnds = LiveRecoverLogic.nextEnds(liveEnds, readySince, System.currentTimeMillis())
                     readySince = 0L
                     if (cur.live && cur.archive == null && liveEnds <= LiveRecoverLogic.MAX_ENDS) {
@@ -1388,7 +1412,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     // Optional: skip the intro automatically
     LaunchedEffect(activeSeg) {
         val s = activeSeg
-        if (s != null && AppSettings.autoSkipIntro && s.label.startsWith("Intro")) player.seekTo(s.end)
+        if (s != null && AppSettings.autoSkipIntro && s.label.startsWith("Intro") && !cannotJump()) player.seekTo(s.end)
         // Credits start: go straight to the next episode (only if the credits time is known)
         if (s != null && AppSettings.autoSkipOutro && s.label.startsWith("Abspann") && hasNext && !nextDismissed && player.isPlaying) playEpisode(epList[epIdx + 1])
     }
@@ -1404,7 +1428,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     fun skipSeg(sg: Seg) {
         segVisible = false
         controls = false
-        if (sg.label.startsWith("Abspann") && hasNext) playEpisode(epList[epIdx + 1]) else player.seekTo(sg.end)
+        if (sg.label.startsWith("Abspann") && hasNext) playEpisode(epList[epIdx + 1]) else if (!refuseJump()) player.seekTo(sg.end)
         runCatching { rootFocus.requestFocus() }
     }
     // Episode title (TMDB, otherwise name from the playlist) for the overlay and control bar
@@ -1598,8 +1622,10 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     !cur.live && !controls && panel == Panel.NONE && !showChannels && !showGuide && digitOf(k) >= 0 && player.duration > 0 -> {
                         // Digit key jumps to 0–90 % of the movie
                         val n = digitOf(k)
-                        player.seekTo(player.duration * n / 10)
-                        flash = Flash(null, (n * 10).toString() + " %")
+                        if (n == 0 || !refuseJump()) {   // T-653: from the start works in every file
+                            player.seekTo(player.duration * n / 10)
+                            flash = Flash(null, (n * 10).toString() + " %")
+                        }
                         ping()
                         true
                     }
@@ -2096,7 +2122,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                             onRepeat = { repeatSeek(it) },
                             onTouchSeek = { x, w ->
                                 val t = TapSeekLogic.target(x, w, player.duration)
-                                if (t >= 0) { player.seekTo(t); pos = t; scrubTarget = -1L; turbo = 0; ping() }
+                                if (t >= 0 && !refuseJump()) { player.seekTo(t); pos = t; scrubTarget = -1L; turbo = 0; ping() }
                             }
                         )
                         PTimeRow(posNow, durNow, if (AppSettings.showEndTime) ({ PEndsAt(posNow, durNow) { SPEEDS[speedIdx] } }) else null)
@@ -2258,7 +2284,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                 trailingIcon = if (DeadLinks.isDead(a.url)) AIcon.Warning else null
                             ) {
                                 if (a.url != cur.url) {
-                                    val at = player.currentPosition.coerceAtLeast(0L)
+                                    val at = kept.goOnAt(cur.url, cur.startMs, player.currentPosition.coerceAtLeast(0L), player.isCurrentMediaItemSeekable)
                                     stalls = emptyList()
                                     cur = cur.copy(url = a.url, startMs = if (cur.live) 0L else at, note = null)
                                 }

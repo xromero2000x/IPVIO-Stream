@@ -1,0 +1,56 @@
+// Laboratory for T-653 and docs/audit/no-jump-2026-12-28.md, not part of the app. Copy as KindLab.kt into $SHOT_DIR/extra together with SeekLab.kt
+// (docs/testing/SeekLab.kt.txt); SEEK_V = a file in the folder of the test movies (AVI files made with ffmpeg, header and end changed by hand), SEEK_OUT = results.
+package com.ipvio.stream
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.*
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.decoder.DecoderInputBuffer
+import java.io.File
+import java.time.Duration
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+/** counts the samples a renderer of this type gets */
+@androidx.media3.common.util.UnstableApi
+class CountRenderer(private val type: Int) : BaseRenderer(type) {
+    private val b = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL); private var last = Long.MIN_VALUE; private var end = false; var n = 0; var first = -1L; var key = 0
+    fun zero() { n = 0; first = -1; key = 0 }
+    override fun getName() = "count$type"
+    override fun supportsFormat(f: Format) = RendererCapabilities.create(if (MimeTypes.getTrackType(f.sampleMimeType) == type) C.FORMAT_HANDLED else C.FORMAT_UNSUPPORTED_TYPE)
+    override fun onPositionReset(p: Long, joining: Boolean, k: Boolean) { last = Long.MIN_VALUE; end = false; zero() }
+    override fun render(pos: Long, rt: Long) { while (!end && last < pos + 100_000) { b.clear(); if (readSource(formatHolder, b, 0).also { if (it == C.RESULT_NOTHING_READ) return } == C.RESULT_BUFFER_READ) { if (b.isEndOfStream) end = true else { last = b.timeUs; if (first < 0) first = b.timeUs; n++; if (b.isKeyFrame) key++ } } } }
+    override fun isReady() = last != Long.MIN_VALUE
+    override fun isEnded() = end
+}
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [36])
+@androidx.media3.common.util.UnstableApi
+class KindLabTest {
+    val notes = java.util.Collections.synchronizedList(ArrayList<String>())
+    @Test fun kinds() {
+        val out = StringBuilder(); val c = RuntimeEnvironment.getApplication(); val d = File(System.getenv("SEEK_V")).parentFile!!
+        for (f in listOf("a.avi", "noflag.avi", "noindex.avi", "c/cut.avi", "c/half.avi", "c/idxnoflag.avi", "c/h.flv")) {
+            val srv = Server(File(d, f), true); val v = CountRenderer(C.TRACK_TYPE_VIDEO); val a = CountRenderer(C.TRACK_TYPE_AUDIO); var err = ""
+            val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(v, a) }).setLoadControl(Mem.loadControl(c).also { it.setOnDemand(true) })
+                .setMediaSourceFactory(DefaultMediaSourceFactory(c, TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(), { notes += it }), TsSpliceSwitch())).setDataSourceFactory(DefaultHttpDataSource.Factory()).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+            p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = e.errorCodeName + " " + (e.cause?.javaClass?.simpleName ?: "") } })
+            fun until(ms: Long, ok: () -> Boolean): Long { val t = System.currentTimeMillis(); while (System.currentTimeMillis() - t < ms && !ok()) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(10) }; return System.currentTimeMillis() - t }
+            p.setMediaItem(MediaItem.fromUri(srv.url)); p.playWhenReady = true; p.prepare()
+            val t = until(6_000) { p.playbackState == Player.STATE_READY || err != "" }; until(1_000) { false }
+            out.append("$f: state ${p.playbackState} after $t ms, seekable ${p.isCurrentMediaItemSeekable}, duration ${p.duration}, video ${v.n} (key ${v.key}), audio ${a.n}, err '$err', requests ${srv.log.size}\n")
+            p.seekTo(100_000); until(5_000) { p.playbackState == Player.STATE_READY }; until(500) { false }
+            out.append("   jump to 100 s: state ${p.playbackState}, at ${p.currentPosition / 1000} s, video from ${v.first / 1000} (${v.n}, key ${v.key}), audio from ${a.first / 1000} (${a.n}), err '$err'\n")
+            if (f.endsWith("half.avi") && err == "") { p.seekTo(0); p.setPlaybackSpeed(8f); until(20_000) { p.playbackState == Player.STATE_ENDED || err != "" }; out.append("   to the end: state ${p.playbackState} at ${p.currentPosition / 1000} s, err '$err'\n") }
+            out.append("   ${srv.log.toList()} $notes\n"); notes.clear()
+            // "Resume": what the player says before and after it knows that the file cannot jump
+            p.stop(); p.clearMediaItems(); p.setMediaItem(MediaItem.fromUri(srv.url), 100_000); p.prepare(); val kept = KeptPlace(); val saved = java.util.TreeSet<Long>()
+            until(2_500) { val x = p.currentPosition; if (x > 0) kept.toSave("u", 100_000, x, p.isCurrentMediaItemSeekable)?.let { saved.add(it / 1000) }; false }
+            out.append("   resume at 100 s: at ${p.currentPosition / 1000} s, places stored: $saved\n"); notes.clear()
+            p.release(); srv.ss.close()
+        }
+        File(System.getenv("SEEK_OUT"), "kinds.txt").writeText(out.toString())
+    }
+}

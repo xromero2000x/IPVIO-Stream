@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- AVI files with a missing index and incomplete AVI files start now; before, they ended in an error without a picture. Some AVI files that always jumped
+  back to the start can jump (T-653). Where a file really cannot jump, the movie goes on, the player says "This file does not allow jumping", and
+  your saved place is no longer replaced by the first seconds. An incomplete file is not marked as watched. Not device tested.
 - The playlist refresh gives way to a movie, episode or channel (T-649). Before, a refresh that had begun went on beside it, and the one after
   coming back to the app ran at full speed. Now its download ends when the player opens and is done after it; reading and writing wait. The list
   from before stays until the new one is complete, so new titles come after the movie. Not device tested.

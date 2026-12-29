@@ -1,3 +1,8 @@
+## UPDATE 2026-12-28 - T-653 files that cannot jump, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-653-files-that-cannot-jump.md`, analysis `docs/audit/no-jump-2026-12-28.md`. Unit tests, debug and bench build in the cloud: 4,842 tests, 0 failed, 3 skipped.
+  Not device tested, no pull request yet. T-649 to T-652 are in `main`. Next free: T-654, B-975, TESTING T529. Open: WD-02, WD-06.
+
 ## UPDATE 2026-12-28 - T-652 loading sign in plain words, branch `claude/vigilant-sagan-xy0u0z`
 
 - Percentage and sentences instead of megabytes, speeds and seconds; the circle turns while no percentage is real (`T-652-loading-sign-plain-words.md`).
