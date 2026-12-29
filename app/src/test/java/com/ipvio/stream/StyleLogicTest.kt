@@ -36,7 +36,7 @@ class StyleLogicTest {
         assertEquals("T-643: the TV default", ViewDefaultsLogic.menuLabels(mobile = false), v.menuLabels)
         assertFalse(v.homeClassic)
         assertEquals(9, v.heroSec)
-        assertTrue(v.trailerHome)
+        assertFalse("T-676: off by default", v.trailerHome)
         assertEquals(0, v.cardArt)
         assertEquals(0, v.previewStyle)
         val s = StyleLogic.of(StyleLogic.IPVIO)
@@ -79,7 +79,7 @@ class StyleLogicTest {
         val current = StyleLogic.Values()
         assertEquals(
             listOf(StyleLogic.Setting.BACKGROUND, StyleLogic.Setting.MENU_LABELS, StyleLogic.Setting.HOME, StyleLogic.Setting.BANNER, StyleLogic.Setting.TRAILER),
-            StyleLogic.changes(current, StyleLogic.MINIMAL)
+            StyleLogic.changes(current.copy(trailerHome = true), StyleLogic.MINIMAL)
         )
         assertEquals(
             listOf(StyleLogic.Setting.BACKGROUND, StyleLogic.Setting.MENU_POSITION, StyleLogic.Setting.MENU_LABELS, StyleLogic.Setting.CARD_PICTURE, StyleLogic.Setting.PREVIEW),

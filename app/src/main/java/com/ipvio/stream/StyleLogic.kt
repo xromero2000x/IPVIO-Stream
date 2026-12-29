@@ -53,7 +53,7 @@ object StyleLogic {
         /** `hero_sec` (`ipvio_general`, device-wide): "Banner changes" every n seconds, 0 = never. */
         val heroSec: Int = 9,
         /** `trailer_home` (`ipvio_general`, device-wide): "Trailer on the home screen". */
-        val trailerHome: Boolean = true,
+        val trailerHome: Boolean = false,   // T-676: before, on
         /** `card_art` (`ipvio_general`, device-wide): 0 = Cover, 1 = Still image. */
         val cardArt: Int = 0,
         /** `preview_style` (`ipvio_general`, device-wide): 0 = Info on the poster, 1 = Wide scene image. */

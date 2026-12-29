@@ -33,10 +33,10 @@ object General {
     var colourKeys by mutableStateOf(ColourKeyLogic.DEFAULTS)
     /** #95: keep the screen awake while the app is open, not only during playback (default off = as before). */
     var keepAwakeBrowse by mutableStateOf(true)
-    /** Detail page: the trailer starts behind the header after 2 s, like Prime Video (default on). */
-    var trailerPreview by mutableStateOf(true)
-    /** Home screen: the trailer of the selected title plays behind the big picture (default off). */
-    var trailerHome by mutableStateOf(true)
+    /** Detail page: the trailer starts behind the header after 2 s, like Prime Video (default off since T-676). */
+    var trailerPreview by mutableStateOf(false)
+    /** Home screen: the trailer of the selected title plays behind the big picture (default off since T-676). */
+    var trailerHome by mutableStateOf(false)
     /** T-106: home screen "Classic" (the big preview as before T-103 / T-104); default: the new big preview. */
     var homeClassic by mutableStateOf(false)
     /** T-163: the tile row (Live TV, Movies, Series, ...) on the new home screen; default off, as the new home never showed it. */
@@ -144,14 +144,23 @@ object General {
         recommendRow = p.getBoolean("recommend_row", false)   // T-383
         confirmExit = p.getBoolean("confirm_exit", true)
         colourKeys = ColourKeyLogic.parse(p.getString("colour_keys", null))
+        // T-676: off for new installs; existing installs keep "on" once (TrailerDefaultLogic). Must run before the writes below
+        val trailers = TrailerDefaultLogic.resolve(p.getBoolean(TrailerDefaultLogic.DONE_KEY, false), p.all.isEmpty())
+        if (trailers.markDone) {
+            val e = p.edit()
+            if (trailers.keepOn) {
+                if (!p.contains("trailer_preview")) e.putBoolean("trailer_preview", true)
+                if (!p.contains("trailer_home")) e.putBoolean("trailer_home", true)
+            }
+            e.putBoolean(TrailerDefaultLogic.DONE_KEY, true).apply()
+        }
         // T-339: on for everyone once (new key marks it done), a later choice of the user stays
         val awake = KeepAwakeDefaultLogic.resolve(p.getBoolean(KeepAwakeDefaultLogic.DONE_KEY, false), if (p.contains("keep_awake_browse")) p.getBoolean("keep_awake_browse", true) else null)
         keepAwakeBrowse = awake.value
         if (awake.writeNow) p.edit().putBoolean("keep_awake_browse", true).putBoolean(KeepAwakeDefaultLogic.DONE_KEY, true).apply()
-        trailerPreview = p.getBoolean("trailer_preview", true)
-        // T-103: on unless switched off (before: off unless switched on). A stored choice stays; "Weak device" has no
-        // big preview at all, so no trailer there either
-        trailerHome = p.getBoolean("trailer_home", true)
+        trailerPreview = p.getBoolean("trailer_preview", false)
+        // T-103: a stored choice stays; "Weak device" has no big preview at all, so no trailer there either
+        trailerHome = p.getBoolean("trailer_home", false)
         homeClassic = p.getBoolean("home_classic", false)
         homeTiles = p.getBoolean("home_tiles", false)
         vodCats = p.getBoolean("vod_cats", ViewDefaultsLogic.STRAIGHT_TO_CATEGORIES)
@@ -257,7 +266,10 @@ object General {
 
     fun resetAll(c: Context) {
         // Parental control (PIN) survives a reset, otherwise it could be bypassed with one click
-        val keep = prefs(c).all.filterKeys { it.startsWith("parental_") }
+        // The one-time default markers survive too, so the trailer migration does not run again after the reset
+        val keep = prefs(c).all.filterKeys {
+            it.startsWith("parental_") || it == TrailerDefaultLogic.DONE_KEY || it == KeepAwakeDefaultLogic.DONE_KEY
+        }
         val e = prefs(c).edit().clear()
         for ((k, v) in keep) when (v) { is Boolean -> e.putBoolean(k, v); is String -> e.putString(k, v) }
         e.apply(); init(c); Updater.apply(c)

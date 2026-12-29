@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Phone pages: the code on the TV now has 6 digits instead of 4, and a web page other than the TV's own can no longer send anything to the TV through the phone's browser. Scanning the QR code still works without typing (T-673). Not device tested.
+- Fixed: on boxes that do not call themselves Android TV, the side menu could not be reached with the remote (T-674). Not device tested.
+- Fixed: the Sports Hub stayed empty on networks where ESPN refuses the address used before. "Top players" is shown for soccer only (T-675). Not device tested.
+- Trailers no longer start by themselves after a new install, on the detail page and on Home; the "Trailer" button works as before. Existing installs keep their setting (T-676). Not device tested.
 - Smoother Live TV: "Match frame rate" has the new value "Automatic", now the default. Where the TV offers 50 Hz, channels with 25 or 50 pictures a second play at 50 Hz by themselves. The picture goes black
   for a moment once, not at every channel; films, series and other apps keep their usual mode. The first change comes after 20 seconds on a channel, and if you leave the player within 30 seconds of it twice in a row, the app stops
   changing on this TV; zapping does not count. "Only seamless" is the old behaviour (T-671). Not device tested.

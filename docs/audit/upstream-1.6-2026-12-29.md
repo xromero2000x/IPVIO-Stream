@@ -8,6 +8,8 @@ sound output, portal search, separate profiles. Missing are about 35 commits up 
 
 ## Worth taking over
 
+Done since: UP-01 (T-673, without the change of the QR code), UP-02 (T-675), UP-03 (T-674), UP-08 trailers (T-676).
+
 | ID | Original | State here | Why |
 |---|---|---|---|
 | UP-01 | T-667, T-655: phone pages with a code of 6 digits, requests of other web pages refused, the QR code no longer carries the code | confirmed (GA-07): 4 digits, no check of the origin | a web page opened on a phone or PC at home could send requests to the TV; the code still protects |

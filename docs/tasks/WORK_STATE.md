@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - Four corrections of the original project (T-673 to T-676), branch `claude/vigilant-sagan-xy0u0z`
+
+- T-673 phone code with 6 digits, T-674 side menu on touch boxes, T-675 ESPN address, T-676 trailers off for new installs. 4,980 unit tests, 0 failed, 3 skipped (all four together); debug and bench builds and check scripts clean. Not device tested. Not merged.
+- Open from the comparison: UP-04 to UP-07, UP-09 to UP-11. Next free: T-677, B-994, TESTING T548.
+
 ## UPDATE 2026-12-29 - T-671 trial rule, comparison with version 1.6 of the original, branch `claude/vigilant-sagan-xy0u0z`
 
 - T-671: the first change to 50 Hz ends for a display only after two exits in a row within 30 seconds (before: 60 seconds, at any time). 4,968 unit tests, 0 failed, 3 skipped; builds and check scripts clean. Not device tested, not merged.
