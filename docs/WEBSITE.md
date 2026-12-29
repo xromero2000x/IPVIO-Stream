@@ -93,7 +93,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-665 | page about Live TV, page about slow devices | A weak device opens channels in Full HD at most; 4K is in the menu of the channel (hold OK); "Always the highest" opens 4K again |
 | T-666 | page about playback problems | Stuttering or missing picture of a channel: the app takes a smaller version by itself; the two messages and what to do |
 | T-668 | page about playback problems (code 458) | The new waiting message, what "all connections in use" means, and that the app tries again by itself for about a minute |
-| T-671 | page about playback problems, page about the player settings | "Match frame rate": new value "Automatic" (Live TV at 50 Hz, one short black picture), what to do when the box offers only 60 Hz, "Only seamless" to switch it off |
+| T-671 | page about playback problems, page about the player settings | "Match frame rate": new value "Automatic" (Live TV at 50 Hz, one short black picture when a channel opens, never while watching), what to do when the box offers only 60 Hz, "Only seamless" to switch it off |
 | T-673 | `phone-setup`, `phone-page` | The code on the TV has 6 digits |
 | T-676 | page about the player settings | Trailers are off after a new install; where to switch them on |
 | T-678 | page about playback problems; settings page | Slow line: the app takes a smaller source by itself; the setting "Internet connection"; the message "Data is arriving too slowly" and what to do (cable instead of Wi-Fi, router closer) |

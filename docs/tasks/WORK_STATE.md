@@ -1,3 +1,7 @@
+## UPDATE 2026-12-29 - No black picture while watching (T-679), branch `claude/vigilant-sagan-xy0u0z`
+
+- The change to 50 Hz comes only when a channel opens. Not device tested. Not merged. Next free: T-680, B-996, TESTING T550.
+
 ## UPDATE 2026-12-29 - Slow line (T-678), with T-677 merged into `dev` and `main`
 
 - The app notices by itself that data arrives too slowly and takes a smaller version; setting "Internet connection". 5,001 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; laboratory runs in the task file. Not device tested.

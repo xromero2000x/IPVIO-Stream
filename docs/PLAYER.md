@@ -233,7 +233,7 @@ playback plus the values "Playbacks" and "Player settings" (`diagReportLines`). 
 
 The default (`PlaybackPrefs.fpsAuto`, key `fps_auto`). Films and series: like "Only seamless". Live TV and catch-up: `LiveRate` hands every opened title and the rate found by `FrameRateProbe.onRate`
 to `LiveRateMachine`, which asks for the window's 50 Hz display mode of the current size through `DisplayRate.setMode`. Rules, trial and limits: `LiveRateLogic.kt`; what is known about the display is in
-`ipvio_display` (not in the backup). `DisplayRate.settling()` is true for 6 s after a request; sound rescue and the slow picture check wait that long.
+`ipvio_display` (not in the backup). T-679: a request goes out only in `opened`, never while a channel plays; `rate` only remembers for the next one. `DisplayRate.settling()` is true for 6 s after a request; sound rescue and the slow picture check wait that long.
 
 ### "Always" (T-379f)
 

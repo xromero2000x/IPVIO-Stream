@@ -1,5 +1,7 @@
 # T-671 Live TV at 50 Hz by itself
 
+**Changed by T-679:** the display changes only when a title opens, no longer while a channel plays.
+
 **Goal:** Ordered by the repository owner on 29 Dec 2026 (LT-07, `docs/audit/live-tv-rest-2026-12-29.md`): smooth Live TV on old Xiaomi boxes, old Fire TV sticks and Android TVs, automatic and without a question.
 
 ## Why
