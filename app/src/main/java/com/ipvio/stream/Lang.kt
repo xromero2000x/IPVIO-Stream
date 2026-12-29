@@ -100,6 +100,8 @@ object Lang {
         loadT663Texts()  // T-663: picture too heavy
         loadT671Texts()  // T-671: frame rate, automatic
         loadT669Texts()  // T-669: channel without a broadcast, T-668: no further connection
+        loadT678Texts()  // T-678: slow line
+        loadT677Texts()  // T-677: the picture keeps standing
         loadT666Texts()  // T-666: picture of a channel too heavy, T-670: names of audio tracks
         loadT664Texts()  // T-664: movie without sound
         loadT654Texts()  // T-654: picture without a decoder

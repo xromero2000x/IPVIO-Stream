@@ -60,7 +60,7 @@ abstract class LiveLab : PlayerShotBase() {
         if (n == gapAt) srv!!.gapUntil = t0 + gapMs
         while (System.currentTimeMillis() - t0 < step) { val d = System.currentTimeMillis() - t0 - (android.os.SystemClock.elapsedRealtime() - s0); if (d > 0) org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(d)); Thread.sleep(10) }
         val p = RemoteHub.player as? ExoPlayer ?: return; val c = p.videoDecoderCounters
-        println("SHOT   key $n: state ${p.playbackState}, at ${p.currentPosition} of ${p.bufferedPosition}, error ${p.playerError?.errorCodeName}, video ${p.videoFormat?.width}, pictures ${c?.renderedOutputBufferCount} dropped ${c?.droppedBufferCount}, connections ${srv!!.log.size}, refused ${srv!!.refused}")
+        println("SHOT   key $n: buffer ${LiveTimeshift.buffer} state ${p.playbackState}, at ${p.currentPosition} of ${p.bufferedPosition}, error ${p.playerError?.errorCodeName}, video ${p.videoFormat?.width}, pictures ${c?.renderedOutputBufferCount} dropped ${c?.droppedBufferCount}, connections ${srv!!.log.size}, refused ${srv!!.refused}")
     }
     protected fun go(name: String, s: LiveServer, mode: String, keys: List<Int>, learned: Int = 0, gap: Int = -1, gapFor: Long = 0, two: Boolean = true, sound: Boolean = false) {
         codec("test.avc.decoder", MediaFormat.createVideoFormat("video/avc", 1920, 1080), MediaCodecInfo.CodecProfileLevel.AVCProfileHigh); codec("test.aac.decoder", MediaFormat.createAudioFormat("audio/mp4a-latm", 48000, 2), MediaCodecInfo.CodecProfileLevel.AACObjectLC)
@@ -72,7 +72,7 @@ abstract class LiveLab : PlayerShotBase() {
         parts(false, Part(name, keys) {
             androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { (RemoteHub.player as? ExoPlayer)?.let { it.setVideoSurface(surface); if (!sound) it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true).build(); return@LaunchedEffect }; kotlinx.coroutines.delay(50) } }
             PlayerScreen(PlayReq(list[0].title, list[0].url, list[0].id, true, 0L), list, list) {} })
-        println("SHOT $name: buffer level ${AppSettings.bufferLearned}, tier ${Mem.tier(app)}, guide questions ${s.guide.get()}, stream connections ${s.log}")
+        println("SHOT $name: line ${PlaybackPrefs.lineMemory}, limit ${PlaybackPrefs.lineLimit}"); println("SHOT $name: buffer level ${AppSettings.bufferLearned}, tier ${Mem.tier(app)}, guide questions ${s.guide.get()}, stream connections ${s.log}")
         println("SHOT $name: broken ${list.filter { DeadLinks.isDead(it.url) }.map { it.id }}")
         Diag.history.takeLast(12).forEach { println("SHOT $name diagnostics: ${it.second}") }
     }
@@ -148,3 +148,20 @@ abstract class LiveLab50 : LiveLab() {
 class LiveLab50FirstTest : LiveLab50() { @Test fun shot() = tvGo("ll17", follows = true, known = false, keys = 8) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class, SeamlessOnly::class])
 class LiveLab50DeafTest : LiveLab50() { @Test fun shot() = tvGo("ll18", follows = false, known = true, keys = 4) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class FreezeLiveTwoTest : LiveLab() { @Test fun shot() = go("fz0", LiveServer(f("big-join.ts"), small = f("good-join.ts")), "freeze", w(13)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class FreezeLiveOneTest : LiveLab() { @Test fun shot() = go("fz1", LiveServer(f("big-join.ts")), "freeze", w(13), two = false, sound = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class FreezeLiveCureTest : LiveLab() { @Test fun shot() = go("fz4", LiveServer(f("big-join.ts")), "freeze1", w(9), two = false) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class FreezeLiveBufferTest : LiveLab() { @Test fun shot() { LiveSettings.init(org.robolectric.RuntimeEnvironment.getApplication()); LiveSettings.setTimeshift(org.robolectric.RuntimeEnvironment.getApplication(), true); go("fz6", LiveServer(f("big-join.ts")), "freeze1", w(9), two = false) } }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class LineLiveSlowTest : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("lnSlow", LiveServer(f("good-join.ts"), burst = 6.0, speed = 0.9, small = f("good-join.ts")), "", w(16)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class LineLiveFineTest : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("lnFine", LiveServer(f("good-join.ts"), burst = 5.0, speed = 1.08, small = f("good-join.ts")), "", w(16)) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class LineLiveOneTest : LiveLab() { init { step = 4_000 }; @Test fun shot() = go("lnOne", LiveServer(f("good-join.ts"), burst = 6.0, speed = 0.9), "", w(16), two = false) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV1, shadows = [WeakCodec::class])
+class LineLiveBufferTest : LiveLab() { init { step = 4_000 }; @Test fun shot() { val app = org.robolectric.RuntimeEnvironment.getApplication(); LiveSettings.init(app); LiveSettings.setTimeshift(app, true); go("lnb", LiveServer(f("good-join.ts"), burst = 6.0, speed = 0.9, small = f("good-join.ts")), "", w(16)) } }

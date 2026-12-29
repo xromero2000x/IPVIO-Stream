@@ -73,4 +73,5 @@ the defaults keep the behaviour of earlier versions, and resetting the player se
 | Live preview on the home screen | on, off | on | `home_preview` |
 | Sound output (T-379c, under Source & quality) | Automatic, Always decode in the app (prefers the FFmpeg decoder, no passthrough; from the next channel) | Automatic | `sound_mode` |
 | Match frame rate (T-379f) | Off, Only seamless (the old switch, `auto_fps` in `ipvio_settings`), Always (short black picture; new key `fps_always`, counts only with matching on) | Only seamless | `auto_fps`, `fps_always` |
+| Internet connection (T-678, under Source & quality) | Automatic (watches the reserve while playing, learns a limit), Slow (ADSL) (at most HD, no live preview or automatic trailers, small pictures), Fast (fiber) (no adjustment). Any choice forgets what was learned | Automatic | `line`; learned: `line_cap`, `line_until`, `line_pause`, `line_tried`, `line_seen_day`, `line_seen_rank`, `line_seen_key` |
 | Live TV: other quality on stutter (shown while "Switch source on trouble" is on) | on, off | off | `live_fallback` |

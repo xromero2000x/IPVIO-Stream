@@ -59,6 +59,7 @@ class SettingsResetCoverageTest {
         "BrowsePrefs.set" to "BrowsePrefs.set(", "CatPrefs.set" to "CatPrefs.set(", "SidebarPrefs.set" to "SidebarPrefs.set(",
         "DualPrefs.set" to "DualPrefs.set(", "DeadLinks.setHide" to "DeadLinks.setHide(",
         "PlaybackPrefs.setQuality" to "PlaybackPrefs.setQuality(", "PlaybackPrefs.setFallback" to "PlaybackPrefs.setFallback(",
+        "PlaybackPrefs.setLine" to "PlaybackPrefs.setLine(",
         "PlaybackPrefs.setProbe" to "PlaybackPrefs.setProbe(", "PlaybackPrefs.setTunneling" to "PlaybackPrefs.setTunneling(",
         "PlaybackPrefs.setRetryLevel" to "PlaybackPrefs.setRetryLevel(", "PlaybackPrefs.setLiveFallback" to "PlaybackPrefs.setLiveFallback(",
         "PlaybackPrefs.setSoundMode" to "PlaybackPrefs.setSoundMode(", "PlaybackPrefs.setFpsAlways" to "PlaybackPrefs.setFpsAlways(", "PlaybackPrefs.setFpsAuto" to "PlaybackPrefs.setFpsAuto(",

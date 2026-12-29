@@ -67,13 +67,14 @@ object SoftAudio {
 
     internal fun output(sink: AudioSink, rescue: SoundRescue = SoundRescue.app): AudioSink = NoPassthroughSink(sink, rescue)
 
-    fun factory(ctx: Context): DefaultRenderersFactory {
+    /** [video] = the decoders to choose from; the main player gives its own ([VideoDecoderSwitch], T-677). */
+    fun factory(ctx: Context, video: MediaCodecSelector = MediaCodecSelector.DEFAULT): DefaultRenderersFactory {
         AudioLevel.init(ctx)
         PlaybackPrefs.init(ctx)
         val mode = PlaybackPrefs.soundMode   // T-379c: Automatic = as before
         SoundRescue.app.always = SoundModeLogic.blockPassthrough(mode)
         return LevelledRenderersFactory(ctx)
-            .setMediaCodecSelector(deviceDecoders(MediaCodecSelector.DEFAULT))   // T-655
+            .setMediaCodecSelector(deviceDecoders(video))   // T-655
             .setExtensionRendererMode(
                 when (SoundModeLogic.extension(mode, available(ctx))) {
                     SoundModeLogic.Ext.OFF -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF

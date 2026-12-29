@@ -1988,7 +1988,7 @@ _Switched off by T-637 (B-958); applies only while `AppUpdate.ENABLED` is true._
 ### B-225 Settings > Player: "Live preview on the home screen" (T-222, F8)
 
 - Expected: Settings > Player > "Network and frame rate" has the switch "Live preview on the home screen", on by default. On: as B-042 (a highlighted channel plays muted in the big preview after 1.5 s). Off: the big preview shows only the last still picture (B-043) or the logo; no second connection is opened. The TV guide preview has its own switch and is not affected. Stored in `ipvio_playback`, key `home_preview`; the player reset turns it on again.
-- Marker: `liveOn = full && !hidden && PlaybackPrefs.homePreview, calmFade = calm` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `liveOn = full && !hidden && PlaybackPrefs.homePreview && !PlaybackPrefs.lineSlow, calmFade = calm` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Marker: `ToggleRow("Live-Vorschau auf der Startseite"` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Test steps (**not device tested**, TV and Fire TV): 1. Default: Home, rest on a Live TV card: the muted preview plays. 2. Turn the switch off, back to Home, rest on the card: still picture or logo only, no video. 3. TV guide preview (if on in Live TV settings): still works. 4. Turn it on again: the preview returns.
 - Status: not device tested. No JVM test (one condition in a Composable).
@@ -3576,7 +3576,7 @@ _Since T-650 only after `adb shell setprop log.tag.StartPerf D` (B-972)._
 - Marker: `fun buildMainPlayer(ctx: Context): BuiltPlayer` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `class BuiltPlayer(` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `NonIdrHlsMediaSourceFactory(` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
-- Marker: `PlayerSync.wrap(SoftAudio.factory(ctx))` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `PlayerSync.wrap(SoftAudio.factory(ctx, videoDecoders))` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `val built = remember { PlayerHandover.obtain(ctx, req) }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**): see `docs/tasks/T-342b-timing-and-player-build.md`, "Test steps" (part B).
 - Status: not device tested. Pure move; CI compiles it. Since b3/b4 `buildMainPlayer` also stores the fresh track selection and a settings signature in `BuiltPlayer` and `PlayerScreen` gets its player from `PlayerHandover.obtain` (B-394, B-395); the build itself is unchanged.
@@ -6836,7 +6836,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
   output" on Automatic): the sound changes at once and "Always decode in the app" is switched on in the settings.
 - Marker: `if (soundRescue(e, liveNow, readyBefore)) return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `onSilent = remember(tracksVer, PlaybackPrefs.soundMode)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `setMediaCodecSelector(deviceDecoders(MediaCodecSelector.DEFAULT))` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `setMediaCodecSelector(deviceDecoders(video))` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
 - Marker: `override fun supportsFormat(format: Format): Boolean = !blocked(format)` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
 - Marker: `SoundRescue.app.set(SoundModeLogic.blockPassthrough(v))` in `app/src/main/java/com/ipvio/stream/Playback.kt`
 - Test steps (**not device tested**, Fire TV): 1. A movie with AC-3 5.1 and one with DTS: sound; with a receiver still Dolby or DTS. 2. Switch the receiver off and on during the movie: sound returns, still Dolby. 3. A movie that used to end because of its sound goes on with the notice. 4. Audio menu > "No sound? Decode in the app":
@@ -6959,3 +6959,26 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `it == TrailerDefaultLogic.DONE_KEY` in `app/src/main/java/com/ipvio/stream/General.kt`
 - Test steps (**not device tested**): 1. New install with a TMDB key: a movie page stays still, "Trailer" plays. 2. Switch both on, close the app, open it: still on. 3. Update over an older version: trailers play as before. 4. "Reset all": both off, also after another start.
 - Status: **not device tested**. JVM `TrailerDefaultLogicTest`, `ResetKeepsDefaultMarkersSourceTest`, `StyleLogicTest`.
+
+### B-995 Slow line: a smaller version by itself (T-678)
+
+- Expected: "Internet connection" on Automatic, "Switch automatically on problems" on. 1. A channel, movie or episode whose data keeps arriving slower than it is played goes on in the next smaller version, movies at the same place, with "Data is arriving too slowly – switching to HD". Without a smaller version the message comes once per title. 2. After a second title on the same or the next day, other titles and the channels in the list open in that size at once, also with Up and Down in the player. 3. The next day the next larger size is tried; if it fails, after 2, 4 and then 8 days. A movie that loads much faster than it plays lifts the limit for the next title.
+  Never: against a source picked by hand in the player, with "Always the highest" as the limit for other titles, for catch-up, radio, files on the device, two pictures. A gap in the line does not count. While the playlist or the guide loads or something records, nothing is learned. "Slow (ADSL)": at most HD from the start. "Fast (fiber)": as before T-678. With a limit of HD or SD: no live preview and no trailer by itself on Home and on the detail page, smaller TMDB pictures.
+- Marker: `ReserveWatch.Verdict.STEADY -> lineTooSlow(true)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `reserve.opened(); PlaybackPrefs.lineDay(ctx)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (zapSrc === rows) zapSrc = fit` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `return LineLogic.liveCap(quality, deviceLiveLimit(c), lineLimit)` in `app/src/main/java/com/ipvio/stream/Playback.kt`
+- Marker: `SelectRow("Internetverbindung"` in `app/src/main/java/com/ipvio/stream/SettingsExtra.kt`
+- Test steps (**not device tested**, an old Xiaomi box and an old Fire TV stick): 1. Good line, a channel for an hour and a film: no change of version; Settings > Diagnostics shows no line "Line: data arrives slower". 2. Slow line (a phone as a hotspot far away, or a limit in the router of 4 Mbit/s): a Full HD channel that also exists in HD changes by itself after about half a minute; so does a second one; the third opens in HD at once. 3. Settings > Player > Source & quality: the learned line shows; "Reset" removes it. 4. "Slow (ADSL)": channels open in HD, the Home preview is off. 5. "Fast (fiber)": nothing changes by itself. 6. Pick Full HD by hand in the player on the slow line: it stays.
+- Status: **not device tested**. JVM `LineLogicTest`; `docs/testing/LiveLab.kt.txt` (tests `LineLive*`).
+
+### B-994 The picture stands while the sound goes on: opened anew (T-677)
+
+- Expected (Live TV, catch-up, movies, episodes): 1. The picture was moving, then nothing new comes for about 8 to 10 seconds while the sound goes on: the stream is opened anew at the same place, only the loading sign shows. 2. Again within ten minutes: a smaller version ("Switch automatically on problems" on), else opened anew, with the software decoder of the device where it can follow (H.264; weak device up to 1280x720, others up to Full HD). 3. A third time: "The picture keeps freezing on this device. Another source or a restart of the device may help."; nothing more is done for this address.
+  Another title starts with the usual decoder and without a count. A single hang no longer counts as "too heavy". A file that cannot jump gets the message at once. The live buffer keeps its connection and its place; without it the old connection ends before the new one starts. Not looked at: a pause, loading, the background, a screen that is off, the Home preview, tunneled playback, two pictures at once in Live TV, a channel with a still.
+- Marker: `if (!frozenPicture.look(now, player.currentPosition,` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `h.postDelayed(frozenTick, FrozenPictureLogic.LOOK_MS)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (built.videoDecoders.opens(cur.url)) player.stop()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `!stands && pictures` in `app/src/main/java/com/ipvio/stream/NoPictureLogic.kt`
+- Test steps (**not device tested**, an old Xiaomi box and an old Fire TV stick): 1. A channel for an hour: no loading sign without a reason; Settings > Diagnostics shows no "Picture: stands" line. 2. A channel or a film whose picture is known to freeze: it comes back by itself after about 10 to 15 seconds. 3. A radio channel with a still for two minutes, a pause of a minute, the screen off and on: nothing happens. 4. Zap through ten channels, next episode: as before. 5. With rewind on, go back two minutes and watch: as before.
+- Status: **not device tested**. JVM `FrozenPictureLogicTest`, `NoPictureLogicTest`; `docs/testing/LiveLab.kt.txt`, `docs/testing/PictureLab.kt.txt` (tests `Freeze*`).

@@ -96,6 +96,8 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-671 | page about playback problems, page about the player settings | "Match frame rate": new value "Automatic" (Live TV at 50 Hz, one short black picture), what to do when the box offers only 60 Hz, "Only seamless" to switch it off |
 | T-673 | `phone-setup`, `phone-page` | The code on the TV has 6 digits |
 | T-676 | page about the player settings | Trailers are off after a new install; where to switch them on |
+| T-678 | page about playback problems; settings page | Slow line: the app takes a smaller source by itself; the setting "Internet connection"; the message "Data is arriving too slowly" and what to do (cable instead of Wi-Fi, router closer) |
+| T-677 | page about playback problems | Picture freezes, sound goes on: the app opens the stream anew by itself; the new message and what to do |
 | T-669 | page about playback problems | New message "This channel is not sending anything at the moment": event channels, the app looks again for about 4 minutes |
 | T-667 | none | Nothing to operate |
 
