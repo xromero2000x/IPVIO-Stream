@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - Audit of the rest of Live TV, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/live-tv-rest-2026-12-29.md`: LT-07 (frame rate), LT-12 (guide identifiers), LT-13 (interlaced, teletext). No code changed, nothing approved. Proposals: T-671 frame rate "Always" (recommended), T-672 report lines for interlaced and teletext; LT-12 stays as it is.
+  Next free: T-673, B-989, TESTING T543.
+
 ## UPDATE 2026-12-29 - T-667, T-668, T-669 Live TV connections, branch `claude/vigilant-sagan-xy0u0z`
 
 - A channel keeps what arrives after a gap (T-667), calm pauses with a connection limit and calm zapping (T-668), message for channels that send nothing and HLS lists without an ending (T-669). 4,945 unit tests, 0 failed, 3 skipped; debug and bench builds green; all check scripts clean.
