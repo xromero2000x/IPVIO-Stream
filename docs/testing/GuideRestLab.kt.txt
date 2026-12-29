@@ -1,0 +1,54 @@
+// Laboratory for T-689: the real guide load with a slow server on this computer; a title opens during the download.
+// Copy as GuideRestLab.kt into <SHOT_DIR>/extra and run '*GuideRestLab*'.
+package com.ipvio.stream
+
+import java.net.*
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+import org.junit.Assert.*
+import org.junit.Test
+import org.robolectric.RuntimeEnvironment
+
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [36])
+class GuideRestLab {
+    private val open = AtomicInteger(); private val asked = AtomicInteger(); @Volatile private var slow = 40L
+    private val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+    private val body = buildString {
+        val f = java.text.SimpleDateFormat("yyyyMMddHHmmss Z", java.util.Locale.US); val now = System.currentTimeMillis()
+        append("<tv>"); for (c in 1..100) append("<channel id=\"c$c\"><display-name>Channel $c</display-name></channel>")
+        for (c in 1..100) for (h in 0..30) append("<programme channel=\"c$c\" start=\"${f.format(now + h * 3_600_000L)}\" stop=\"${f.format(now + (h + 1) * 3_600_000L)}\"><title>Show $h</title><desc>${"text ".repeat(60)}</desc></programme>")
+        append("</tv>")
+    }.toByteArray()
+    init { thread(isDaemon = true) { while (true) { val s = ss.accept(); thread(isDaemon = true) { runCatching {
+        val r = s.getInputStream().bufferedReader(); while (r.readLine()?.isNotEmpty() == true) {}
+        open.incrementAndGet(); asked.incrementAndGet()
+        try { val o = s.getOutputStream(); o.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
+            var i = 0; while (i < body.size) { val k = minOf(8_192, body.size - i); o.write(body, i, k); o.flush(); i += k; Thread.sleep(slow) } } finally { open.decrementAndGet(); s.close() }
+    } } } } }
+    private val c get() = RuntimeEnvironment.getApplication()
+    private val url get() = "http://127.0.0.1:${ss.localPort}/xmltv"
+    private val items = (1..100).map { Item("i$it", Kind.LIVE, "Channel $it", null, "http://127.0.0.1/$it", null, "Live", tvgId = "c$it") }
+    /** The clock of the environment stands still, so the pause without keys is over from the start (no key was pressed). */
+    private fun until(ms: Long, what: () -> Boolean): Boolean { val e = System.currentTimeMillis() + ms; while (!what()) { if (System.currentTimeMillis() > e) return false; org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(10) }; return true }
+
+    @Test fun rest() {
+        Reminders.foreground = true; AppNav.playing = false; RemoteHub.nowLive = false
+        Xmltv.start(c, listOf(url), items); assertTrue("download", until(10_000) { open.get() == 1 })
+        val t0 = System.currentTimeMillis(); AppNav.playing = true
+        assertTrue("the film ends the download", until(3_000) { open.get() == 0 }); println("SHOT provider free after ${System.currentTimeMillis() - t0} ms")
+        assertFalse("nothing is asked while the film plays", until(3_000) { asked.get() > 1 })
+        AppNav.playing = false; slow = 0
+        assertTrue("whole guide after the film", until(15_000) { Xmltv.channelCount == 100 && !Xmltv.busy }); assertEquals(2, asked.get())
+        println("SHOT ${Xmltv.status}; ${Diag.history.map { it.second }.filter { "rested" in it }}")
+        // A channel with a guide: a reload nobody waits for rests too; the viewer's own reload does not
+        AppNav.playing = true; RemoteHub.nowLive = true
+        Xmltv.start(c, listOf(url), items.drop(1)); assertFalse("channel with a guide", until(2_000) { asked.get() > 2 })
+        Xmltv.start(c, listOf(url), items, force = true); assertTrue("reload by hand", until(10_000) { asked.get() == 3 && !Xmltv.busy }); assertEquals(100, Xmltv.channelCount)
+        // Without a guide a channel does not hold it back; a stop during a rest ends it at once
+        Xmltv.release(); java.io.File(c.cacheDir, EpgCacheLogic.FILE).delete()
+        Xmltv.start(c, listOf(url), items); assertTrue("channel without a guide", until(10_000) { Xmltv.channelCount == 100 && !Xmltv.busy })
+        RemoteHub.nowLive = false; Xmltv.release(); java.io.File(c.cacheDir, EpgCacheLogic.FILE).delete(); val n = asked.get()
+        Xmltv.start(c, listOf(url), items); assertFalse(until(1_000) { asked.get() > n }); assertTrue(Xmltv.busy); Xmltv.release(); assertTrue(until(1_000) { !Xmltv.busy })
+        AppNav.playing = false; assertFalse("stopped for good", until(1_500) { asked.get() > n })
+    }
+}

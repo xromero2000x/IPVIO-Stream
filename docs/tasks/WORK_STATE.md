@@ -1,3 +1,8 @@
+## UPDATE 2026-12-29 - A movie that stutters at the start (T-689, T-690), branch `claude/vigilant-sagan-xy0u0z`
+
+- Report: Xiaomi TV A 43 (2025), movie in H.264 with 5.1 sound. The TV guide rests while a title plays; a stuttering movie is opened anew once. The cause is likely, not proven on the device. 5,033 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; laboratories `GuideRestLab` and `PictureLab` (`Uneven*`) as expected. Not device tested. Not merged.
+- Next free: T-691, B-1004, TESTING T557.
+
 ## UPDATE 2026-12-29 - Titles in the search of Movies and Series (T-687), branch `claude/vigilant-sagan-xy0u0z`
 
 - The bar on the category page finds titles too; the search is kept on the way back; the ring of a text field no longer stays. 5,023 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; `docs/testing/TitleFindLab.kt.txt` 4 of 4 (SQLite look-up, list, series, tiles). Not device tested.

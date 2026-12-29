@@ -24,7 +24,7 @@ import org.robolectric.shadows.ShadowMediaCodecList
 /** Full HD fails in the way [mode] says; every other size works. */
 @Implements(android.media.MediaCodec::class)
 class WeakCodec : ShadowMediaCodec() {
-    companion object { @Volatile var mode = ""; @Volatile var made = 0 }
+    companion object { @Volatile var mode = ""; @Volatile var made = 0; @Volatile var hard = false }
     private var fed = 0; private var nth = 0
     @RealObject private lateinit var real: android.media.MediaCodec
     private var big = false
@@ -37,6 +37,7 @@ class WeakCodec : ShadowMediaCodec() {
         if (big && mode == "hang") return
         if (big && (mode == "freeze" || mode == "freeze1" && nth == 1) && ++fed > 300) return   // works for a while, then nothing comes out any more
         if (big && mode == "slow") Thread.sleep(250)
+        if (big && (mode == "uneven" || mode == "uneven1" && nth == 1)) Thread.sleep(if (hard) 60 else 46)   // T-690: too late, but far from stills
         runCatching { super.native_queueInputBuffer(i, off, size, t, flags) }.onFailure { println("SHOT codec: $it"); throw it }
     }
 }
@@ -110,3 +111,12 @@ class FreezeMovieOneTest : PictureLab() { @Test fun shot() = go("fz3", "heavy.mp
 class FreezeMovieCureTest : PictureLab() { @Test fun shot() = go("fz5", "heavy.mp4", "freeze1", false, List(11) { W }, quiet = true) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
 /* line.mp4: 180 s, 1920x1080, 25 pictures a second, H.264 with 4 Mbit/s constant, AC-3 5.1, moov first */ class LineMovieSlowTest : PictureLab() { init { lineRate = 75_000 }; @Test fun shot() = go("lnm", "line.mp4", "", true, List(15) { W }, quiet = true) }
+/* T-690: the picture stutters while the time goes on: cured by the new decoder, or not */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class UnevenCureTest : PictureLab() { @Test fun shot() = go("un1", "heavy.mp4", "uneven1", false, List(8) { W }, quiet = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class UnevenStaysTest : PictureLab() { @Test fun shot() = go("un2", "heavy.mp4", "uneven", true, List(10) { W }, quiet = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class UnevenHardCureTest : PictureLab() { @Test fun shot() { WeakCodec.hard = true; go("un3", "heavy.mp4", "uneven1", true, List(7) { W }, quiet = true) } }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class UnevenHardStaysTest : PictureLab() { @Test fun shot() { WeakCodec.hard = true; go("un4", "heavy.mp4", "uneven", true, List(12) { W }, quiet = true) } }

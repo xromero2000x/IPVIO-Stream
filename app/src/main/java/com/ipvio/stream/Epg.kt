@@ -256,6 +256,13 @@ object Xmltv {
             val sig = EpgCacheLogic.channelSig(chans) * 31 + EpgOverrideLogic.sig(man)
             val file = java.io.File(app.cacheDir, EpgCacheLogic.FILE)
             val inMemory = memKey == uk && progs.isNotEmpty()
+            // T-689: reading a guide is the heaviest work after the start; it rests while a title plays, except when the viewer asked for it
+            val asked = java.util.concurrent.atomic.AtomicReference<Call?>()
+            val rest = RefreshRest(
+                playerOpen = { RefreshRest.guideRests(RefreshRest.playerOpen(AppNav.playing, Reminders.foreground), RemoteHub.nowLive, progs.isNotEmpty(), System.currentTimeMillis() - memAt) },
+                ended = { run?.isActive == false }, stopRequests = { asked.get()?.cancel() }, onRest = {}, scope = this
+            )
+            rest.begin(quiet = !force)
             val head = when {
                 force -> null
                 inMemory -> Triple(memKey, memSig, memAt)
@@ -290,6 +297,7 @@ object Xmltv {
                         tries++
                         kotlinx.coroutines.delay(wait)
                         Calm.await()
+                        rest.pause()   // T-689
                         val g2 = memGate()
                         val d2 = runCatching { file.inputStream().buffered(1 shl 16).use { EpgCacheLogic.read(it) { g2.tight(0.70) } } }.getOrNull() ?: break
                         if (!isActive || d2.urlsKey != uk) break
@@ -334,9 +342,14 @@ object Xmltv {
                 val part = HashMap<String, MutableList<EpgEntry>>()
                 var full = false
                 try {
-                    val call = client.newCall(Request.Builder().url(u).build())
-                    load.blocking(run, { call.cancel() }) {
-                        parse(call, wanted, part, map, past, chans, red, bi, weak, allIcons, dir, EpgOverrideLogic.hostOf(u)) { run?.isActive != false }
+                    rest.requests(again = true) {   // T-689: ended by the player: this file is loaded again after it
+                        if (rest.rests > 0 && !force) Calm.await()
+                        part.clear()
+                        val call = client.newCall(Request.Builder().url(u).build())
+                        asked.set(call)
+                        load.blocking(run, { call.cancel() }) {
+                            parse(call, wanted, part, map, past, chans, red, bi, weak, allIcons, dir, EpgOverrideLogic.hostOf(u)) { run?.isActive != false && !rest.stopped }
+                        }
                     }
                 } catch (e: Exception) {
                     err = if (e is PlaylistError) e.message else e.javaClass.simpleName
@@ -348,6 +361,7 @@ object Xmltv {
                 for ((k, v) in part) map[k] = EpgMergeLogic.fill(map[k], EpgMergeLogic.tidy(v))
                 if (full) break
             }
+            RefreshRest.line(rest.rests, rest.restedMs, "Guide")?.let { Diag.note(it) }
             // T-108 (F47): freed while downloading ([release], a database-mode reload needs the memory): the download is dropped
             // instead of being put on screen and stored (the parse stops at its next check); the guide starts again after the load
             if (!isActive) return@launch

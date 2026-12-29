@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- TV guide: it is no longer loaded while a movie or an episode plays, nor beside a channel that already has a guide. It is loaded after the player closes (T-689). Not device tested.
+- Movies and episodes: when many pictures are dropped while the sound goes on, the title is opened anew once at the same place (T-690). Not device tested.
 - Movies and Series: the search bar on the category page now finds titles too, not only categories. From two letters on, "Movies found" and "Series found" stand at the top with their posters, best hit first. The search is still open when you come back from a title (T-687). Not device tested.
 - Text fields: the white ring no longer stays on a field after the cursor has left it with Up or Down (T-687). Not device tested.
 - A list that arrives much shorter than the last one (more than half of the channels, movies or series missing) no longer replaces your titles: the previous list stays and the app says so. When the provider really has less, it is taken after a day, or at once with "Reload playlist from scratch" (T-683). Not device tested.

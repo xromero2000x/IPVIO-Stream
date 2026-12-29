@@ -6719,7 +6719,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 
 ### B-971 The playlist refresh rests while a title plays (T-649)
 
-- Expected: a refresh nobody waits for (start, coming back to the app, hourly job with the app open) gives way to the player. While it downloads, its connections end within about a second; after the player closes the download starts again, or goes on where the server allows it. While it reads or writes the database, it waits at its next step and goes on afterwards. Until the end the list from before stays. An action of the viewer (reload, playlist from the phone, language) ends a resting refresh and runs at once. With the app in the background (Home key) the refresh goes on. A paused movie may let the screen sleep although a refresh rests. A load the viewer starts is never held back. The TV guide is a job of its own and does not rest.
+- Expected: a refresh nobody waits for (start, coming back to the app, hourly job with the app open) gives way to the player. While it downloads, its connections end within about a second; after the player closes the download starts again, or goes on where the server allows it. While it reads or writes the database, it waits at its next step and goes on afterwards. Until the end the list from before stays. An action of the viewer (reload, playlist from the phone, language) ends a resting refresh and runs at once. With the app in the background (Home key) the refresh goes on. A paused movie may let the screen sleep although a refresh rests. A load the viewer starts is never held back. The TV guide is a job of its own, see B-1002.
 - Marker: `private val rest = RefreshRest(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
 - Marker: `= rest.requests { downloadTries(c, u) }` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
 - Marker: `rest.step()   // T-649: a title plays` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
@@ -6846,7 +6846,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 ### B-982 Help when the picture is too heavy (T-663)
 
 - Expected (movies and episodes; the automatic changes only with "Switch automatically on problems" on): 1. The film is loaded, but no picture comes for about 10 seconds: another version in the same language at the same place; without one the title is opened anew once, then "This device cannot show the picture of this title" with its buttons.
-  "Play sound only" goes on without the picture. 2. The sound runs, but only stills are shown for about 15 seconds: a smaller version, once per title, never a larger one; without one the notice "The picture of this title is too heavy for this device". 3. The next episode, or the same title again, takes the smaller version at once until the
+  "Play sound only" goes on without the picture. 2. The sound runs, but only stills are shown for about 15 seconds (up to Full HD after one new start of the title, B-1003): a smaller version, once per title, never a larger one; without one the notice "The picture of this title is too heavy for this device". 3. The next episode, or the same title again, takes the smaller version at once until the
   app is closed. 4. A 10-bit picture the decoder does not name: another version of at most the same size, else it plays with a notice, once per series. A version the viewer took in the player menu is never left by itself, except when nothing is shown: then it is opened anew once and the message comes. Loading, jumps, a pause and
   a screen that is off do not count. Catch-up is as before; Live TV: B-984.
 - Marker: `val slow = slowPicture.look(ticks, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
@@ -7039,3 +7039,21 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `val f = onBox || onText` in `app/src/main/java/com/ipvio/stream/Ui.kt`
 - Test steps (**not device tested**, a weak box and a TV): 1. Movies: OK on the bar, type a part of a title, "Done": the cursor is on "Movies found", its posters beside it. 2. Right, open a movie, Back: the same poster has the cursor, the text is still there. 3. Back, Back: the usual categories. 4. A name with a missing accent and one with a wrong letter. 5. Series the same. 6. A category name: it stands below the two rows. 7. Type quickly on the weakest box: the keyboard does not stall.
 - Status: **not device tested**. JVM `FoundLogicTest`; `docs/testing/TitleFindLab.kt.txt`.
+
+### B-1002 The TV guide is not loaded while a title plays (T-689)
+
+- Expected: opening a movie or an episode ends a running guide download within about a second; it starts again after the player closed. Beside a channel the same, as long as a guide not older than 24 hours is shown; without a guide it is loaded while the channel plays. "Reload" in the settings works at once. The guide shown before stays. With the app in the background it goes on.
+- Marker: `RefreshRest.guideRests(RefreshRest.playerOpen(AppNav.playing, Reminders.foreground), RemoteHub.nowLive` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `rest.requests(again = true) {   // T-689` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `rest.begin(quiet = !force)` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Test steps (**not device tested**, Xiaomi TV A 43): 1. Close the app, open it, start a movie with 5.1 sound at once and watch 5 minutes: no stutter. 2. Close the movie, wait a minute, open Live TV: the programmes are there; Settings > Diagnostics shows "Guide: rested" when a download was due. 3. A new installation: open a channel at once: the guide appears after a while.
+- Status: **not device tested**. JVM `RefreshRestTest`; `docs/testing/GuideRestLab.kt.txt`.
+
+### B-1003 A stuttering movie is opened anew once (T-690)
+
+- Expected (movies and episodes): the sound goes on, but at least a fifth of the pictures is dropped for about 12 seconds: the title is opened anew at the same place, only the loading sign shows. Once per title; when it does not help, B-982 goes on. After two titles in vain nothing more is tried until the app is closed. Not: Live TV, catch-up, a pause, loading, a jump, another speed, while keys are pressed, a file that cannot jump.
+- Marker: `val stutter = unevenPicture.look(now, player.currentPosition,` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (stutter == UnevenPicture.Verdict.RESTART) { restartPicture(); return }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `unevenPicture.opened(titleKey)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Xiaomi TV A 43, an old Xiaomi box, an old Fire TV stick): 1. A movie that stutters at the start: after 12 to 20 seconds a short loading sign, then it runs on at the same place. 2. Ten normal movies and episodes, jumps, pauses: no loading sign without a reason; Settings > Diagnostics shows no "many pictures dropped". 3. Two hours of one movie: nothing happens.
+- Status: **not device tested**. JVM `UnevenPictureLogicTest`; `docs/testing/PictureLab.kt.txt` (tests `Uneven*`).

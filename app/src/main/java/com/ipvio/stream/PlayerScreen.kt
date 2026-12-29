@@ -221,6 +221,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val slowPicture = remember { SlowPicture() }
     val latePictures = remember { LatePictures() }   // T-666
     val frozenPicture = remember { FrozenPicture() }   // T-677
+    val unevenPicture = remember { UnevenPicture() }   // T-690
     val reserve = remember { ReserveWatch() }   // T-678
     val lineTold = remember { HashSet<String>() }
     /** T-663: no first picture although the film is loaded; titles opened anew because of it; the title is held (0) or plays without its picture (1) for that reason. */
@@ -1196,7 +1197,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
     /** T-677: a new decoder at the same place. The live buffer keeps its connection; otherwise the old one ends before the new one starts. */
     fun restartPicture() {
-        frozenPicture.restarted(); slowPicture.reset(); hungPicture.reset()
+        frozenPicture.restarted(); slowPicture.reset(); hungPicture.reset(); unevenPicture.reset()
         signBegins(loadSign.wait)
         player.stop()
         if (cur.live && cur.archive == null && LiveTimeshift.buffer != PortalRetryLogic.Buffer.NONE) LiveTimeshift.seekBy(player, 0L)
@@ -1211,6 +1212,14 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         val watched = player.isPlaying && foreground && !tunneled && !opening[0] && !renewal.running && noPicture == null && cur.url !in pictureTold &&
             (!cur.live || second == null) && !PlayerHandover.isPreviewing(player) && !DisplayRate.settling() && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
         val now = android.os.SystemClock.elapsedRealtime()
+        // T-690: a movie or an episode stutters although the sound goes on: opened anew once. Not while the viewer uses the keys
+        val stutter = unevenPicture.look(now, player.currentPosition, c?.renderedOutputBufferCount ?: 0, c?.droppedBufferCount ?: 0,
+            watched && c != null && !cur.live && cur.archive == null && player.playbackParameters.speed == 1f && player.isCurrentMediaItemSeekable && Calm.isCalm(CalmLogic.QUIET_MS),
+            large = (player.videoFormat?.width ?: 0) > 1920 || (player.videoFormat?.height ?: 0) > 1088)
+        if (stutter != UnevenPicture.Verdict.NONE) {
+            Diag.note(UnevenPicture.line(stutter))
+            if (stutter == UnevenPicture.Verdict.RESTART) { restartPicture(); return }
+        }
         if (!frozenPicture.look(now, player.currentPosition, c?.let { it.renderedOutputBufferCount + it.skippedOutputBufferCount + it.droppedBufferCount } ?: -1, watched)) return
         val n = frozenPicture.count(now)
         val f = player.videoFormat
@@ -1637,6 +1646,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         player.addListener(liveCopy)
         applyTrackPrefs()
         h.postDelayed(tick, 5000)
+        RemoteHub.nowLive = cur.live   // T-689: before the background work looks at it
         AppNav.playing = true
         RemoteHub.player = player
         onDispose {
@@ -1778,7 +1788,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     LaunchedEffect(cur.url, openTick) {
         noPicture = null; noSound = null; slowPicture.reset()
         reserve.opened(); PlaybackPrefs.lineDay(ctx)   // T-678
-        frozenPicture.opened("${cur.itemId}|${cur.season}|${cur.episode}|${cur.archive?.prog?.start}")   // T-677
+        val titleKey = "${cur.itemId}|${cur.season}|${cur.episode}|${cur.archive?.prog?.start}"
+        frozenPicture.opened(titleKey)   // T-677
+        unevenPicture.opened(titleKey)   // T-690
         // T-654: this kind of file showed no picture for this title before (next episode): its other version at once
         // T-663: or its version of this size was too heavy; the version the viewer took in the menu stays
         hungPicture.reset(); hungHeld[0] = false
