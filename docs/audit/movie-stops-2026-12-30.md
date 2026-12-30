@@ -99,4 +99,4 @@ The owner saw the buffer rise to 20 s and fall to about 1 s, which did not happe
 
 Cause: after one refusal the app waited the learned time (here 12 s) before **every** further connection, also when nothing would have been refused; the memory holds less. It is a fault of this fork (T-648, 28 Dec). T-721 hides it: the reserve is larger, the loading does not rest, the pause is halved after each accepted connection. **Unverified:** that the provider of the owner behaves like this, and which build was on the TV.
 
-Open, waits for the owner: no learned pause at all when a connection ends by itself while a movie plays; it is then asked for at once, and waited for only after a refusal.
+Done with T-724: no learned pause when a connection ends by itself; the next one is asked for at once, and waited for only after a refusal. Second server of the table: up to 75 s ahead after 75 s instead of 34 s.
