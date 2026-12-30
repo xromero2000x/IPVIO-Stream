@@ -517,3 +517,17 @@ private object DownloadState {
     val QUEUED = androidx.media3.exoplayer.offline.Download.STATE_QUEUED
     val DOWNLOADING = androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
 }
+
+/** T-721: the viewer leaves a film the server sends too slowly and downloads it instead. [ep] with [series] = an episode. */
+internal fun downloadFromPlayer(c: Context, itemId: String, series: Item?, ep: Episode?, url: String) {
+    if (ep != null && series != null) { startEpisodeDownload(c, series, ep, url); return }
+    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+        val item = kotlinx.coroutines.withContext(BgWork.io) { runCatching { PreviewRow.resolve(c, itemId) }.getOrNull() }
+        if (item == null) { AppToast.show(c, Lang.tr("Dieser Stream lässt sich nicht herunterladen."), true); return@launch }
+        refusal(c, url)?.let { AppToast.show(c, Lang.tr(it), true); return@launch }
+        DownloadAsk.open(listOf(DownloadLogic.keyFor(item)), listOf(url)) {
+            val why = DownloadStore.enqueue(c, item, url)
+            if (why == null) AppToast.show(c, Lang.tr("Download gestartet: {0}").replace("{0}", item.title)) else AppToast.show(c, Lang.tr(why), true)
+        }
+    }
+}

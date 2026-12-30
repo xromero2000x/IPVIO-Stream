@@ -5,12 +5,14 @@ import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import java.io.File
 
 /**
  * T-342b (b2): the main player with the objects that belong to it. Built by [buildMainPlayer].
@@ -33,9 +35,12 @@ class BuiltPlayer(
     /** T-706: the rate of a movie, found while it loads. */
     val filmRate: FilmRateSwitch = FilmRateSwitch(android.os.SystemClock::elapsedRealtime),
     /** T-342b: `new`, `handover` or `kept` ([PlayerHandoverLogic]); written into the timing line. */
-    val path: String = PlayerHandoverLogic.PATH_NEW
+    val path: String = PlayerHandoverLogic.PATH_NEW,
+    /** T-721: what a movie or an episode loads ahead on the storage, and how much of it is waited for. */
+    val reserve: FilmReserve<DataSpec>? = null,
+    val patience: FilmPatience? = null
 ) {
-    fun withPath(p: String) = BuiltPlayer(player, loadControl, tsSplice, baseTrackParams, signature, traffic, gate, videoDecoders, filmRate, p)
+    fun withPath(p: String) = BuiltPlayer(player, loadControl, tsSplice, baseTrackParams, signature, traffic, gate, videoDecoders, filmRate, p, reserve, patience)
 }
 
 /**
@@ -67,6 +72,12 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
     // T-379a: the playlist's own headers for the stream of this player (set by openStream)
     val headerHolder = StreamHeaderHolder()
     val http = PlayerUaHttp.wrap(ctx, { GateDataSource(plainHttp.createDataSource(), gate) }, headerHolder)   // T-648
+    // T-721: a movie or an episode is read from what one connection loads ahead on the storage
+    val net = HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, http))
+    val app = ctx.applicationContext
+    val reserve = FilmReserve<DataSpec>({ File(app.cacheDir, "filmreserve") }, { it.usableSpace.takeIf { b -> b > 0L } ?: app.cacheDir.usableSpace }, { SourceLine(net.createDataSource()) }, Diag::note, android.os.SystemClock::elapsedRealtime)
+    val patience = FilmPatience(reserve::state, android.os.SystemClock::elapsedRealtime)
+    loadControl.reserve(patience)
     // W-005/W-007: renderers wrapped for the subtitle and audio delay (no change while both are 0)
     val videoDecoders = VideoDecoderSwitch()   // T-677
     val player = ExoPlayer.Builder(ctx, PlayerSync.wrap(SoftAudio.factory(ctx, videoDecoders)))
@@ -76,7 +87,7 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
         .setMediaSourceFactory(
             // T-152: HLS whose live channels have no IDR frames (open GOP) only starts with non-IDR keyframes allowed
             NonIdrHlsMediaSourceFactory(
-                TapAwareDataSource.Factory(DownloadStore.playbackFactory(ctx, HostFailover.DataSourceWrapper.Factory(DefaultDataSource.Factory(ctx, http)))),
+                TapAwareDataSource.Factory(DownloadStore.playbackFactory(ctx) { ReserveDataSource(net.createDataSource(), reserve) }),
                 // MKV files without a Cues index stay seekable (#10, see CuelessMkvExtractor)
                 // T-653: AVI files with a wrong header about their index (see AviIndexExtractor)
                 // T-268: live MPEG-TS keeps its sample times continuous when the provider's clock jumps (see TsSpliceExtractor)
@@ -94,5 +105,5 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
     StreamHeaders.bind(player, headerHolder)
     ChannelOpenPerf.watch(player)   // T-342b (b1): test builds only
     PlaybackSummary.attach(player)   // T-379d: quality line per playback and summary in the report
-    return BuiltPlayer(player, loadControl, tsSplice, player.trackSelectionParameters, PlayerHandover.signature(ctx), traffic, gate, videoDecoders, filmRate)
+    return BuiltPlayer(player, loadControl, tsSplice, player.trackSelectionParameters, PlayerHandover.signature(ctx), traffic, gate, videoDecoders, filmRate, reserve = reserve, patience = patience)
 }

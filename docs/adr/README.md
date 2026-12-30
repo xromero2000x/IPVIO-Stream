@@ -14,6 +14,7 @@
 | [0011](0011-discover-storage.md) | Discover storage: SharedPreferences per profile plus a cache file, in the backup | Accepted (T-275, decisions D1 and D5) |
 | [0012](0012-smart-category-storage.md) | Smart category storage: a small SQLite cache plus SharedPreferences per profile | Accepted (T-276, decisions D1 to D3) |
 | [0013](0013-own-picture-decoder.md) | A small picture decoder inside the app (FFmpeg, native) | Accepted (T-692) |
+| [0014](0014-movie-reserve-on-storage.md) | Movies are loaded ahead on the storage | Accepted (T-721) |
 
 Number 0004 was never merged into `main`. It existed only on the old branch `perf/T-007`. Number 0010 is used on the branch `claude/pensive-feynman-4k6z11` (not in this branch yet). Numbers are not reused.
 

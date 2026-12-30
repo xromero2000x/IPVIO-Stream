@@ -1,4 +1,4 @@
-3411
+3416
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦The app asks TMDB with your key for title lists and, for every suitable title, for the age rating: at most {#0} requests at first, later for new titles and to refresh. For the rating the TMDB numbers of these titles are sent, nothing else from your playlist. Loading runs in the background and pauses while something is playing.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦A larger buffer loads more of the film in advance and prevents stuttering on a weak connection; in return the start takes a little longer and more memory is used. “Automatic” starts normally and enlarges the buffer by itself if playback stutters repeatedly (currently level {#0}). Applies from the next title you start.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Your library has {#0} movies and series – the limit for automatic genres is {#1}. In Settings > Playlists > “Content languages”, hide the languages you don’t need. Genres are then detected in the background.
@@ -947,6 +947,7 @@ Dieser Stil ist eingestellt.¦This style is set.
 Dieser Stream enthält keine Untertitel.¦This stream has no subtitles.
 Dieser Stream lässt sich nicht herunterladen.¦This stream cannot be downloaded.
 Dieser Titel ist beim Anbieter nicht mehr vorhanden.¦This title no longer exists at the provider.
+Dieser Titel kommt langsamer an, als er läuft.¦This title arrives more slowly than it plays.
 Dieser Titel verweigert den Zugriff (403). Oft ist er nur in einigen Ländern oder nur auf der Website des Anbieters verfügbar.¦This title refuses access (403). It is often available only in some countries or only on the provider's website.
 Dieses Bild hat 10 Bit; dieses Gerät unterstützt das laut eigenen Angaben nicht. Es kann schwarz bleiben oder falsche Farben haben.¦This picture has 10 bit, which this device says it does not support. It may stay black or show wrong colours.
 Dieses Design ist eingestellt.¦This design is set.
@@ -1156,6 +1157,7 @@ Es läuft nichts.¦Nothing is playing.
 Es werden höchstens so viele Einträge gespeichert:¦At most this many entries are kept:
 Es werden nicht alle Treffer angezeigt. Grenze die Suche genauer ein – „Alle Treffer“ gilt trotzdem für alle.¦Not all results are shown. Narrow the search – “All results” still applies to all of them.
 Español¦Español
+Etwa %1 Min. vorladen, dann läuft er mit möglichst wenig Unterbrechung.¦Load ahead for about %1 min, then it plays with as few interruptions as possible.
 Europa¦Europe
 Ex-YU / Balkan¦Ex-YU / Balkan
 Exportdatei wählen: Letterboxd ZIP oder CSV, MyAnimeList XML. Titel, die in deiner Playlist vorkommen, kommen in Merkliste bzw. Verlauf.¦Choose the export file: Letterboxd ZIP or CSV, MyAnimeList XML. Titles found in your playlist go to the watchlist or history.
@@ -1230,6 +1232,7 @@ Filme und Serien auswählen¦Choose movies and series
 Filme und Serien auswählen …¦Choose movies and series …
 Filme und Serien direkt zu den Kategorien¦Movies and series straight to categories
 Filme und Serien dort fortsetzen, wo es aufgehört hat¦Continue movies and series where they stopped
+Filme und Serien vorladen¦Load movies and series ahead
 Filme und Serien zeigen¦Show movies and series
 Filme und Serien: Kategorien mit Hoch/Runter verschieben, das Menü bleibt offen, neu „Ans Ende verschieben“¦Movies and series: move categories with Up/Down, the menu stays open, new “Move to bottom”
 Filme und Serien: auf Wunsch direkt zu den Kategorien (Einstellungen > Allgemein)¦Movies and series: optionally straight to the categories (Settings > General)
@@ -1857,6 +1860,7 @@ Logos und Namen¦Logos and names
 Los geht's¦Let's go
 Lustig¦Funny
 Lädt¦Loading
+Lädt bis zu 10 Minuten im Voraus auf den Speicher des Geräts (höchstens 600 MB). So läuft der Film weiter, wenn die Verbindung kurz schwach ist. Beim Verlassen wird alles gelöscht.¦Loads up to 10 minutes ahead onto the storage of the device (at most 600 MB). The movie then plays on when the connection is weak for a moment. Everything is deleted when you leave.
 Lädt …¦Loading …
 Länder¦Countries
 Länder werden ergänzt¦Adding countries
@@ -2987,6 +2991,7 @@ Vorherige Folge¦Previous episode
 Vorherige Sendung¦Previous program
 Vorheriger Sender¦Previous channel
 Voriger Sender¦Previous channel
+Vorladen¦Load ahead
 Vorschau¦Preview
 Vorschau beim Markieren¦Preview on focus
 Vorschau im TV-Guide¦Preview in the TV guide

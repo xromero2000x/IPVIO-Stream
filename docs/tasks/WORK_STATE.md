@@ -1,6 +1,13 @@
+## UPDATE 2026-12-30 - T-721: movies and episodes are loaded ahead on the storage (coded, not merged), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-721-movies-load-ahead.md`, ADR 0014, B-1022, audit `docs/audit/movie-stops-2026-12-30.md` (third part). Approved by the repository owner; live TV not touched.
+- Checks: 5,155 JVM tests, 0 failed, 3 skipped; debug and bench builds; check scripts clean. Laboratory: 19 kinds of servers without a stop in 75 s; real player screen in Robolectric (dead line, slow line, jumps, standby). **Not device tested.** A test build goes to the owner before any merge.
+- Waiting for a decision: merge of T-721 after the test on the Hitachi; smaller app.
+- Next free: T-722, B-1023, TESTING T576, ADR 0015.
+
 ## UPDATE 2026-12-30 - Audit: a movie stops every 20 to 40 seconds (no app code changed)
 
-- `docs/audit/movie-stops-2026-12-30.md`. Proposal T-721 (new version in the second part: reserve on the storage, start with 15 s), **waiting for approval**. T-719 and T-720 are in `main` (pull requests 41 and 42).
+- `docs/audit/movie-stops-2026-12-30.md`. Proposal T-721 (new version in the second part: reserve on the storage, start with 15 s), approved and coded (entry above). T-719 and T-720 are in `main` (pull requests 41 and 42).
 - Next free: T-722, B-1022, TESTING T575, ADR 0014.
 
 ## UPDATE 2026-12-30 - T-720: a channel that plays is left alone (coded, not merged)

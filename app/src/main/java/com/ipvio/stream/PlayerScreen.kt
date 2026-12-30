@@ -247,10 +247,29 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     fun signBegins(w: LoadSignLogic.Wait) = loadSign.begin(w, System.currentTimeMillis(), built.traffic.total)
     /** T-648: how long nothing arrives over several jumps. */
     val quiet = remember { QuietLimit() }
+    /** T-721: how the reserve of this title did, for Diagnostics; [reserveBest] = most that was ahead (ms). */
+    val reserveBest = remember { longArrayOf(0L) }
+    fun reserveNote() {
+        if (reserveBest[0] == 0L) return   // told already, or nothing was loaded
+        val f = built.reserve?.facts() ?: return; val p = built.patience ?: return
+        if (f.first > 0) Diag.note(FilmReserveLogic.line(p.needs() * 8 / 1000, f.third?.let { it * 8 / 1000 }, reserveBest[0], f.first, f.second, p.stops))
+        reserveBest[0] = 0L
+    }
+    /** T-721: the server is too slow for this film: minutes of loading that would help, while the question is on screen; asked once per title. */
+    var slowAsk by remember { mutableStateOf<Int?>(null) }
+    val slowAsked = remember { HashSet<String>() }
+    /** T-721: film time loaded, memory and storage together. */
+    fun aheadMs(): Long = (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L).let { if (cur.live) it else loadControl.patience?.aheadMs(it) ?: it }
     /** T-648: [playUrl] opens as the current title; a refused connection is waited out for movies and episodes of the own provider only. */
     fun gateOpens(playUrl: String) {
         val own = !cur.live && PortalRetryLogic.ownProvider(cur.url, PlayerUaHttp.sources(ctx))
-        built.gate.title(if (own) cur.url else null, StreamHeaderLogic.split(playUrl).first)
+        val address = StreamHeaderLogic.split(playUrl).first
+        built.gate.title(if (own) cur.url else null, address)
+        // T-721: loaded ahead on the storage: a file from a server, no list of parts (HLS, DASH), no channel, no catch-up
+        val film = !cur.live && cur.archive == null && address.startsWith("http", true) && !HlsLogic.isHls(address) && !DownloadLogic.isDash(address)
+        reserveNote()
+        built.reserve?.allowed = PlaybackPrefs.filmReserve
+        built.reserve?.title(if (film) cur.url else null, address)
     }
     /** T-646: a jump that waits for its picture: since (ms, 0 = none), bytes and connections before it. */
     val jump = remember { longArrayOf(0L, 0L, 0L) }
@@ -476,6 +495,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
     /** T-489: buttons of the message box when nothing more happens by itself. */
     fun stuckChoices() = when {
+        !stuck && slowAsk != null -> PlayerRecoveryLogic.slowChoices(currentAlts().size, DownloadLogic.supported(cur.url))   // T-721
         noPicture != null -> PlayerRecoveryLogic.pictureChoices(currentAlts().size, cur.live && zapSrc.any { it.id == lastChId })
         noSound != null -> PlayerRecoveryLogic.soundChoices()
         else -> PlayerRecoveryLogic.choices(cur.live, currentAlts().size, zapSrc.any { it.id == lastChId },
@@ -487,6 +507,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         triedUrls.clear()
         cur = cur.copy(startMs = PlayerRecoveryLogic.retryAt(cur.live, kept.goOnAt(cur.url, cur.startMs, player.currentPosition, player.isCurrentMediaItemSeekable), cur.startMs), note = null)
         LiveTimeshift.stop(); player.stop(); player.clearMediaItems()
+        built.reserve?.drop()   // T-721: asked for by the viewer: everything anew
         openTick++
     }
 
@@ -1300,16 +1321,29 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
     }
 
+    /** T-721: the film's own speed for the reserve, and the question when the server is too slow for it. */
+    fun lookAtReserve() {
+        val p = loadControl.patience ?: run { slowAsk = null; return }
+        p.place(player.currentPosition, player.duration.coerceAtLeast(0L))
+        built.reserve?.needs(p.needs())
+        reserveBest[0] = maxOf(reserveBest[0], aheadMs())
+        val waits = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady && !stuck && !pError
+        if (!waits) { slowAsk = null; return }
+        if (Boomer.enabled || slowAsk != null || cur.url in slowAsked) return
+        p.tooSlow((player.bufferedPosition - player.currentPosition).coerceAtLeast(0L))?.let { slowAsked.add(cur.url); slowAsk = it }
+    }
+
     /** T-678: how much is loaded ahead, once a second. Not looked at: a pause, the background, a retry, two pictures, catch-up, radio, files on the device. */
     fun lookAtLine() {
+        lookAtReserve()
         val state = player.playbackState
         val waits = state == Player.STATE_BUFFERING
         val watched = PlaybackPrefs.line != LineLogic.FAST && PlaybackPrefs.autoFallback && readyOnce && cur.archive == null && second == null && foreground &&
             player.playWhenReady && (player.isPlaying || waits) && !pError && !stuck && !opening[0] && !renewal.running && noPicture == null && !hungPicture.watching &&
             !PlayerHandover.isPreviewing(player) && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) && (cur.url.startsWith("http", true) || StalkerLogic.isItem(cur.url))
         if (!watched) { reserve.restart(); return }
-        when (reserve.look(android.os.SystemClock.elapsedRealtime(), (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L), player.isPlaying,
-            player.isLoading, player.playbackParameters.speed, live = cur.live)) {
+        when (reserve.look(android.os.SystemClock.elapsedRealtime(), aheadMs(), player.isPlaying,
+            if (loadControl.patience?.let { built.reserve?.state()?.active } == true) built.reserve?.loading == true else player.isLoading, player.playbackParameters.speed, live = cur.live)) {
             ReserveWatch.Verdict.STEADY -> lineTooSlow(true)
             ReserveWatch.Verdict.AGAIN -> lineTooSlow(false)
             ReserveWatch.Verdict.PLENTY -> if (!cur.live) PlaybackPrefs.linePlenty(ctx, NoPictureLogic.rank(curQuality(), player.videoFormat?.width ?: 0, player.videoFormat?.height ?: 0))
@@ -1464,6 +1498,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 val readyBefore = readySince   // R-05: the stable-start time, needed to count ends
                 readySince = 0L
                 val status = httpStatusOf(e)
+                if (e.errorCode in 3000..3999) built.reserve?.drop()   // T-721: the file could not be read: the same bytes would fail again
                 Diag.report("Playback: " + e.errorCodeName + (if (status > 0) " (HTTP $status)" else ""), DiagLogic.channelTag(cur.itemId))
                 val decoder = e.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
                     e.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
@@ -1660,6 +1695,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) {
                     lastSeekT = System.currentTimeMillis()
                     reserve.restart()   // T-678
+                    built.reserve?.jumped(); built.patience?.jumped()   // T-721
                     hungPicture.reset()   // T-663
                     signBegins(if (readyOnce) LoadSignLogic.Wait.JUMP else LoadSignLogic.Wait.START)
                     // T-648: a jump of the viewer gets its own time and attempts (a reconnect of the player seeks while it is stopped)
@@ -1737,8 +1773,10 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             player.removeListener(liveCopy)
             player.removeListener(l)
             player.removeAnalyticsListener(audioLog)
+            reserveNote()   // T-721
             // Stop first: the sound ends at once, even if the release takes a moment (T-051)
             runCatching { player.stop() }
+            built.reserve?.title(null, null)   // T-721: the storage is free again
             // T-342b (b4): kept for the next open when allowed (not on 1 GB boxes, not after an error, not while the app closes)
             val act = findActivity(ctx)
             LiveRate.closed(); FilmRate.closed()
@@ -1769,6 +1807,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         val bufferRun = Runnable {
             if (BackgroundReleaseLogic.shouldReleaseBuffer(stopped, released)) {
                 runCatching { renewal.cancel(); if (LiveTimeshift.park(ctx)) Diag.note(BackgroundReleaseLogic.bufferReleasedNote()) }
+                built.reserve?.drop()   // T-721
             }
         }
         val obs = LifecycleEventObserver { _, ev ->
@@ -1792,7 +1831,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     if (BackgroundReleaseLogic.overdue(released, player.mediaItemCount, away)) {
                         runCatching { renewal.cancel(); player.stop(); released = true; Diag.note(BackgroundReleaseLogic.lateNote(away)) }
                     }
-                    if (released && away >= BackgroundReleaseLogic.BUFFER_DELAY_MS) runCatching { LiveTimeshift.park(ctx) }
+                    if (released && away >= BackgroundReleaseLogic.BUFFER_DELAY_MS) runCatching { LiveTimeshift.park(ctx); built.reserve?.drop() }
                     // T-157: the decoder was released in the background: prepare again (live: like after a network error)
                     val back = BackgroundReleaseLogic.onResume(released, cur.live, cur.archive != null)
                     if (back != BackgroundReleaseLogic.Resume.NONE && !(cur.live && noPicture != null)) {   // T-666: a held channel stays held
@@ -1892,7 +1931,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             if (PictureMemory.app.knows(cur.itemId, cur.url, label) && otherVersion(opened = false)) return@LaunchedEffect
             if (PictureMemory.app.heavyRank(cur.itemId, label)?.let { lighterVersion(it, opened = false) } == true) return@LaunchedEffect
         }
-        loadControl.setOnDemand(!cur.live || cur.archive != null)
+        reserveNote()   // T-721: before the film ahead of this one is forgotten
+        loadControl.setOnDemand(!cur.live || cur.archive != null, film = !cur.live && cur.archive == null)
+        slowAsk = null   // T-721
         tsSplice.on = cur.live && cur.archive == null
         tsSplice.title = !cur.live && cur.archive == null   // T-664
         if (!cur.live && cur.archive == null) FilmRate.opened(findActivity(ctx), built.filmRate) { readyOnce }   // T-706
@@ -1985,7 +2026,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             if (!cur.live) {
                 pos = player.currentPosition
                 dur = player.duration.coerceAtLeast(0)
-                buffered = player.bufferedPosition
+                buffered = (pos + aheadMs()).let { if (dur > 0) minOf(it, dur) else it }.coerceAtLeast(player.bufferedPosition)   // T-721: also what lies on the storage
                 // Some servers never report the end: move to the next episode myself shortly before the end
                 if (!cur.live && cur.archive == null && nextNow && AppSettings.autoNext && !nextDismissed && dur > 0 && dur - pos in 0..700L && player.isPlaying) onEnded()
             }
@@ -1995,7 +2036,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
     LaunchedEffect(scrubStamp) {
         if (scrubTarget >= 0) {
-            delay(SeekSettleLogic.waitMs(scrubSteps[0], scrubTarget, player.currentPosition, player.bufferedPosition, player.playbackState == Player.STATE_BUFFERING))
+            delay(SeekSettleLogic.waitMs(scrubSteps[0], scrubTarget, player.currentPosition, player.currentPosition + aheadMs(), player.playbackState == Player.STATE_BUFFERING))
             val t = scrubTarget
             if (t >= 0) { player.seekTo(t); pos = t }
             scrubTarget = -1L
@@ -2074,7 +2115,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     showChannels && showCats -> catsFocus.requestFocus()
                     showChannels -> chanFocus.requestFocus()
                     controls -> (if (lastPanel != Panel.NONE) btn.getValue(lastPanel) else if (focusSeek && !cur.live) seekFocus else firstFocus).requestFocus()
-                    stuck && !Boomer.enabled -> stuckFocus.requestFocus()
+                    (stuck || slowAsk != null) && !Boomer.enabled -> stuckFocus.requestFocus()
                     else -> rootFocus.requestFocus()
                 }
             }.getOrDefault(false)
@@ -2085,7 +2126,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     LaunchedEffect(controls, panel, showChannels, showCats, showGuide) { focusLayer() }
     // T-543: the buttons of the message box now come and go while a channel is retried: whatever is open keeps its cursor. Only a cursor
     // that is gone with the buttons is placed again.
-    LaunchedEffect(stuck) {
+    LaunchedEffect(stuck, slowAsk != null) {
         delay(40)
         if (PlayerRecoveryLogic.takesFocus(panel != Panel.NONE || showChannels || showGuide || controls, hasFocus[0])) focusLayer()
     }
@@ -2230,7 +2271,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     cur.live && digitBuf.isNotEmpty() && (k == Key.DirectionCenter || k == Key.Enter) -> { commitDigits(); true }
                     controls || panel != Panel.NONE || showChannels || showGuide -> false
                     // T-489: the buttons of the message box; at their ends Left and Right keep their meaning
-                    stuck && (k == Key.DirectionLeft || k == Key.DirectionRight) && PlayerRecoveryLogic.movesFocus(k == Key.DirectionRight, stuckIndex, stuckChoices().size) -> false
+                    (stuck || slowAsk != null) && (k == Key.DirectionLeft || k == Key.DirectionRight) && PlayerRecoveryLogic.movesFocus(k == Key.DirectionRight, stuckIndex, stuckChoices().size) -> false
                     else -> when (k) {
                         Key.DirectionLeft -> { if (cur.live) openChannels() else stepSeek(-1); true }
                         Key.DirectionRight -> { if (cur.live) { controls = false; showGuide = true } else stepSeek(1); true }
@@ -2373,7 +2414,21 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         val midAlign: Alignment = if (touchUi && controls) BiasAlignment(0f, if (cur.live) -0.2f else -0.45f) else Alignment.Center
         // T-647: movies and episodes show how far it is; the sign stays while a new attempt runs
         val retrying = !cur.live && !stuck && isRetryText(msg)
-        if (!cur.live && !showGuide && (retrying || (buffering && msg == null))) {
+        val slow = slowAsk
+        if (slow != null && !stuck && !retrying) {   // T-721
+            SlowServerMessage(slow, Modifier.align(midAlign)) {
+                RecoveryButtons(stuckChoices(), stuckFocus, { stuckIndex = it }) { c ->
+                    when (c) {
+                        PlayerRecoveryLogic.Choice.AHEAD -> built.patience?.choice = SlowChoice.AHEAD
+                        PlayerRecoveryLogic.Choice.NOW -> built.patience?.choice = SlowChoice.NOW
+                        PlayerRecoveryLogic.Choice.SOURCE -> openPanel(Panel.QUALITY)
+                        PlayerRecoveryLogic.Choice.DOWNLOAD -> { val url = cur.url; val ep = epList.getOrNull(epIdx); val id = cur.itemId; onBack(); downloadFromPlayer(ctx, id, seriesItem, ep, url) }
+                        else -> {}
+                    }
+                    slowAsk = null
+                }
+            }
+        } else if (!cur.live && !showGuide && (retrying || (buffering && msg == null))) {
             PlayerLoadSign(msg.takeIf { retrying && !Boomer.enabled }, Modifier.align(midAlign), { flash == null && scrubTarget < 0 }) {
                 val net = built.traffic
                 loadSign.look(System.currentTimeMillis(), net.total, net.skipPercent(),
@@ -2398,6 +2453,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                 PlayerRecoveryLogic.Choice.EXTERNAL -> openExternal(ctx, PlayedAddressLogic.of(cur.url, resolvedFor, resolvedUrl), cur.title)
                                 PlayerRecoveryLogic.Choice.SOUND_ONLY, PlayerRecoveryLogic.Choice.WITHOUT_SOUND -> soundOnly()
                                 PlayerRecoveryLogic.Choice.BACK -> handleBack()
+                                PlayerRecoveryLogic.Choice.AHEAD, PlayerRecoveryLogic.Choice.NOW, PlayerRecoveryLogic.Choice.DOWNLOAD -> {}   // T-721: only in the question about a slow server
                             }
                         }
                         if (help != null && touchUi) PillButton("Hilfe") { openHelp(ctx, help) }

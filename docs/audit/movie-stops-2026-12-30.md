@@ -63,3 +63,27 @@ Calculated with `docs/testing/movie-ahead.py` (a movie of 110 minutes in steps o
 5. The needed and the arriving Mbit/s in Diagnostics.
 
 **Risks.** A movie is written to the storage once in full (several GB), which wears it; how long the storage of these TVs lasts is unverified. Proposed: write only while the reserve is not full, and a setting to switch it off. Slow storage must never hold the player: it then reads on from the line. Player core: larger change, own tests in the player laboratory, live TV untouched.
+
+## Third part: what was checked before coding, and the result (T-721)
+
+Approved by the repository owner on 30 Dec 2026. The whole way of a movie and an episode through the app was read:
+
+| Part | Finding | What T-721 does |
+|---|---|---|
+| Memory plan (`Mem.bufferPlan`) | 14 MB below 1.5 GB of memory, 28 MB below 3 GB: 10 to 40 s of film | stays; the storage carries the rest |
+| Start, jump, refill (`OnDemandLoadControl`) | 1.25 s, 5 s, 10 s | 15 s (up to 60 s), 5 s, 15 / 30 / 60 s, memory and storage together |
+| Connections of a file with sound far from the picture or an index at the end | the player changes between two places | the reserve keeps both places and loads 2 to 8 MB per visit, over one connection |
+| Learned pause (T-648) | waited before every connection of the title | halved each time it was accepted at once |
+| Watchdog, circle, standing picture (T-235, T-647, T-677) | count what the network brings | work as before: the reserve is counted with the same meter |
+| Errors, other server, 403, 458 | the player decides | the same error object reaches the player, but only when nothing is left to play |
+| Smaller version on a slow line (T-678), three stops (`StallLogic`) | looks at the memory only | looks at memory and storage |
+| Next episode, other source, jumps, "Try again" | open the stream anew | an own reserve per title; a jump inside it needs no connection |
+| Background and standby | the player stops | the reserve is deleted; the movie loads anew on return |
+| Downloads, home page, refresh | rest while something plays | nothing to do; a first load of a playlist does not rest (open) |
+| Downloads, HLS, DASH, catch-up, Live TV, two pictures, trailers | other ways | not touched |
+
+**Laboratory** (`docs/testing/StutterLab.kt.txt`, the real loading chain, 75 s, a film of 8.2 Mbit/s): 19 servers, among them ones that end every connection after 10 s, allow one connection and free it after 15 s, send a tenth of the speed for 30 s of every minute, or send 75 % of the need. **No stop in 75 s in any of them**; the start took 1.5 to 8 s with a good server, 14 s with the one that drops to a tenth, 25 to 46 s on the tight and slow ones. At 75 % the run is too short to show the stops that must come later. Before T-721 the slow ones stopped every 20 to 60 s for 13 to 22 s.
+
+**Real player screen** (`docs/testing/ReserveLab.kt.txt`, Robolectric): a server that sends nothing for 25 s is not seen; five jumps ahead and one back; ten minutes of standby; the question on a slow server with both answers.
+
+**Not checked:** a TV. How fast the storage of the Hitachi is, and how it lasts, is unverified.

@@ -1,5 +1,4 @@
 // Laboratory for movies that stop every 20 to 40 seconds: the loading chain of the app (gate, retries, load control) against servers with habits.
-// Copy as StutterLab.kt next to the unit tests. STUT_DIR = folder with good.mp4 (150 s, 8.2 Mbit/s constant, H.264 and AAC, moov first) and mix*.mp4 (mp4-mix.py), STUT_S = seconds.
 package com.ipvio.stream
 
 import android.os.Looper
@@ -64,45 +63,54 @@ class Habit(val name: String, val file: String, val rate: Long = 12_000_000, val
 
 @androidx.media3.common.util.UnstableApi
 abstract class StutterLab {
-    private class Run(val h: Habit, val p: ExoPlayer) { var ready = 0L; var wait = 0L; val stops = ArrayList<String>(); var err = "" }
+    private class Run(val h: Habit, val p: ExoPlayer, val f: FilmReserve<DataSpec>, val w: FilmPatience) { var ready = 0L; var wait = 0L; val stops = ArrayList<String>(); var err = "" }
     protected fun go(all: List<Habit>) {
         val c = RuntimeEnvironment.getApplication(); val sec = (System.getenv("STUT_S") ?: "85").toInt()
+        val dir = File(System.getProperty("java.io.tmpdir"), "reserve-lab")
         val runs = all.map { h -> h.start()
             val gate = ConnectionGate(); val plain = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000)
             val http = DataSource.Factory { GateDataSource(plain.createDataSource(), gate) }
             val plan = Mem.bufferPlan(h.tier); val heap = 256L * 1024 * 1024; val bytes = BufferLogic.byteLimit(plan[4], heap)
             val lc = OnDemandLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(if (h.full) plan[1] else plan[0], plan[1], plan[2], plan[3]).setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build(),
-                plan[1] * 1000L, bytes, plan[0] * 1000L, heap, plan[2].toLong(), plan[3].toLong()); lc.setOnDemand(true)
+                plan[1] * 1000L, bytes, plan[0] * 1000L, heap, plan[2].toLong(), plan[3].toLong()); val reserve = FilmReserve<DataSpec>({ dir }, { it.usableSpace.takeIf { b -> b > 0 } ?: 2_000_000_000L }, { SourceLine(http.createDataSource()) }, { println("SIM note " + h.name + ": " + it) })
+            val patience = FilmPatience(reserve::state, { System.nanoTime() / 1_000_000 }); lc.reserve(patience); lc.setOnDemand(true, film = true)
             val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(EatAny(C.TRACK_TYPE_VIDEO), EatAny(C.TRACK_TYPE_AUDIO)) }).setLoadControl(lc)
-                .setMediaSourceFactory(DefaultMediaSourceFactory(c).setDataSourceFactory(http).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
-            val r = Run(h, p); val t0 = System.currentTimeMillis()
+                .setMediaSourceFactory(DefaultMediaSourceFactory(c).setDataSourceFactory(DataSource.Factory { ReserveDataSource(http.createDataSource(), reserve) }).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+            val r = Run(h, p, reserve, patience); val t0 = System.currentTimeMillis()
             p.addListener(object : Player.Listener {
                 override fun onPlayerError(e: PlaybackException) { r.err = e.errorCodeName }
                 override fun onPlaybackStateChanged(s: Int) { val n = System.currentTimeMillis()
                     if (s == Player.STATE_READY) { if (r.ready == 0L) r.ready = n - t0 else if (r.wait > 0) r.stops += "%.0f(%.1f s)".format((r.wait - t0) / 1000.0, (n - r.wait) / 1000.0); r.wait = 0 }
                     if (s == Player.STATE_BUFFERING && r.ready > 0) r.wait = n } })
-            gate.title("t", h.url); p.setMediaItem(MediaItem.fromUri(h.url)); p.playWhenReady = true; p.prepare(); r }
+            gate.title("t", h.url); reserve.title("t", h.url); p.setMediaItem(MediaItem.fromUri(h.url)); p.playWhenReady = true; p.prepare(); r }
         val t0 = System.currentTimeMillis()
-        while (System.currentTimeMillis() - t0 < sec * 1000L) { val d = System.currentTimeMillis() - t0 - (android.os.SystemClock.elapsedRealtime() - s0(t0)); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(d.coerceIn(0, 100))); Thread.sleep(8) }
-        for (r in runs) println("SIM %-42s start %4.1f s, at %5.1f s, ahead %4.1f s, asked %3d, refused %d, cut %d %s stops: %s%s".format(r.h.name, r.ready / 1000.0, r.p.currentPosition / 1000.0, r.p.totalBufferedDuration / 1000.0, r.h.asked.get(), r.h.refused.get(), r.h.cut.get(), r.err, r.stops.joinToString(" "), if (r.wait > 0) " still waiting" else ""))
-        runs.forEach { it.p.release(); it.h.ss.close() }
+        while (System.currentTimeMillis() - t0 < sec * 1000L) { val d = System.currentTimeMillis() - t0 - (android.os.SystemClock.elapsedRealtime() - s0(t0)); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(d.coerceIn(0, 100))); runs.forEach { it.f.needs(it.w.needs()) }; Thread.sleep(8) }
+        for (r in runs) println("SIM %-42s start %4.1f s, at %5.1f s, ahead %4.1f s, asked %3d, refused %d, cut %d %s stops: %s%s".format(r.h.name, r.ready / 1000.0, r.p.currentPosition / 1000.0, r.w.aheadMs(r.p.totalBufferedDuration) / 1000.0, r.h.asked.get(), r.h.refused.get(), r.h.cut.get(), r.err, r.stops.joinToString(" "), if (r.wait > 0) " still waiting" else ""))
+        runs.forEach { it.f.title(null, null); it.p.release(); it.h.ss.close() }
     }
     private var base = 0L
     private fun s0(t0: Long): Long { if (base == 0L) base = android.os.SystemClock.elapsedRealtime(); return base }
 }
 @androidx.media3.common.util.UnstableApi @RunWith(RobolectricTestRunner::class) @Config(sdk = [34])
-class StutterLabDips : StutterLab() { @Test fun run() = go(listOf(
-Habit("line drops 22 s of 45, tier 0, as today", "good.mp4", rate = 4_000_000, tier = 0, dipEvery = 45, dipS = 22, full = false),
-Habit("line drops 30 s of 60, tier 0, as today", "good.mp4", rate = 4_000_000, tier = 0, dipEvery = 60, dipS = 30, full = false),
-Habit("line drops 16 s of 37, tier 0, as today", "good.mp4", rate = 4_000_000, tier = 0, dipEvery = 37, dipS = 16, full = false),
-Habit("line drops 22 s of 45, tier 1, as today", "good.mp4", rate = 4_000_000, tier = 1, dipEvery = 45, dipS = 22, full = false),
-Habit("line drops 30 s of 60, tier 1, as today", "good.mp4", rate = 4_000_000, tier = 1, dipEvery = 60, dipS = 30, full = false),
-Habit("line drops 16 s of 37, tier 1, as today", "good.mp4", rate = 4_000_000, tier = 1, dipEvery = 37, dipS = 16, full = false),
-Habit("drops idle after 5 s, freed 15 s, as today", "good.mp4", idleS = 5, one = true, freeMs = 15_000, full = false),
-Habit("line drops 22 s of 45, tier 0, loads on", "good.mp4", rate = 4_000_000, tier = 0, dipEvery = 45, dipS = 22, full = true),
-Habit("line drops 30 s of 60, tier 0, loads on", "good.mp4", rate = 4_000_000, tier = 0, dipEvery = 60, dipS = 30, full = true),
-Habit("line drops 16 s of 37, tier 0, loads on", "good.mp4", rate = 4_000_000, tier = 0, dipEvery = 37, dipS = 16, full = true),
-Habit("line drops 22 s of 45, tier 1, loads on", "good.mp4", rate = 4_000_000, tier = 1, dipEvery = 45, dipS = 22, full = true),
-Habit("line drops 30 s of 60, tier 1, loads on", "good.mp4", rate = 4_000_000, tier = 1, dipEvery = 60, dipS = 30, full = true),
-Habit("line drops 16 s of 37, tier 1, loads on", "good.mp4", rate = 4_000_000, tier = 1, dipEvery = 37, dipS = 16, full = true),
-Habit("drops idle after 5 s, freed 15 s, loads on", "good.mp4", idleS = 5, one = true, freeMs = 15_000, full = true))) }
+class StutterLabHabits : StutterLab() { @Test fun run() = go(listOf(
+            Habit("good file, fast", "good.mp4"),
+            Habit("drops idle after 5 s", "good.mp4", idleS = 5),
+            Habit("idle 5 s + one conn. freed 15 s", "good.mp4", idleS = 5, one = true, freeMs = 15_000),
+            Habit("every connection ends after 10 s", "good.mp4", cutS = 10),
+            Habit("ends after 10 s, one conn. freed 3 s, 3x", "good.mp4", rate = 3_081_000, cutS = 10, one = true, freeMs = 3_000),
+            Habit("audio 30 s apart", "mix30.mp4"),
+            Habit("audio at the end", "mix1000.mp4"),
+            Habit("audio at the end, slow answers 1 s", "mix1000.mp4", lag = 1_000),
+            Habit("audio at the end + one conn. freed 3 s", "mix1000.mp4", one = true, freeMs = 3_000),
+            Habit("audio at the end, line 150 %, freed 3 s", "mix1000.mp4", rate = 1_540_000, one = true, freeMs = 3_000))) }
+@androidx.media3.common.util.UnstableApi @RunWith(RobolectricTestRunner::class) @Config(sdk = [34])
+class StutterLabLine : StutterLab() { @Test fun run() = go(listOf(
+            Habit("line 75 %", "good.mp4", rate = 770_000),
+            Habit("line 95 %", "good.mp4", rate = 975_000),
+            Habit("line 105 %", "good.mp4", rate = 1_078_000),
+            Habit("line 130 %", "good.mp4", rate = 1_335_000),
+            Habit("line 110 %, ends after 20 s, freed 15 s", "good.mp4", rate = 1_130_000, cutS = 20, one = true, freeMs = 15_000),
+            Habit("line 200 %, ends after 20 s, freed 15 s", "good.mp4", rate = 2_054_000, cutS = 20, one = true, freeMs = 15_000),
+            Habit("4 MB/s, a tenth for 22 of 45 s", "good.mp4", rate = 4_000_000, dipEvery = 45, dipS = 22),
+            Habit("4 MB/s, a tenth for 30 of 60 s", "good.mp4", rate = 4_000_000, dipEvery = 60, dipS = 30),
+            Habit("the same, TV with 1.5 GB", "good.mp4", rate = 4_000_000, dipEvery = 60, dipS = 30, tier = 0))) }

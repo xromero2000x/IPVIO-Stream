@@ -54,6 +54,7 @@ abstract class PictureLab : PlayerShotBase() {
     protected open fun spanMs(n: Int) = 5_000
     protected open fun after(n: Int, p: ExoPlayer) {}
     protected fun connections() = servers.map { it.log.size }
+    protected fun server() = servers[0]
     /** The page moves its own clock; decoders and the watchdog use the real one. 5 seconds of both per key. */
     private fun watch(n: Int) {
         val first = WeakCodec.mode == "later"
