@@ -1,4 +1,4 @@
-3407
+3410
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦La app pide a TMDB con tu clave las listas de títulos y, para cada título adecuado, la clasificación por edad: como máximo {#0} solicitudes al principio, después para títulos nuevos y para actualizar. Para la clasificación se envían los números TMDB de esos títulos, nada más de tu lista. La carga se ejecuta en segundo plano y se pausa durante la reproducción.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦Un búfer mayor carga más película por adelantado y evita los tirones con una conexión débil; a cambio el inicio tarda algo más y se usa más memoria. “Automático” empieza con normalidad y amplía el búfer por sí solo si hay tirones repetidos (actualmente nivel {#0}). Se aplica desde el siguiente título que inicies.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Tu biblioteca tiene {#0} películas y series; el límite para los géneros automáticos es {#1}. En Ajustes > Listas > «Idiomas del contenido», oculta los idiomas que no necesites. Después, los géneros se detectan en segundo plano.
@@ -534,6 +534,7 @@ Aus Favoriten übernehmen¦Tomar de favoritos
 Aus Senderliste …¦De la lista de canales …
 Aus Zwischenablage einfügen¦Pegar del portapapeles
 Aus dem Archiv ansehen¦Ver desde el archivo
+Aus der Kategorie für Neuheiten deiner Playlist¦De la categoría de novedades de tu lista
 Aus einer Datei auf diesem Gerät¦Desde un archivo de este dispositivo
 Aus meinen Reaktionen lernen¦Aprender de mis reacciones
 Aus welchen Ländern möchtest du etwas sehen?¦¿De qué países quieres ver algo?
@@ -2037,6 +2038,8 @@ Neuen Code anfordern¦Solicitar código nuevo
 Neuer Name:¦Nuevo nombre:
 Neuere Jahre¦Años más recientes
 Neueste Ergebnisse¦Últimos resultados
+Neuheiten · Filme¦Novedades · Películas
+Neuheiten · Serien¦Novedades · Series
 Nicht belegt¦Sin asignar
 Nicht genug Speicher frei¦No hay espacio suficiente
 Nicht genug Speicher frei. Der geladene Teil wurde gelöscht.¦No hay espacio suficiente. Se ha eliminado la parte descargada.

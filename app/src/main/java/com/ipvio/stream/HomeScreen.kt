@@ -185,12 +185,26 @@ private class HomeData(
     /** T-634: the newest titles of each group of [movieG] / [seriesG], for the category rows. */
     val catRowsM: Map<String, List<Item>> = emptyMap(), val catRowsS: Map<String, List<Item>> = emptyMap(),
     /** T-574: a new object for every build of the home data (see [HomeLookCache]). */
-    val build: Any = Any()
+    val build: Any = Any(),
+    /** T-716: the rows "New releases" from the list in memory; the database mode replaces them. */
+    val relMovies: List<Item> = emptyList(), val relSeries: List<Item> = emptyList()
 )
+
+/** T-716: the row "New releases" of [list], see [HomeDb.newReleases]. */
+private fun releaseRow(list: List<Item>, noAdult: Boolean): List<Item> {
+    val names = NewReleaseLogic.Names()
+    val l = PrivateCats.filter(list.filter { names.isNew(it.group) && !(noAdult && ParentalLogic.isAdult(it.group, it.title)) })
+    return NewReleaseLogic.row(RecentSortLogic.newestFirst(LangVersions.merge(l)) { it.added }, LangVersions.pref(), HomeDb.NEW_ROW) { it.lang }
+}
 
 /** The row "Recently added" of [list]: dated newest first, undated spread over the categories (#125, #219). */
 private fun newRow(list: List<Item>): List<Item> =
     RecentSortLogic.homeRowN(LangFirstLogic.only(list, LangVersions.pref(), HomeDb.NEW_ROW) { it.lang }, HomeDb.NEW_ROW, { it.added }) { it.group }   // T-715
+
+/** T-716: the category page behind the row "New releases" ([row]). */
+private fun releaseCategory(row: List<Item>, kind: Kind): BrowseReq? = NewReleaseLogic.mainCategory(row) { it.group }?.let { g ->
+    BrowseReq(g, row.filter { it.group == g }, SORT_NEW, category = g, db = BrowseDbReq(kind, g))
+}
 
 /** T-578: one build of the home data at a time, for the screen and the categories page. */
 private val homeBuilds = HomeWorkLogic.OneAtATime()
@@ -265,7 +279,7 @@ private suspend fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<
     return HomeData(
         live, movies, series, liveIdx.index.groups, movieP, seriesP,
         movieG, seriesG, topM, topS, if (liveCached) ByIdCache.get(all) else all.associateBy { it.id }, trendItems, genresOk, rm, rs, partial, genresDb, hm, hs, ht,
-        newRow(rm), newRow(rs), catRowsM, catRowsS
+        newRow(rm), newRow(rs), catRowsM, catRowsS, relMovies = releaseRow(movies0, noAdult), relSeries = releaseRow(series0, noAdult)
     )
 }
 
@@ -363,7 +377,7 @@ private fun keepLiveLists(d: HomeData, prev: HomeData?): HomeData {
     if (live === d.live && liveP === d.liveP && m.rows === d.movieG && m.provider === d.movieP && s.rows === d.seriesG && s.provider === d.seriesP) return d
     return HomeData(live, d.movies, d.series, liveP, m.provider, s.provider, m.rows, s.rows, d.topM, d.topS, d.byId, d.trendItems, d.genresOk, d.rowMovies, d.rowSeries, d.partial, d.genresDb, d.hubMovies, d.hubSeries, d.hubTrend,
         d.newMovies, d.newSeries,
-        if (m.rows === prev.movieG) prev.catRowsM else d.catRowsM, if (s.rows === prev.seriesG) prev.catRowsS else d.catRowsS, d.build)
+        if (m.rows === prev.movieG) prev.catRowsM else d.catRowsM, if (s.rows === prev.seriesG) prev.catRowsS else d.catRowsS, d.build, d.relMovies, d.relSeries)
 }
 
 private fun sameItems(a: List<Item>, b: List<Item>?): Boolean = HomeRowsKeepLogic.sameEntries(a, b)
@@ -684,6 +698,11 @@ fun HomeScreen(
     // [HomeDb.newest]); otherwise from the in-memory list (dated: newest first; undated: spread over the categories), T-574: chosen in [buildHome]
     val newMovies = dbLists?.newM ?: data.newMovies
     val newSeries = dbLists?.newS ?: data.newSeries
+    // T-716: the rows "New releases"; the big picture takes its titles from them
+    val relMovies = dbLists?.relM ?: data.relMovies
+    val relSeries = dbLists?.relS ?: data.relSeries
+    val bannerMovies = remember(relMovies, newMovies) { NewReleaseLogic.banner(relMovies, newMovies, HomeSnapshotLogic.HERO_NEW / 2) }
+    val bannerSeries = remember(relSeries, newSeries) { NewReleaseLogic.banner(relSeries, newSeries, HomeSnapshotLogic.HERO_NEW / 2) }
     // Movies and series in "Recently watched"; live channels get their own row ("histlive")
     val histVod = remember(histHome) { histHome.filter { it.kind != Kind.LIVE } }
     val histTop = remember(histVod) { histVod.take(30) }
@@ -767,17 +786,17 @@ fun HomeScreen(
     val watchHub = remember(hubData, hubView, watchHome) { watchHome.filter(hubFilter) }
     val recentHub = remember(hubData, hubView, histHome) { histHome.filter(hubFilter) }
     // T-642: only the latest additions, the titles of the rows "Recently added" (before: trending titles, then the end of the playlist)
-    val candidates = remember(newMovies, newSeries, tab, hubNew) {
+    val candidates = remember(bannerMovies, bannerSeries, tab, hubNew) {
         when (tab) {
             MenuLogic.ANIME, MenuLogic.KIDS -> hubNew
-            1 -> newMovies.take(HomeSnapshotLogic.HERO_NEW)
-            2 -> newSeries.take(HomeSnapshotLogic.HERO_NEW)
-            else -> HomeSnapshotLogic.heroCandidates(newMovies, newSeries) { it.id }
+            1 -> bannerMovies.take(HomeSnapshotLogic.HERO_NEW)
+            2 -> bannerSeries.take(HomeSnapshotLogic.HERO_NEW)
+            else -> HomeSnapshotLogic.heroCandidates(bannerMovies, bannerSeries) { it.id }
         }.distinctBy { it.id }
     }
     // T-338: the big picture's candidates of the home page, on every tab (the snapshot is written on every tab)
-    val homeCandidates = remember(newMovies, newSeries) {
-        HomeSnapshotLogic.heroCandidates(newMovies, newSeries) { it.id }
+    val homeCandidates = remember(bannerMovies, bannerSeries) {
+        HomeSnapshotLogic.heroCandidates(bannerMovies, bannerSeries) { it.id }
     }
     // T-285f: until the lookup below has filled the big picture, the titles the stored index has a picture for are drawn in the
     // same frame as the rows (memory only). Before, the picture came about 0.4 s after the cached rows and pushed them down.
@@ -1117,7 +1136,7 @@ fun HomeScreen(
         delay(HomeSnapshotLogic.WRITE_DELAY_MS)
         while (!Calm.isCalm(CalmLogic.HOME_QUIET_MS)) delay(2_000)
         val n = HomeSnapshotLogic.PERSONAL_ROW
-        val picked = homeCandidates + newMovies + newSeries + trendItems.take(n) + topM.take(n) + topS.take(n) + nowChannels +
+        val picked = homeCandidates + relMovies + relSeries + newMovies + newSeries + trendItems.take(n) + topM.take(n) + topS.take(n) + nowChannels +
             live.take(HomeSnapshotLogic.LIVE_ROW) + resumeList.take(n).map { it.second } + histHome.take(n) + watchHome.take(n) +
             favLiveHome.take(n) + favVod.take(n)
         withContext(BgWork.io) { PlaylistStore.writeHomeSnapshot(ctx, all, picked, profile) }
@@ -1368,6 +1387,13 @@ fun HomeScreen(
                                     "hist" -> { if (histVod.isNotEmpty()) item(key = "hist") { ItemsRow("Zuletzt geschaut", histTop, cardW, snapOpen, total = histVod.size) { snapBrowse(BrowseReq("Zuletzt geschaut", histVod, SORT_PLAYLIST)) } } }
                                     // Recently watched live channels: own row with the channel card (see LiveRecentRow)
                                     "histlive" -> { if (histLiveRow.isNotEmpty()) item(key = "histlive") { LiveRecentRow(Lang.tr("Zuletzt geschaut") + " · " + Lang.tr("Live TV"), histLiveRow, snapOpen) { onTab(3) } } }
+                                    // T-716: "Show all" opens the category for new releases
+                                    "relm" -> { if (relMovies.isNotEmpty()) item(key = "relm") {
+                                        ItemsRow("Neuheiten · Filme", relMovies, cardW, snapOpen) { releaseCategory(relMovies, Kind.MOVIE)?.let(snapBrowse) }
+                                    } }
+                                    "rels" -> { if (relSeries.isNotEmpty()) item(key = "rels") {
+                                        ItemsRow("Neuheiten · Serien", relSeries, cardW, snapOpen) { releaseCategory(relSeries, Kind.SERIES)?.let(snapBrowse) }
+                                    } }
                                     "newm" -> { if (rowMovies.isNotEmpty()) item(key = "newm") {
                                         ItemsRow("Neu hinzugefügt · Filme", newMovies, cardW, snapOpen) { snapBrowse(BrowseReq("Neu hinzugefügt · Filme", rowMovies, SORT_NEW, db = BrowseDbReq(Kind.MOVIE, null))) }
                                     } }

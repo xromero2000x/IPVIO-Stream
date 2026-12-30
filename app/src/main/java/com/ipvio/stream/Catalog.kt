@@ -345,6 +345,7 @@ class Catalog private constructor(
             query(CatalogModeLogic.refRowsSql(chunk.size), chunk.toTypedArray()) { it.getLong(0) }.forEach { refRows.add(it) }
         }
         val w = CatalogModeLogic.Window(budget, emptySet(), first = first.toSet())
+        val newGroups = groups.filterNotNull().filter { NewReleaseLogic.isNew(it.name) }.mapTo(HashSet()) { it.id }   // T-716
         var read = 0
         offMain()
         lock.read {
@@ -353,7 +354,8 @@ class Catalog private constructor(
                 while (c.moveToNext()) {
                     val kind = CatalogLogic.kindOf(c.getInt(1)) ?: continue
                     val row = c.getLong(0)
-                    w.offerRow(row, kind, c.getLong(2), if (c.isNull(3)) 0 else c.getInt(3), row in refRows, c.getInt(4) != 0)
+                    w.offerRow(row, kind, c.getLong(2), if (c.isNull(3)) 0 else c.getInt(3), row in refRows,
+                        c.getInt(4).let { if (it == NewReleaseLogic.OWN && c.getInt(5) in newGroups) NewReleaseLogic.OWN_NEW else it })
                     // F34: decide on the live heap (System.gc() does not collect on Android, the use includes garbage)
                     if (++read % 20_000 == 0 && (stop() || Mem.heapTight(0.80) && run { Runtime.getRuntime().gc(); Mem.heapTight(0.80) })) return null
                 }

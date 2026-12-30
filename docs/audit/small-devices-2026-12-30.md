@@ -49,7 +49,7 @@ T-713, T-714 and T-715 are coded (`docs/tasks/T-713-T-715-start-and-languages.md
 
 **Reading French first and the other languages in a second step was not built.** The provider sends one file with everything, and it has to be read to the end to know which title is in which language: French only 3.7 s, everything 3.5 s, and the others afterwards another 3.7 s. The wait stays the same and the work doubles. The deferral is made in memory instead: the other languages are in the database and are read when somebody opens them.
 
-## Follow-up: new releases first (audit only, **not approved, nothing coded**)
+## Follow-up: new releases first (approved later the same day, coded as T-716)
 
 Question of the owner: the titles in memory and on screen, French or English, should start with the new releases; the list has a category for them.
 
@@ -65,7 +65,7 @@ The list has `FR NOUVEAUTES 2026` (584 movies, one series) and `FR SERIES NOUVEA
 | NR-06 | "Movies by genre" and "Series by genre" on Home show the first three categories of the list. For movies the new releases are one of them, far down the page. For series the first three hold one title each (movies filed as series), so the new series are not on Home | code and category order |
 | NR-07 | The category page itself is complete and sorted by the latest addition: it reads the database, not the memory | code (B-955), T-634 |
 
-Proposal **T-716** (waiting for approval): recognise categories for new releases by their name (`nouveau`, `nouveaute`, `new`, `nuevo`, `estreno`, `latest`; not by the year, so it still fits in 2027; whole words, so `news` channels do not count).
+Proposal **T-716**, approved on 30 Dec 2026 and coded (`docs/tasks/T-716-new-releases-first.md`): recognise categories for new releases by their name (`nouveau`, `nouveaute`, `new`, `nuevo`, `estreno`, `latest`; not by the year, so it still fits in 2027; whole words, so `news` channels do not count).
 
 1. Memory: new releases of the viewer's languages first, then their other titles, then English, then the rest.
 2. Home: rows "New releases" for movies and series above "Recently added", latest addition first. A row appears only when the list has such a category. French first; English ones fill the row only when there are fewer than 40.
@@ -73,3 +73,5 @@ Proposal **T-716** (waiting for approval): recognise categories for new releases
 
 Alternative: no new row, "Recently added" itself starts with the new releases. Smaller, but the name is then no longer true.
 Risk: low to medium. A provider that names its category differently keeps the behaviour of T-715. New texts in 16 languages for the row.
+
+Measured after T-716, same method: 584 of 584 movies and 301 of 301 series of these categories in memory; movies 2,250 French and 750 English, series 1,500 and 500; Spanish titles only from the database. The rows hold 40 of 40 French new releases each and take 5 and 2 ms to read.

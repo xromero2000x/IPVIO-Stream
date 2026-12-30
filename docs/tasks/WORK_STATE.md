@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - New releases first (T-716), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-716-new-releases-first.md`, approved by the repository owner. 5,106 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; Home seen in Robolectric pictures. Not device tested. Not merged, like T-713 to T-715 below.
+- Next free: T-717, B-1019, TESTING T571, ADR 0014.
+
 ## UPDATE 2026-12-30 - Unchanged list, small first load, own languages first (T-713 to T-715), branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-713-T-715-start-and-languages.md`. 5,100 unit tests, 0 failed, 3 skipped; debug and bench builds green. Not device tested. Not merged.

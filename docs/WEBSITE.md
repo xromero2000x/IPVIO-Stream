@@ -116,6 +116,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-709, T-711 | none | Nothing to operate |
 | T-713, T-714 | none | Nothing to operate |
 | T-715 | Home, languages | "Recently added" on Home shows the audio and app languages first; every language is behind "Show all" |
+| T-716 | Home | Rows "New releases · Movies" and "New releases · Series": where they come from (category name), move or hide them in "Customize home" |
 | T-667 | none | Nothing to operate |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

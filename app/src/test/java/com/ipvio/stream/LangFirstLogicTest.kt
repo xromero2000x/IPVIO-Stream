@@ -71,7 +71,7 @@ class LangFirstLogicTest {
         val langs = listOf("fr", "en", "es")
         val all = (0 until min * 3).map { movie(it, langs[it * 31 % 3], (it * 7919L) % 5000) }
         val a = window(setOf("fr")); val b = CatalogModeLogic.Window(1_000L, emptySet())
-        all.forEachIndexed { n, it -> a.offer(it); b.offerRow(n + 1L, it.kind, it.added, 0, false, it.lang == "fr") }
+        all.forEachIndexed { n, it -> a.offer(it); b.offerRow(n + 1L, it.kind, it.added, 0, false, NewReleaseLogic.rank(it.lang, setOf("fr"), false)) }
         val row = all.withIndex().associate { it.value.id to it.index + 1L }
         assertEquals(a.items().map { row[it.id] }, b.rows().toList())
         assertTrue(a.shrink())
@@ -82,8 +82,8 @@ class LangFirstLogicTest {
 
     @Test
     fun windowSqlAsksForTheLanguage() {
-        assertTrue(CatalogModeLogic.windowSql(0).contains("e.n, 0 FROM"))
-        assertTrue(CatalogModeLogic.windowSql(2, 1).contains("i.lang IN (?) FROM"))
+        assertTrue(CatalogModeLogic.windowSql(0).contains("e.n, 0, i.grp FROM"))
+        assertTrue(CatalogModeLogic.windowSql(2, 1).contains("CASE WHEN i.lang IN (?) THEN 2 WHEN i.lang = 'en' THEN 1 ELSE 0 END, i.grp FROM"))
         assertEquals(3, CatalogModeLogic.windowSql(2, 1).count { it == '?' })
     }
 

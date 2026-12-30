@@ -33,7 +33,7 @@ object StudioLogic {
 
     val TOP = Spot(Screen.HOME)
     val BIG = Spot(Screen.HOME, demo = Demo.BIG)
-    private val CARD_ROWS = listOf("newm", "topm", "news", "tops", "because", "wl", "trend", "hist")
+    private val CARD_ROWS = listOf("relm", "rels", "newm", "topm", "news", "tops", "because", "wl", "trend", "hist")
     val CARDS = Spot(Screen.HOME, CARD_ROWS)
     /** One card shows its preview. Only the grid and the categories open cards, so with the cinema view the categories are shown. */
     fun cardFocus(cinema: Boolean) = Spot(if (cinema) Screen.CATEGORIES else Screen.BROWSE, demo = Demo.CARD)

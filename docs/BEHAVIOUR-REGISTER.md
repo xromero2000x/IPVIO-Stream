@@ -6654,9 +6654,9 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 
 ### B-964 The big picture shows only the latest additions (T-642)
 
-- Expected: the slideshow at the top shows up to 6 titles from the rows "Recently added": on Home movies and series in turn, on Movies only movies, on Series only series, in the Anime and Kids hubs the hub's own latest titles. No trending titles; the row "Top 10 · Trending" stays. Of the 24 latest titles the ones with a stored picture come first; titles without a wide picture are left out.
-- Marker: `1 -> newMovies.take(HomeSnapshotLogic.HERO_NEW)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
-- Marker: `HomeSnapshotLogic.heroCandidates(newMovies, newSeries) { it.id }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Expected: the slideshow at the top shows up to 6 titles from the rows "New releases" (B-1018), without such a category from the rows "Recently added": on Home movies and series in turn, on Movies only movies, on Series only series, in the Anime and Kids hubs the hub's own latest titles. No trending titles; the row "Top 10 · Trending" stays. Of the 24 latest titles the ones with a stored picture come first; titles without a wide picture are left out.
+- Marker: `1 -> bannerMovies.take(HomeSnapshotLogic.HERO_NEW)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `HomeSnapshotLogic.heroCandidates(bannerMovies, bannerSeries) { it.id }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Test steps (**not device tested**, Fire TV): 1. Home: every title of the slideshow is among the first titles of "Recently added · Movies" or "Recently added · Series". 2. Movies, then Series: only titles of that kind. 3. Restart: the picture is there with the first rows and does not switch to another title at once.
 - Status: **not device tested**. JVM `HomeSnapshotLogicTest`.
 
@@ -7170,7 +7170,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 
 ### B-1016 The viewer's languages first (T-715)
 
-- Expected: the viewer's languages are the audio languages of the settings, then the app language. The row "Recently added" of Movies and Series on Home, the banner made of it and the rows of the simple mode hold only titles in these languages, as long as they fill the row (40, simple mode 20); otherwise every language as before. When a list is too large to be kept in memory, at least three of four places for movies and for series go to these languages; places they do not need go to the others. "Show all", the categories, their counts and the search have every language.
+- Expected: the viewer's languages are the audio languages of the settings, then the app language. The row "Recently added" of Movies and Series on Home, the banner made of it and the rows of the simple mode hold only titles in these languages, as long as they fill the row (40, simple mode 20); otherwise every language as before. When a list is too large to be kept in memory, at least three of four places for movies and for series go to these languages, new releases first (B-1018); places they do not need go to the others, English before the rest (T-716). "Show all", the categories, their counts and the search have every language.
 - Marker: `object LangFirstLogic` in `app/src/main/java/com/ipvio/stream/LangFirstLogic.kt`
 - Marker: `LangFirstLogic.limit(pref, cat.langCounts(kind, null, hidden), NEW_ROW)` in `app/src/main/java/com/ipvio/stream/HomeDb.kt`
 - Marker: `const val OTHERS_PART = 4` in `app/src/main/java/com/ipvio/stream/CatalogModeLogic.kt`
@@ -7183,3 +7183,13 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `CatalogModeLogic.smallFirstLoad(vodTotal, DevicePerf.slowCores)` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
 - Test steps (**not device tested**, Hitachi 65HAK5751): 1. New installation, add the playlist: Home, categories and search show every title. 2. Diagnostics, "Memory after Home": about 5,000 movies and series plus the channels.
 - Status: **not device tested**. JVM `LangFirstLogicTest`.
+
+### B-1018 New releases first (T-716)
+
+- Expected: a category of movies or series whose name says "new" (for example "FR NOUVEAUTES 2026", "ES NUEVO", "Latest") counts as a category for new releases; the year in the name does not matter. Home then has the rows "New releases · Movies" and "New releases · Series" above "Recently added": the latest additions of these categories in the viewer's languages; English ones only fill free places of 40. "Show all" opens the category most of the titles are in. The banner takes its titles from these rows; with fewer than 12 new releases the latest additions follow. In memory they are the last to be left out. Without such a category there is no row and everything is as in B-1016. The rows can be moved and hidden in "Customize home"; with an order changed earlier they stand at the end.
+- Marker: `object NewReleaseLogic` in `app/src/main/java/com/ipvio/stream/NewReleaseLogic.kt`
+- Marker: `fun newReleases(kind: Kind, noAdult: Boolean): List<Item> {` in `app/src/main/java/com/ipvio/stream/HomeDb.kt`
+- Marker: `"relm" -> { if (relMovies.isNotEmpty()) item(key = "relm") {` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `NewReleaseLogic.banner(relMovies, newMovies, HomeSnapshotLogic.HERO_NEW / 2)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. App in French, list with a category for new releases: both rows stand above "Recently added" and hold titles of that category, latest addition first. 2. The banner shows titles of these rows. 3. "Show all" at the end of a row opens the category; Back returns to the row. 4. "Customize home": hide and move the rows. 5. A list without such a category: no row, no gap. 6. Close the app and open it: the rows show at once.
+- Status: **not device tested**. JVM `NewReleaseLogicTest`; measured with the owner's list in Robolectric.

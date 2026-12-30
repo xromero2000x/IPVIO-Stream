@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New releases first: when the playlist has a category for new releases, Home shows it in the rows "New releases · Movies" and "New releases · Series" above "Recently added", and the banner takes its titles from it (T-716). Not device tested.
 - Faster start: a playlist that did not change is no longer read and written again at every start. Before, this only worked after a language had been chosen in the settings (T-713). Not device tested.
 - Your languages first: "Recently added" and the banner on Home show titles in the audio language and the app language, and a large list keeps mostly these in memory. The other languages are still in "Show all", in their categories and in the search (T-715). Not device tested.
 - TVs with slow processors: a playlist just added needs less memory and storage in the first session (T-714). Not device tested.

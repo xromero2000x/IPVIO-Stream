@@ -210,6 +210,8 @@ object CatalogModeLogic {
          */
         private val first: Set<String> = emptySet()
     ) {
+        /** T-716: which categories hold new releases. */
+        private val names = NewReleaseLogic.Names()
         private val vodBytes = (budget * WINDOW_SHARE).toLong()
         private val caps = longArrayOf((vodBytes * MOVIE_SHARE).toLong(), (vodBytes * (1.0 - MOVIE_SHARE)).toLong())
         private class Held(val item: Item?, val row: Long, val added: Long, val seq: Int, val bytes: Long)
@@ -223,14 +225,22 @@ object CatalogModeLogic {
                 else -> b.seq.compareTo(a.seq)
             }
         }
-        /** Movies and series of the other languages, then of the languages in [first]. */
-        private val heaps = Array(4) { PriorityQueue(if (it < 2 || first.isNotEmpty()) 1024 else 1, order) }
-        private fun size(k: Int): Int = heaps[k].size + heaps[k + 2].size
+        /** T-715, T-716: per place of a title ([NewReleaseLogic.rank]) the movies and the series. */
+        private val heaps = Array(8) { PriorityQueue(if (it < 2 || first.isNotEmpty()) 1024 else 1, order) }
+        private fun heap(k: Int, rank: Int) = heaps[k + 2 * rank]
+        private fun size(k: Int): Int = heap(k, 0).size + heap(k, 1).size + heap(k, 2).size + heap(k, 3).size
 
-        /** Takes out the weakest title of kind [k] (T-715: of the other languages, unless they are down to their part). */
+        /**
+         * Takes out the weakest title of kind [k]: of the other languages (English last), unless they are down to their part (T-715);
+         * then of the viewer's languages, new releases last (T-716).
+         */
         private fun drop(k: Int): Boolean {
-            val others = heaps[k].size
-            val h = (if (heaps[k + 2].isEmpty() || others.toLong() * OTHERS_PART > size(k)) heaps[k] else heaps[k + 2]).poll() ?: return false
+            val others = heap(k, NewReleaseLogic.REST).size + heap(k, NewReleaseLogic.ENGLISH).size
+            val all = size(k)
+            val low = if (others.toLong() * OTHERS_PART > all) NewReleaseLogic.REST else NewReleaseLogic.OWN
+            val x = heap(k, low); val y = heap(k, low + 1)
+            // without a title in the viewer's languages only the date counts, as before
+            val h = (if (x.isEmpty() || (others == all && y.isNotEmpty() && order.compare(y.peek(), x.peek()) < 0)) y else x).poll() ?: return false
             used[k] -= h.bytes
             dropped++
             return true
@@ -276,7 +286,8 @@ object CatalogModeLogic {
             if (vodOff) return false
             vodOff = true
             var out = 0
-            for (k in 0..1) { out += size(k); heaps[k].clear(); heaps[k + 2].clear(); used[k] = 0L }
+            for (k in 0..1) { out += size(k); used[k] = 0L }
+            heaps.forEach { it.clear() }
             dropped += out
             return out > 0
         }
@@ -293,16 +304,16 @@ object CatalogModeLogic {
         fun offer(i: Item) {
             if (hidden.isNotEmpty() && LangTagLogic.hides(hidden, i.lang, i.kind)) return
             if (cut != null && i.group in cut) return
-            add(i, 0L, i.kind, i.added, i.episodes.size, i.id in refs, i.lang in first)
+            add(i, 0L, i.kind, i.added, i.episodes.size, i.id in refs, if (first.isEmpty()) 0 else NewReleaseLogic.rank(i.lang, first, i.kind != Kind.LIVE && names.isNew(i.group)))
         }
 
         /**
          * F10: one row of the database in row order, already of a shown language ([episodes] = its stored episode count,
-         * [ref] = its id is a user reference, [own] = in one of the viewer's languages). Used with [rows]; never mixed with [offer].
+         * [ref] = its id is a user reference, [rank] = its place, [NewReleaseLogic.rank]). Used with [rows]; never mixed with [offer].
          */
-        fun offerRow(row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean, own: Boolean = false) = add(null, row, kind, added, episodes, ref, own)
+        fun offerRow(row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean, rank: Int = 0) = add(null, row, kind, added, episodes, ref, rank)
 
-        private fun add(i: Item?, row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean, own: Boolean) {
+        private fun add(i: Item?, row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean, rank: Int) {
             val s = seq++
             total[kind.ordinal]++
             if (!keep) return
@@ -310,7 +321,7 @@ object CatalogModeLogic {
             if (vodOff) { dropped++; return }   // T-301
             val k = if (kind == Kind.MOVIE) 0 else 1
             val h = Held(i, row, added, s, TITLE_BYTES + EPISODE_BYTES * episodes)
-            heaps[if (own) k + 2 else k].add(h); used[k] += h.bytes
+            heap(k, rank).add(h); used[k] += h.bytes
             while (used[k] > caps[k] && size(k) > floor) if (!drop(k)) break
         }
 
@@ -425,10 +436,12 @@ object CatalogModeLogic {
      * F10: the rows a window is chosen from after a language change: row number, kind, date added and episode count of every
      * title in the [hiddenLangs] shown languages, in row order (= parse order). [hiddenLangs] placeholders, passed as text.
      * SQLite 3.9.2: a plain `LEFT JOIN` on the primary key of `episodes`.
-     * T-715: the fifth column says whether the title is in one of [own] languages; their placeholders come first.
+     * T-715: the fifth column is the place of the title's language ([NewReleaseLogic.rank]: 2 = one of [own] languages, 1 = English);
+     * the placeholders of [own] come first. T-716: the sixth column is its category.
      */
     fun windowSql(hiddenLangs: Int, own: Int = 0): String =
-        "SELECT i.rowid, i.kind, i.added, e.n, " + (if (own > 0) "i.lang IN (" + List(own) { "?" }.joinToString(",") + ")" else "0") + " FROM item i LEFT JOIN episodes e ON e.series = i.rowid" +
+        "SELECT i.rowid, i.kind, i.added, e.n, " + (if (own > 0) "CASE WHEN i.lang IN (" + List(own) { "?" }.joinToString(",") + ") THEN 2 WHEN i.lang = 'en' THEN 1 ELSE 0 END" else "0") +
+            ", i.grp FROM item i LEFT JOIN episodes e ON e.series = i.rowid" +
             (if (hiddenLangs > 0) " WHERE i.lang NOT IN (" + List(hiddenLangs) { "?" }.joinToString(",") + ")" else "") +
             " ORDER BY i.rowid"
 

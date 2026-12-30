@@ -116,6 +116,7 @@ object Lang {
         loadT687Texts()  // T-687: titles in the category search
         loadT702Texts()  // T-702: speed test in Diagnostics
         loadT703Texts()  // T-703: free space before a download
+        loadT716Texts()  // T-716: rows "New releases" on Home
         loadT705Texts()  // T-705, T-706: help lines of "Device performance" and "Match frame rate"
         loadT677Texts()  // T-677: the picture keeps standing
         loadT666Texts()  // T-666: picture of a channel too heavy, T-670: names of audio tracks

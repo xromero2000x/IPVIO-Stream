@@ -1,4 +1,4 @@
-3407
+3410
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦The app asks TMDB with your key for title lists and, for every suitable title, for the age rating: at most {#0} requests at first, later for new titles and to refresh. For the rating the TMDB numbers of these titles are sent, nothing else from your playlist. Loading runs in the background and pauses while something is playing.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦A larger buffer loads more of the film in advance and prevents stuttering on a weak connection; in return the start takes a little longer and more memory is used. “Automatic” starts normally and enlarges the buffer by itself if playback stutters repeatedly (currently level {#0}). Applies from the next title you start.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Your library has {#0} movies and series – the limit for automatic genres is {#1}. In Settings > Playlists > “Content languages”, hide the languages you don’t need. Genres are then detected in the background.
@@ -534,6 +534,7 @@ Aus Favoriten übernehmen¦Take over from favorites
 Aus Senderliste …¦From channel list …
 Aus Zwischenablage einfügen¦Paste from clipboard
 Aus dem Archiv ansehen¦Watch from archive
+Aus der Kategorie für Neuheiten deiner Playlist¦From your playlist’s category for new releases
 Aus einer Datei auf diesem Gerät¦From a file on this device
 Aus meinen Reaktionen lernen¦Learn from my reactions
 Aus welchen Ländern möchtest du etwas sehen?¦Which countries do you want to watch?
@@ -2037,6 +2038,8 @@ Neuen Code anfordern¦Request new code
 Neuer Name:¦New name:
 Neuere Jahre¦Newer years
 Neueste Ergebnisse¦Latest results
+Neuheiten · Filme¦New releases · Movies
+Neuheiten · Serien¦New releases · Series
 Nicht belegt¦Not set
 Nicht genug Speicher frei¦Not enough storage
 Nicht genug Speicher frei. Der geladene Teil wurde gelöscht.¦Not enough storage. The loaded part was deleted.
