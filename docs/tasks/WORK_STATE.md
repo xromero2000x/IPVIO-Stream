@@ -1,8 +1,9 @@
-## UPDATE 2026-12-30 - T-722 and T-723: a channel does not stop when its server does (coded, not merged)
+## UPDATE 2026-12-30 - T-722 and T-723: a channel does not stop when its server does (goes into main)
 
 - `docs/tasks/T-722-hidden-reconnect.md`, `docs/tasks/T-723-quiet-reserve.md`, ADR 0015, B-1023, B-1024. Approved by the repository owner ("code both").
 - Checks: 5,186 JVM tests, 0 failed, 3 skipped; debug and bench builds; check scripts clean. Laboratory `AirLab` with the code of the app (numbers in ADR 0015); real player screen (`LiveStopLab`): every end of a connection hidden. **Not device tested.**
 - Report of the owner with two photos: a movie (H.264 1080p, 3.8 Mbit/s) stops, 1.5 s and 1.0 s in the memory, circle at 9 %. That percent fits the 10 s refill used before T-721 (15 s or more since), so the photos probably show an older build; to be confirmed by the owner. The technical info now shows the reserve on the storage.
+- T-722 and T-723 go into `main` with the owner's yes of 30 Dec 2026 (no release, the version stays). A result from the Hitachi is not known yet.
 - Next free: T-724, B-1025, TESTING T578, ADR 0016.
 
 ## UPDATE 2026-12-30 - Audit: Live TV without interruptions (no app code changed)
