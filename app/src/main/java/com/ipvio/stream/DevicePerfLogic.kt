@@ -7,6 +7,7 @@ package com.ipvio.stream
  * - Automatic (default): on devices with little memory (tier 0, about 1.5 GB or less) the plain look of "Weak device" (T-396, before
  *   only when chosen by hand), the work nobody sees starts later (genre detection, search index), cards use the smaller images and the
  *   home screen is not kept under a detail page (T-307c). Everything else as on a strong device.
+ *   T-705: the same on devices with up to 2 GB and only slow cores ([SlowCpuLogic]).
  * - Weak device: no animations, no background picture behind the home rows, no running slideshow bar, no poster preview,
  *   no focus shadow, smaller card images, a small image cache, search index only when the search opens, the home screen is
  *   not kept under a detail page, genre detection later.
@@ -45,7 +46,8 @@ object DevicePerfLogic {
         val decoders: Int
     )
 
-    fun profile(mode: Int, detectedTier: Int): Profile {
+    /** [slowCores] = [SlowCpuLogic.slow] (T-705); it counts in "Automatic" only and leaves the size of the image cache alone. */
+    fun profile(mode: Int, detectedTier: Int, slowCores: Boolean = false): Profile {
         val tier = detectedTier.coerceIn(0, 2)
         return when (mode) {
             WEAK -> Profile(
@@ -57,7 +59,7 @@ object DevicePerfLogic {
                 keepHome = true, genreDelayMs = GENRE_DELAY_MS, imageTier = maxOf(tier, 1), decoders = 4
             )
             else -> {
-                val low = tier == 0
+                val low = tier == 0 || slowCores
                 Profile(
                     reduceVisuals = low, smallImages = low, searchOnDemand = false,
                     searchDelayMs = if (low) SEARCH_DELAY_LIGHT_MS else StartupLogic.SEARCH_INDEX_DELAY_MS,

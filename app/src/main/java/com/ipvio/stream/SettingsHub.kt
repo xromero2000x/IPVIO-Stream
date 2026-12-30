@@ -839,7 +839,8 @@ private fun GeneralPage(ctx: Context) {
     ToggleRow("Bildschirm beim Stöbern wach halten", "An: Der Fernseher geht nicht in den Bildschirmschoner oder Ruhezustand, solange die App offen ist. Aus: nur während der Wiedergabe.", General.keepAwakeBrowse) { General.setKeepAwakeBrowse(ctx, it) }
     // T-070: device performance (Automatic / Weak device / Strong device), see DevicePerfLogic
     val perfNames = listOf("Automatisch", "Schwaches Gerät", "Starkes Gerät")
-    SelectRow("Geräteleistung", perfNames[DevicePerf.mode], perfNames, DevicePerf.mode, help = listOf("Automatisch: bei wenig Arbeitsspeicher die schlichte Fassung, sonst alles. Schwaches Gerät: immer schlicht, ohne Animationen, Hintergrundbild und Vorschau, mit kleineren Bildern. Starkes Gerät: alles an, auch bei wenig Arbeitsspeicher.")) {
+    SelectRow("Geräteleistung", perfNames[DevicePerf.mode], perfNames, DevicePerf.mode, help = listOf("Automatisch: bei wenig Arbeitsspeicher die schlichte Fassung, sonst alles. Schwaches Gerät: immer schlicht, ohne Animationen, Hintergrundbild und Vorschau, mit kleineren Bildern. Starkes Gerät: alles an, auch bei wenig Arbeitsspeicher.",
+        "„Automatisch“ nimmt die schlichte Fassung auch bei 2 GB Arbeitsspeicher und langsamem Prozessor.")) {
         // T-097: picking "Weak device" by hand also switches Movies/Series to the lighter grid view (can be switched back there)
         val was = DevicePerf.mode
         DevicePerf.set(ctx, it)
@@ -1008,12 +1009,13 @@ private fun PlayerPage(ctx: Context) {
     // T-379f: autoFps is the old switch, Always the key fps_always; T-671: Automatic (the default) the key fps_auto. The last two count only with autoFps on
     val fpsNames = listOf("Aus", "Automatisch", "Nur nahtlos", "Immer (kurz schwarzes Bild)")
     val fpsMode = FrameRateModeLogic.choice(FrameRateModeLogic.now())
-    SelectRow("Bildrate anpassen", fpsNames[fpsMode], fpsNames, fpsMode, help = listOf("Passt die Bildwiederholrate des Fernsehers an den Film an (z. B. 24 Bilder), wenn der Fernseher das ohne Bildaussetzer kann. Bei Fire TV zusätzlich in den Geräteeinstellungen „Originale Bildrate anpassen“ prüfen.", "„Nur nahtlos“ wechselt nur, wenn der Fernseher ohne Bildaussetzer umschalten kann (wie bisher). „Immer“ stellt den Fernseher auch dann auf die Bildrate des Titels ein, wenn er dabei kurz schwarz wird; das beseitigt Ruckeln bei Sendern mit 25 oder 50 Bildern auf einem 60-Hz-Fernseher. Mit Android 6 bis 11 wird dafür ein Anzeigemodus gewählt und beim Schließen des Players zurückgesetzt. Gilt ab dem nächsten gestarteten Titel.", FPS_AUTO_HELP)) {
+    SelectRow("Bildrate anpassen", fpsNames[fpsMode], fpsNames, fpsMode, help = listOf("Passt die Bildwiederholrate des Fernsehers an den Film an (z. B. 24 Bilder), wenn der Fernseher das ohne Bildaussetzer kann. Bei Fire TV zusätzlich in den Geräteeinstellungen „Originale Bildrate anpassen“ prüfen.", "„Nur nahtlos“ wechselt nur, wenn der Fernseher ohne Bildaussetzer umschalten kann (wie bisher). „Immer“ stellt den Fernseher auch dann auf die Bildrate des Titels ein, wenn er dabei kurz schwarz wird; das beseitigt Ruckeln bei Sendern mit 25 oder 50 Bildern auf einem 60-Hz-Fernseher. Mit Android 6 bis 11 wird dafür ein Anzeigemodus gewählt und beim Schließen des Players zurückgesetzt. Gilt ab dem nächsten gestarteten Titel.", FPS_AUTO_HELP,
+        "Bei Filmen und Serien stellt „Automatisch“ den Fernseher beim Laden einmal um, wenn er das kann. Das Bild ist dabei kurz schwarz, danach nicht mehr.")) {
         val m = FrameRateModeLogic.fromChoice(it)
         AppSettings.setAutoFps(ctx, m != FrameRateModeLogic.Mode.OFF)
         PlaybackPrefs.setFpsAlways(ctx, m == FrameRateModeLogic.Mode.ALWAYS)
         PlaybackPrefs.setFpsAuto(ctx, m == FrameRateModeLogic.Mode.AUTO)
-        LiveRate.chosen(findActivity(ctx))
+        LiveRate.chosen(findActivity(ctx)); FilmRate.chosen(findActivity(ctx))
     }
     }
     if (tab == 4) {
@@ -1030,6 +1032,13 @@ private fun PlayerPage(ctx: Context) {
     }
 }
 
+/** T-706: the mode of the display and the rates it offers in the same size. */
+private fun displayModes(ctx: Context): String = runCatching {
+    val d = findActivity(ctx)?.window?.decorView?.display ?: return ""
+    val cur = DisplayRate.dMode(d.mode)
+    " · " + LiveRateLogic.hz(cur) + " (" + LiveRateLogic.offers(cur, d.supportedModes.map { DisplayRate.dMode(it) }) + " Hz)"
+}.getOrDefault("")
+
 /** Diagnostics report as label and value pairs (T-055). The TV page and the phone page both show it. */
 internal fun diagReportLines(ctx: Context): List<Pair<String, String>> {
     val cfg = ctx.resources.configuration
@@ -1045,7 +1054,7 @@ internal fun diagReportLines(ctx: Context): List<Pair<String, String>> {
         "Version" to version,
         "Installiert" to runCatching { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime)) }.getOrDefault("?"),
         "Sprache" to (Lang.code() + " · Index " + Lang.index),
-        "Bildschirm" to "${cfg.screenWidthDp} × ${cfg.screenHeightDp} dp · Dichte ${"%.2f".format(java.util.Locale.US, dens)}",
+        "Bildschirm" to "${cfg.screenWidthDp} × ${cfg.screenHeightDp} dp · Dichte ${"%.2f".format(java.util.Locale.US, dens)}" + displayModes(ctx),
         "Playlist" to (PlaylistStore.lists.getOrNull(PlaylistStore.active)?.name ?: "keine"),
         "Inhalte" to "${counts.first} Sender · ${counts.second} Filme · ${counts.third} Serien",
         "Ladezustand" to (if (PlaylistStore.loading) "lädt …" else PlaylistStore.error ?: "bereit"),

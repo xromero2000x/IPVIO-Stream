@@ -6919,7 +6919,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 
 ### B-989 Match frame rate: Automatic, Live TV at 50 Hz (T-671)
 
-- Expected: 1. "Match frame rate" has "Off", "Automatic" (default), "Only seamless" and "Always (short black picture)". 2. With "Automatic" on a TV or box that offers 50 Hz in the size it shows, channels and catch-up with 25 or 50 pictures play at 50 Hz: one short black picture, then no more between channels and in the menus. Films, series and leaving the app give the usual mode back. 3. The display changes only when a title opens, never while a channel is watched (T-679). The very first change comes with the next channel after one that was watched for 20 seconds; leaving the player before 3 minutes have passed gives the old mode back; two exits in a row within 30 seconds of the change end it for this display, a longer stay clears the count, zapping never counts. After a channel with 30 or 60 pictures the next one gets the usual mode. 4. Without 50 Hz, on phones, or with frame rate changes off in the system: nothing changes. 5. The report says what the display offers, what was asked and what was reached.
+- Expected: 1. "Match frame rate" has "Off", "Automatic" (default), "Only seamless" and "Always (short black picture)". 2. With "Automatic" on a TV or box that offers 50 Hz in the size it shows, channels and catch-up with 25 or 50 pictures play at 50 Hz: one short black picture, then no more between channels and in the menus. Leaving the app gives the usual mode back; movies and series have their own rule (B-1011). 3. The display changes only when a title opens, never while a channel is watched (T-679). The very first change comes with the next channel after one that was watched for 20 seconds; leaving the player before 3 minutes have passed gives the old mode back; two exits in a row within 30 seconds of the change end it for this display, a longer stay clears the count, zapping never counts. After a channel with 30 or 60 pictures the next one gets the usual mode. 4. Without 50 Hz, on phones, or with frame rate changes off in the system: nothing changes. 5. The report says what the display offers, what was asked and what was reached.
 - Marker: `if (known!!.ok) go(id) else startTrial(id)` in `app/src/main/java/com/ipvio/stream/LiveRateLogic.kt`
 - Marker: `class LiveRateMachine(` in `app/src/main/java/com/ipvio/stream/LiveRateLogic.kt`
 - Marker: `if (foreground) LiveRate.opened(findActivity(ctx), cur.live || cur.archive != null)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
@@ -7105,3 +7105,29 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Test steps (**not device tested**, Hitachi 65HAK5751, TCL 65C715): 1. Settings > Diagnostics > "Test speed": the ring turns, after about ten seconds a number stands there. 2. Start it again and leave the page with Back: the app stays quick. 3. Read "Hardware" and "Decoders of the device" in the report below; "Open on phone" shows the same.
 - Status: **not device tested**. JVM `AppSpeedLogicTest`.
 
+### B-1009 Back from standby with a channel or a movie open (T-704)
+
+- Expected: when the TV wakes up after 8 seconds or more of standby, the title is opened again at once: a channel at the live picture, a movie or an episode at its place, a paused title stays paused. This also holds when the TV slept so deeply that no timer ran. A shorter stay away goes on as before. The second picture of two channels at once does the same.
+- Marker: `if (BackgroundReleaseLogic.overdue(released, player.mediaItemCount, away))` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `state.overslept(p.mediaItemCount, awayClock.back())` in `app/src/main/java/com/ipvio/stream/DualView.kt`
+- Marker: `class AwayClock(` in `app/src/main/java/com/ipvio/stream/BackgroundReleaseLogic.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Open a channel, put the TV in standby with the power key, wait 10 minutes, switch it on: the picture comes within a few seconds. 2. The same with a movie: it goes on at its place. 3. Pause a movie, standby, on: it is still paused, Play goes on. 4. Home key and back within 5 seconds: no new loading. 5. Two channels at once, standby, on: both pictures come back.
+- Status: **not device tested**. JVM `BackgroundReleaseLogicTest`; the real player page by hand `docs/testing/FilmLab.kt.txt`.
+
+### B-1010 Plain look on TVs with 2 GB and slow cores (T-705)
+
+- Expected: Settings > General > Device performance "Automatic" gives the plain look also with 1.5 to 2 GB of memory when the device has only small ARM cores with at most 1.55 GHz, or small cores whose clock it does not tell. Everything else keeps its look. "Strong device" and "Weak device" are as before; buffers and picture cache do not change.
+- Marker: `val low = tier == 0 || slowCores` in `app/src/main/java/com/ipvio/stream/DevicePerfLogic.kt`
+- Marker: `SlowCpuLogic.slow(mb, parts, khz)` in `app/src/main/java/com/ipvio/stream/DevicePerf.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Fresh start: the menus have no animations; the report in Diagnostics has a line "Device performance: ... plain look". 2. Choose "Strong device": the animations are back. 3. A quick stick or box with 2 GB: looks as before.
+- Status: **not device tested**. JVM `SlowCpuLogicTest`.
+
+### B-1011 Movies at the rate of the film (T-706)
+
+- Expected: 1. "Match frame rate: Automatic" on a TV or box that offers a fitting mode in the size it shows: movies and episodes with 24 pictures a second play at 24, 48 or 120 Hz, those with 25 at 50 Hz. The change is made once while the title loads, with a short black picture; the title starts after it. 2. Nothing changes while a title plays, nor before the next episode with the same rate. 3. Closing the player, leaving the app or a channel gives the usual mode back. 4. Without a fitting mode, on phones, or with frame rate matching switched off in Android, nothing happens and nothing waits. 5. Leaving twice within 30 seconds of the first changes ends it for this display; choosing the setting again starts anew. 6. Diagnostics names the mode of the display and the rates it offers.
+- Marker: `class FilmRateMachine(` in `app/src/main/java/com/ipvio/stream/FilmRateLogic.kt`
+- Marker: `loadControl.hold = filmRate::holding` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `FilmRate.opened(findActivity(ctx), built.filmRate) { readyOnce }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `FilmRate.stopped()` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Settings > Diagnostics, line of the display: note the rates. Only 60 Hz: films are as before, stop here. 2. Start a movie: black for a moment while loading, then it plays without another black picture. The camera moves evenly. 3. Let the next episode start: no black picture. 4. Back to the menus: they move as quickly as before. 5. Open a channel after the movie: it plays. 6. Leave a movie with the Home key and come back: it goes on at its place.
+- Status: **not device tested**. JVM `FilmRateLogicTest`; the real player page by hand `docs/testing/FilmLab.kt.txt`.

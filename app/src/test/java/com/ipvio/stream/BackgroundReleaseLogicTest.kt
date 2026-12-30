@@ -59,4 +59,36 @@ class BackgroundReleaseLogicTest {
         assertEquals(Resume.PREPARE, BackgroundReleaseLogic.onResume(released = true, live = false, archive = false))
         assertEquals(Resume.PREPARE, BackgroundReleaseLogic.onResume(released = true, live = true, archive = true))
     }
+
+    /** T-704: a TV: [up] stands still while it sleeps. */
+    private class Tv { var now = 100_000L; var up = 100_000L; val c = AwayClock({ now }, { up }); fun run(ms: Long) { now += ms; up += ms }; fun sleep(ms: Long) { now += ms } }
+
+    @Test fun standbyCountsAlsoWhenTheTimerStoodStill() {
+        val t = Tv(); t.c.paused(); t.run(200); t.c.stopped(); t.run(2_000); t.sleep(600_000); t.run(300)
+        val away = t.c.back()
+        assertTrue(away >= 600_000L)
+        assertTrue(BackgroundReleaseLogic.overdue(released = false, mediaItemCount = 1, awayMs = away))
+        assertFalse(BackgroundReleaseLogic.overdue(released = true, mediaItemCount = 1, awayMs = away))
+        assertFalse(BackgroundReleaseLogic.overdue(released = false, mediaItemCount = 0, awayMs = away))
+        assertEquals(0L, t.c.back())
+    }
+
+    @Test fun aSleepBeforeTheAppWasToldToStopCounts() {
+        val t = Tv(); t.c.paused(); t.sleep(60_000); t.c.stopped(); t.run(100)
+        assertTrue(t.c.back() >= 60_000L)
+    }
+
+    @Test fun aQuickSwitchOrAWindowInFrontKeepsThePlayer() {
+        val t = Tv(); t.c.paused(); t.run(300); t.c.stopped(); t.run(5_000)
+        assertFalse(BackgroundReleaseLogic.overdue(false, 1, t.c.back()))
+        t.run(3_600_000); t.c.paused(); t.run(60_000)   // paused by a window of the system, never stopped
+        assertEquals(0L, t.c.back())
+    }
+
+    @Test fun theSecondPictureIsOpenedAgainAfterStandby() {
+        val s = SecondStreamState(); s.begin("a"); s.onPause(playWhenReady = true, failed = false); s.onStop(); s.onStart()
+        assertTrue(s.overslept(1, 600_000L)); assertEquals(SecondStreamState.Back.OPEN, s.onResume(broken = false))
+        s.onPause(playWhenReady = true, failed = false)
+        assertFalse(s.overslept(1, 3_000L)); assertEquals(SecondStreamState.Back.PLAY, s.onResume(broken = false))
+    }
 }

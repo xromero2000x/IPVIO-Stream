@@ -51,6 +51,9 @@ object LiveRate {
         c.getSystemService(DisplayManager::class.java).matchContentFrameRateUserPreference == DisplayManager.MATCH_CONTENT_FRAMERATE_NEVER
     }.getOrDefault(false)
 
+    /** T-706: the same rule for movies. */
+    internal fun allowed(a: Activity): Boolean = LiveRateLogic.allowed(FrameRateModeLogic.now(), MobilePrefs.isMobile(a), systemNever(a))
+
     private fun ready(a: Activity?): Boolean {
         if (a == null) return false
         app = a.applicationContext

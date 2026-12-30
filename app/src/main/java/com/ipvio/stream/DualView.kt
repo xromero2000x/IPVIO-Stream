@@ -108,16 +108,20 @@ internal fun SecondStream(item: Item, split: Boolean, audioOn: Boolean, modifier
     val lifecycle = remember(ctx) { findActivity(ctx)?.lifecycle }
     DisposableEffect(lifecycle) {
         val relH = Handler(Looper.getMainLooper())
+        val awayClock = AwayClock(SystemClock::elapsedRealtime, SystemClock::uptimeMillis)   // T-704
         val releaseRun = Runnable { if (p != null && state.release(p.mediaItemCount)) runCatching { p.stop() } }
         val obs = LifecycleEventObserver { _, ev ->
             when (ev) {
                 Lifecycle.Event.ON_START -> { state.onStart(); relH.removeCallbacks(releaseRun) }
-                Lifecycle.Event.ON_STOP -> { state.onStop(); relH.postDelayed(releaseRun, BackgroundReleaseLogic.DELAY_MS) }
-                Lifecycle.Event.ON_PAUSE -> { state.onPause(p?.playWhenReady == true, failed); p?.pause() }
-                Lifecycle.Event.ON_RESUME -> when (state.onResume(broken = p != null && (p.playerError != null || p.playbackState == Player.STATE_ENDED))) {
-                    SecondStreamState.Back.OPEN -> openTick++
-                    SecondStreamState.Back.PLAY -> { p?.seekToDefaultPosition(); p?.play() }
-                    SecondStreamState.Back.NONE -> {}
+                Lifecycle.Event.ON_STOP -> { awayClock.stopped(); state.onStop(); relH.postDelayed(releaseRun, BackgroundReleaseLogic.DELAY_MS) }
+                Lifecycle.Event.ON_PAUSE -> { state.onPause(p?.playWhenReady == true, failed); awayClock.paused(); p?.pause() }
+                Lifecycle.Event.ON_RESUME -> {
+                    if (p != null && state.overslept(p.mediaItemCount, awayClock.back())) runCatching { p.stop() }
+                    when (state.onResume(broken = p != null && (p.playerError != null || p.playbackState == Player.STATE_ENDED))) {
+                        SecondStreamState.Back.OPEN -> openTick++
+                        SecondStreamState.Back.PLAY -> { p?.seekToDefaultPosition(); p?.play() }
+                        SecondStreamState.Back.NONE -> {}
+                    }
                 }
                 else -> {}
             }
