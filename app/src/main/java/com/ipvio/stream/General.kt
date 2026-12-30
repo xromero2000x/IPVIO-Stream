@@ -134,6 +134,7 @@ object General {
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun init(c: Context) {
+        Lang.attach(c)   // T-709: services and workers come here without the main screen
         val p = prefs(c)
         autoStart = p.getBoolean("auto_start", false)
         startTab = p.getInt("start_tab", 0).coerceIn(0, 4)

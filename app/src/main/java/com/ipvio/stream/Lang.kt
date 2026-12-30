@@ -26,17 +26,28 @@ object Lang {
     @Volatile var prewarmMs = 0L
         private set
 
+    /** T-709: languages with ready texts in `assets/texts/`, made from the dictionaries by `ReadyTextsTest` (it also says how). */
+    internal val READY = listOf("fr", "en", "es")
+    @Volatile private var assets: android.content.res.AssetManager? = null
+
+    /** Before the first text: gives access to the ready texts. Without it all dictionaries are read, as for the other languages. */
+    fun attach(c: android.content.Context) { if (assets == null) assets = c.applicationContext.assets }
+
     private fun ensureLoaded() {
         if (loaded) return
-        // T-047: also called from the start-up thread of [prewarm]; the flag is set only when everything is registered
-        synchronized(this) { if (!loaded) register() }
+        // T-047: also called from the start-up thread of [prewarm]
+        synchronized(this) { if (!loaded) { I18nCore.source(::readyLines, ::register); loaded = true } }
+    }
+
+    private fun readyLines(li: Int): List<String>? {
+        val code = I18nCore.CODES[li]
+        return if (code in READY) assets?.open("texts/$code.txt")?.bufferedReader()?.use { it.readLines() } else null
     }
 
     private fun register() {
         val t0 = android.os.SystemClock.elapsedRealtime()
         registerDictionaries()
         loadMs = android.os.SystemClock.elapsedRealtime() - t0
-        loaded = true
     }
 
     /** Every dictionary the app has, without Android, so JVM tests see the same texts as the app (T-477). */

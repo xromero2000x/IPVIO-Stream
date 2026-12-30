@@ -26,7 +26,7 @@ Question of the repository owner. Read at `92c4644b`. **Findings and proposals o
 | Task | Content | Gain | Risk | Order |
 |---|---|---|---|---|
 | T-709 (OP-01, OP-05) | At the first start after an installation the finished rows of the language in use are written to a small file in the cache folder, marked with the version and the language. Later starts read only that file; the blocks of the other languages are not touched. A missing or damaged file: as today. Patterns look at the first letters first | Laboratory: 297 KB, 0.08 s instead of 0.51 s; about 6 to 9 MB less memory. The first start after an installation or a language change stays as it is | low to medium: every text of the app goes through it. A test compares all rows in all languages with today's result | 1 |
-| T-710 (OP-02) | Only `arm64-v8a` and `armeabi-v7a` in the APK | 9.9 MB less to download and to store | low; x86 devices and most emulators can no longer install it. Gradle change, needs approval | 2 |
+| T-710 (OP-02), **declined by the owner** | Only `arm64-v8a` and `armeabi-v7a` in the APK | 9.9 MB less to download and to store | low; x86 devices and most emulators can no longer install it. Gradle change, needs approval | 2 |
 | T-711 (OP-04) | The throttle of the channel list also for the Home and Browse rows | fewer pictures and rows drawn while an arrow is held | low to medium: focus paths | 3 |
 | T-688 | Search button in an opened category (`search-in-movies-2026-12-29.md`) | comfort | low, visible | 4 |
 | T-712 (`TECH-DEBT.md` 18) | The last picture stays until the next channel starts, instead of black | comfort, not faster | medium to high: player core, one more picture in memory | later |

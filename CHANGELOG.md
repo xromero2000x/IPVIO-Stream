@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Faster start in French, English and Spanish: the app reads only the texts of its language instead of those of all 16, and needs less memory (T-709). Not device tested.
+- Home, Movies, Series, Favorites and the pages behind "Show all": a held arrow moves at the same steady rate as in the channel lists, so weak devices keep up (T-711). Not device tested.
 - Movies decoded by the app: on boxes and TVs with an older graphics chip (for example the Xiaomi Mi Box S, first generation) fine details stay sharp in Full HD (T-708). Not device tested.
 - Downloads: before the start the app says how much a movie, an episode or a season takes and how much storage stays free. It warns when little is left and refuses when less than 1 GB would remain (100 MB on an SD card or a USB stick). While loading it watches the free space, stops a download that does not fit and deletes its part. Before, a download could fill the storage, and then playlists and settings could no longer be saved (T-703). Not device tested.
 - Back from standby: a channel or a movie that was open is opened again at once, also after a night. Before, the picture could stay black or stand still for 15 seconds or more (T-704). Not device tested.
