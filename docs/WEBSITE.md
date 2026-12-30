@@ -118,6 +118,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-715 | Home, languages | "Recently added" on Home shows the audio and app languages first; every language is behind "Show all" |
 | T-716 | Home | Rows "New releases · Movies" and "New releases · Series": where they come from (category name), move or hide them in "Customize home" |
 | T-717 | Live TV | "All channels" for French viewers: national channels by number, then Canal+, then the playlist |
+| T-718 | Live TV | "All channels" for French viewers: after Canal+ come beIN, Ligue 1+, DAZN and other sport, then themes; event channels near the end |
 | T-667 | none | Nothing to operate |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

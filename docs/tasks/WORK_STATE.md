@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - "All channels": sport after Canal+, then themes (T-718), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-718-french-channel-blocks.md`. 5,113 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-713 to T-717 below.
+- Next free: T-719, B-1020, TESTING T573, ADR 0014.
+
 ## UPDATE 2026-12-30 - "All channels" in the order of French television (T-717), branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-717-french-channel-order.md`. 5,111 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-713 to T-716 below.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Live TV in French: in "All channels" Canal+ is followed by beIN, Ligue 1+, RMC Sport, Eurosport and DAZN, then the other channels by theme. Channels that only carry events, round-the-clock channels and channels of other languages come last. beIN MAX channels no longer appear twice (T-718). Not device tested.
 - Live TV in French: "All channels" starts with the national channels by their number (TF1, France 2, France 3 ...), then Canal+, then all others. The channel list in the player and the TV guide show the same order (T-717). Not device tested.
 - New releases first: when the playlist has a category for new releases, Home shows it in the rows "New releases · Movies" and "New releases · Series" above "Recently added", and the banner takes its titles from it (T-716). Not device tested.
 - Faster start: a playlist that did not change is no longer read and written again at every start. Before, this only worked after a language had been chosen in the settings (T-713). Not device tested.
