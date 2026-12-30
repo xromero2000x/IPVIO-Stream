@@ -250,6 +250,8 @@ class LiveTap(
                             if (refused < 0 && isPermanentHttp(r.code)) { failure = PlaylistLogic.httpError(r.code); return }
                             throw IOException("HTTP " + r.code)
                         }
+                        // T-722: a server that goes silent is noticed while the player still has a reserve; the answer itself may take longer
+                        r.body?.source()?.timeout()?.timeout(LiveTapLogic.SILENT_MS, TimeUnit.MILLISECONDS)
                         val ins = r.body?.byteStream() ?: throw IOException("leer")
                         val since = nowMs(); val from = written
                         while (!closed) {

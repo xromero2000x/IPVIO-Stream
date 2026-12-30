@@ -93,6 +93,8 @@ class FilmReserveLogicTest {
     @Test fun theDiagnosticsLineNamesNothing() =
         assertEquals("Reserve: movie needs 8.0 Mbit/s, 24.5 arrived, up to 598 s ahead, 3 connections, 2 drops hidden, 0 stops", FilmReserveLogic.line(8.0, 24.5, 598_200, 3, 2, 0))
 
+    @Test fun theTechnicalInfoShowsTheStorageToo() { assertEquals(TechText.secs(1_000), TechText.buffer(1_000, 0)); assertEquals(TechText.secs(1_000) + " + 245 s", TechText.buffer(1_000, 245_300)) }
+
     @Before fun load() = Lang.registerDictionaries()
 
     @Test fun theTextsExistInEveryLanguage() {

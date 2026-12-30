@@ -75,11 +75,14 @@ object TsSpliceLogic {
         internal val audioOrVideo get() = audio || video
         internal var lastUs = UNSET
         internal var offsetUs = 0L
+        /** T-722: missing time already left out on this track. */
+        internal var holesUs = 0L
         internal var stepUs = if (audio) AUDIO_STEP_US else VIDEO_STEP_US
 
         internal fun reset() {
             lastUs = UNSET
             offsetUs = 0L
+            holesUs = 0L
         }
 
         /** Whether [outUs] leaves this track's timeline: back from its last sample, or ahead of the newest sample of any track. */
@@ -152,9 +155,15 @@ object TsSpliceLogic {
             return 0L
         }
 
-        /** The time to write for a sample of [t] with the reader's time [rawUs]. */
-        fun map(t: Track, rawUs: Long): Long {
-            if (!active || rawUs == UNSET) return rawUs
+        /**
+         * The time to write for a sample of [t] with the reader's time [readUs]. T-722: [holesUs] = time that never came between the connections of this stream, all in
+         * all. A track leaves it out from its first sample behind the hole on, so that the picture goes on at once instead of standing; sound and picture stay in step.
+         */
+        fun map(t: Track, readUs: Long, holesUs: Long = 0L): Long {
+            if (!active || readUs == UNSET) return readUs
+            val missing = holesUs - t.holesUs
+            if (missing > 0L && (!t.audioOrVideo || t.lastUs == UNSET || readUs - t.holesUs + t.offsetUs - t.lastUs >= missing * 7 / 10)) t.holesUs = holesUs
+            val rawUs = readUs - t.holesUs
             if (!t.audioOrVideo) return rawUs + offsetUs
             anySample = true
             var out = rawUs + offsetUs

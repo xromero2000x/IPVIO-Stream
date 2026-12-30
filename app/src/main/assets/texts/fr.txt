@@ -1,4 +1,4 @@
-3416
+3418
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦L’application demande à TMDB avec votre clé les listes de titres et, pour chaque titre adapté, la classification : au plus {#0} requêtes au début, puis pour les nouveaux titres et l’actualisation. Pour la classification, les numéros TMDB de ces titres sont envoyés, rien d’autre de votre playlist. Le chargement s’exécute en arrière-plan et se met en pause pendant la lecture.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦Un tampon plus grand charge davantage de film à l’avance et évite les saccades sur une connexion faible ; en contrepartie, le démarrage est un peu plus long et la mémoire utilisée plus importante. « Automatique » démarre normalement et agrandit le tampon de lui-même en cas de saccades répétées (actuellement niveau {#0}). S’applique à partir du prochain titre lancé.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Votre bibliothèque contient {#0} films et séries – la limite pour les genres automatiques est de {#1}. Dans Paramètres > Playlists > « Langues des contenus », masquez les langues inutiles. Les genres sont ensuite détectés en arrière-plan.
@@ -797,6 +797,7 @@ Der Link gilt 30 Minuten. Nach der Zahlung schaltet sich dieses Gerät automatis
 Der PrivateKey fehlt in der Konfiguration.¦La PrivateKey manque dans la configuration.
 Der Reiter „Übersicht“ ist ausgeblendet. Deshalb ist dieser Abschnitt nicht zu sehen.¦L’onglet « Aperçu » est masqué, cette section n’est donc pas visible.
 Der Schutz ist aktiv.¦La protection est active.
+Der Sender läuft am Anfang bis zu 5 Minuten lang 3 % langsamer. So entstehen einige Sekunden Reserve, und kurze Störungen der Verbindung sind nicht zu sehen. Das Bild ist dann etwa 3 bis 5 Sekunden später als sonst.¦Au début, la chaîne passe 3 % plus lentement pendant 5 minutes au maximum. Une réserve de quelques secondes se forme ainsi, et les courtes pannes de connexion ne se voient pas. L’image a alors environ 3 à 5 secondes de retard de plus que d’habitude.
 Der Server braucht länger für die Antwort …¦Le serveur met du temps à répondre …
 Der Server des Anbieters lehnt die Verbindung ab (512). Meist ist die Server-Adresse nicht mehr aktuell oder gesperrt.¦Le serveur du fournisseur refuse la connexion (512). En général, l’adresse du serveur n’est plus à jour ou est bloquée.
 Der Server des Anbieters lehnt die Verbindung ab (512). Meist ist die Server-Adresse nicht mehr aktuell oder gesperrt. Beim Anbieter nach der aktuellen Adresse fragen.¦Le serveur du fournisseur refuse la connexion (512). En général, l’adresse du serveur n’est plus à jour ou est bloquée. Demande l’adresse actuelle au fournisseur.
@@ -1710,6 +1711,7 @@ Klartext¦Vue claire
 Klassement¦Classement
 Klassisch¦Classique
 Klein¦Petit
+Kleine Reserve bei Live TV¦Petite réserve pour la TV en direct
 Kleinere Zeilen zeigen mehr Sender auf einmal, das hilft auf großen Fernsehern. Größere Zeilen lassen sich aus der Ferne leichter lesen.¦Des lignes plus petites affichent plus de chaînes à la fois, ce qui aide sur les grands téléviseurs. Des lignes plus grandes se lisent plus facilement de loin.
 Kommende Sendungen¦Prochaines diffusions
 Kommentar¦Commentaires

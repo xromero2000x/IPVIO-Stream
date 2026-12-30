@@ -18,9 +18,9 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 
-/** "Technik-Info" (technical info; round 15, addendum 17): codec, bitrate, frame rate, dropped frames, buffer. Top left of the picture. */
+/** "Technik-Info" (technical info; round 15, addendum 17): codec, bitrate, frame rate, dropped frames, buffer. Top left of the picture. [stored] = film loaded ahead on the storage (ms, T-721). */
 @Composable
-fun BoxScope.PTechOverlay(player: ExoPlayer) {
+fun BoxScope.PTechOverlay(player: ExoPlayer, stored: () -> Long = { 0L }) {
     var lines by remember { mutableStateOf(listOf("…")) }
     LaunchedEffect(player) {
         val samples = ArrayList<Pair<Long, Long>>()
@@ -49,7 +49,7 @@ fun BoxScope.PTechOverlay(player: ExoPlayer) {
                 dc.ensureUpdated()
                 out.add("Bilder: ${dc.renderedOutputBufferCount} gezeigt · ${dc.droppedBufferCount} verworfen")
             }
-            out.add("Puffer: " + TechText.secs(player.totalBufferedDuration))
+            out.add("Puffer: " + TechText.buffer(player.totalBufferedDuration, stored()))
             lines = out
             delay(1000)
         }

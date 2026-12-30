@@ -13,6 +13,9 @@ object LiveTapLogic {
      */
     fun good(ms: Long, bytes: Long): Boolean = ms >= 2_000L || bytes >= 512L * 1024
 
+    /** T-722: no data for this long ends the connection and the next one is made. */
+    const val SILENT_MS = 5_000L
+
     /** No data for this long: the connection is stuck, and a newer address is used at once. */
     const val STUCK_MS = 10_000L
 

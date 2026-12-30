@@ -69,13 +69,13 @@ object SoftAudio {
 
     internal fun output(sink: AudioSink, rescue: SoundRescue = SoundRescue.app): AudioSink = NoPassthroughSink(sink, rescue)
 
-    /** [video] = the decoders to choose from; the main player gives its own ([VideoDecoderSwitch], T-677). */
-    fun factory(ctx: Context, video: MediaCodecSelector = MediaCodecSelector.DEFAULT): DefaultRenderersFactory {
+    /** [video] = the decoders to choose from; the main player gives its own ([VideoDecoderSwitch], T-677) and its [sound] (T-723). */
+    fun factory(ctx: Context, video: MediaCodecSelector = MediaCodecSelector.DEFAULT, sound: LiveSound? = null): DefaultRenderersFactory {
         AudioLevel.init(ctx)
         PlaybackPrefs.init(ctx)
         val mode = PlaybackPrefs.soundMode   // T-379c: Automatic = as before
         SoundRescue.app.always = SoundModeLogic.blockPassthrough(mode)
-        return LevelledRenderersFactory(ctx, (video as? VideoDecoderSwitch)?.app ?: AppPictureLoad())
+        return LevelledRenderersFactory(ctx, (video as? VideoDecoderSwitch)?.app ?: AppPictureLoad(), sound)
             .setMediaCodecSelector(deviceDecoders(video))   // T-655
             .setExtensionRendererMode(
                 when (SoundModeLogic.extension(mode, available(ctx))) {
@@ -91,7 +91,7 @@ object SoftAudio {
      * Same audio sink as Media3's default (DefaultRenderersFactory.buildAudioSink in 1.11.1), plus sound levelling
      * (T-028). The sink is shared by the platform and the FFmpeg audio renderer, so both decoders are covered.
      */
-    private class LevelledRenderersFactory(ctx: Context, private val load: AppPictureLoad) : DefaultRenderersFactory(ctx) {
+    private class LevelledRenderersFactory(ctx: Context, private val load: AppPictureLoad, private val sound: LiveSound?) : DefaultRenderersFactory(ctx) {
         override fun buildAudioSink(
             context: Context,
             enableFloatOutput: Boolean,
@@ -100,7 +100,7 @@ object SoftAudio {
             val sink = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
-                .setAudioProcessors(arrayOf(AudioLevelProcessor()))
+                .setAudioProcessorChain(LiveSoundChain(sound))
                 .build()
             return output(sink)
         }

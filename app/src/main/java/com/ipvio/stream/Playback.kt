@@ -110,6 +110,9 @@ object PlaybackPrefs {
     /** T-721: movies and episodes are loaded ahead on the storage. On by default. */
     var filmReserve by mutableStateOf(true)
         private set
+    /** T-723: a channel plays a little slower until some seconds are ahead ([QuietReserve]). On by default. */
+    var liveReserve by mutableStateOf(true)
+        private set
     /** T-678: what the app has learned about the line of this device. */
     var lineMemory by mutableStateOf(LineLogic.Memory())
         private set
@@ -143,6 +146,7 @@ object PlaybackPrefs {
         fails4k = p.getInt("fails_4k", 0)
         line = LineLogic.clamp(p.getInt("line", LineLogic.AUTO))
         filmReserve = p.getBoolean("film_reserve", true)
+        liveReserve = p.getBoolean("live_reserve", true)
         lineMemory = LineLogic.Memory(
             p.getInt("line_cap", 0).coerceIn(0, 3), p.getLong("line_until", 0L), p.getInt("line_pause", 1).coerceIn(1, LineLogic.MAX_PAUSE),
             p.getLong("line_tried", 0L), p.getLong("line_seen_day", 0L), p.getInt("line_seen_rank", 0), p.getInt("line_seen_key", 0)
@@ -210,6 +214,7 @@ object PlaybackPrefs {
 
     fun setQuality(c: Context, v: Int) { quality = v.coerceIn(0, 3); prefs(c).edit().putInt("quality", quality).apply() }
     fun setFilmReserve(c: Context, v: Boolean) { filmReserve = v; prefs(c).edit().putBoolean("film_reserve", v).apply() }
+    fun setLiveReserve(c: Context, v: Boolean) { liveReserve = v; prefs(c).edit().putBoolean("live_reserve", v).apply() }
     fun setFallback(c: Context, v: Boolean) { autoFallback = v; prefs(c).edit().putBoolean("fallback", v).apply() }
     fun setProbe(c: Context, v: Boolean) { probe = v; prefs(c).edit().putBoolean("probe", v).apply() }
     fun setTunneling(c: Context, v: Boolean) { tunneling = v; prefs(c).edit().putBoolean("tunneling", v).apply() }

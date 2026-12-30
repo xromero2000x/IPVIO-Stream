@@ -51,7 +51,7 @@ class TsSpliceExtractor(private val delegate: Extractor, private val switch: TsS
                         inner.format(format)
                     }
                     override fun sampleMetadata(timeUs: Long, flags: Int, size: Int, offset: Int, cryptoData: TrackOutput.CryptoData?) {
-                        val out = timeline.map(track, timeUs)
+                        val out = timeline.map(track, timeUs, switch.holesUs)
                         timeline.takeJump()?.let { j -> notes.onJump(j)?.let { Diag.note(it) } }
                         inner.sampleMetadata(out, flags, size, offset, cryptoData)
                     }
@@ -128,4 +128,6 @@ class TsSpliceSwitch {
     @Volatile var on = false
     /** T-664: a movie or an episode (not a channel, not catch-up). */
     @Volatile var title = false
+    /** T-722: time that never came between the connections of the stream that loads. */
+    @Volatile var holesUs = 0L
 }

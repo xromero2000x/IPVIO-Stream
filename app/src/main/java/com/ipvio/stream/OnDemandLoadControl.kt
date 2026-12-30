@@ -46,6 +46,8 @@ class OnDemandLoadControl(
 
     /** T-706: true while a movie waits with its start for the display ([FilmRateSwitch.holding], ends by itself). */
     var hold: (Long) -> Boolean = { false }
+    /** T-722: a stopped channel has got its new connection ([LiveLine.late]). */
+    @Volatile var late: () -> Boolean = { false }
 
     /** T-721: how much of a movie or an episode is waited for, memory and storage together; null = another kind of stream. */
     @Volatile var patience: FilmPatience? = null
@@ -166,7 +168,7 @@ class OnDemandLoadControl(
         }
         val reserve = VodBufferLogic.reserveUs(onDemand, started, parameters.playWhenReady, parameters.rebuffering, maxBufferUs)
         val allocated = if (reserve > 0L) delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong() else 0L
-        val go = if (LiveRefill.enough(!onDemand && !preview, parameters.rebuffering, liveRefillMs * 1000L, parameters.bufferedDurationUs, parameters.playbackSpeed)) {
+        val go = if (LiveRefill.enough(!onDemand && !preview, parameters.rebuffering, (if (late()) minOf(liveRefillMs, startMs) else liveRefillMs) * 1000L, parameters.bufferedDurationUs, parameters.playbackSpeed)) {
             true   // T-667
         } else if (VodBufferLogic.reserveMet(reserve, parameters.bufferedDurationUs, parameters.playbackSpeed, allocated, VodBufferLogic.byteCap(byteLimit))) {
             delegate.shouldStartPlayback(parameters)

@@ -1,0 +1,52 @@
+// Laboratory for the audit of the "quiet reserve" (30 Dec 2026), not part of the app: what a channel at 95 to 99 % sounds and looks like.
+// Copy as SlowSpeedLab.kt next to the other laboratories. The sound goes through Media3's own SonicAudioProcessor, the pictures are calculated: each is shown at the refresh nearest to its time.
+package com.ipvio.stream
+
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SonicAudioProcessor
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@androidx.media3.common.util.UnstableApi @RunWith(RobolectricTestRunner::class) @Config(sdk = [34])
+class SlowSpeedLab {
+    private val hz = 48_000
+    /** Runs mono [x] through Sonic at [speed] in pieces of 1024 samples as [ch] channels, first channel back; the time it took goes to [ms]. */
+    private fun sonic(x: ShortArray, speed: Float, ch: Int = 2, ms: DoubleArray? = null, pitch: Float = 1f): ShortArray {
+        val p = SonicAudioProcessor(); p.setSpeed(speed); p.setPitch(pitch); p.configure(AudioProcessor.AudioFormat(hz, ch, C.ENCODING_PCM_16BIT)); p.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val out = ArrayList<Short>(); var i = 0; val t = System.nanoTime()
+        fun take() { val o = p.output.order(ByteOrder.nativeOrder()); while (o.remaining() >= 2 * ch) { out += o.short; o.position(o.position() + 2 * (ch - 1)) } }
+        while (i < x.size) { val n = min(1024, x.size - i); val b = ByteBuffer.allocateDirect(n * 2 * ch).order(ByteOrder.nativeOrder()); for (k in 0 until n) repeat(ch) { b.putShort(x[i + k]) }; b.flip(); p.queueInput(b); take(); i += n }
+        p.queueEndOfStream(); while (!p.isEnded) take(); ms?.set(0, (System.nanoTime() - t) / 1e6); return out.toShortArray()
+    }
+    private fun tone(sec: Int, f: (Double) -> Double) = ShortArray(sec * hz) { (f(it / hz.toDouble()) * 9000).roundToInt().toShort() }
+    /** Frequency from the zero crossings of a sine. */
+    private fun pitch(x: ShortArray): Double { var n = 0; var a = -1; var b = 0; for (i in 1 until x.size) if (x[i - 1] < 0 && x[i] >= 0) { if (a < 0) a = i else n++; b = i }; return n * hz.toDouble() / (b - a) }
+    private fun step(x: ShortArray) = (1 until x.size).maxOf { abs(x[it] - x[it - 1]) }
+    /** Part of the energy that is not at the harmonics that went in, in dB: what the stretching adds. */
+    private fun dirt(x: ShortArray, f: DoubleArray): Double { val a = x.size / 4; val n = hz * 2; var all = 0.0; for (i in 0 until n) { val w = 0.5 - 0.5 * cos(2 * PI * i / n); all += (x[a + i] * w).pow(2) }
+        var good = 0.0; for (q in f) for (d in -3..3) { val w0 = 2 * PI * (q + d * 0.5) / hz; var re = 0.0; var im = 0.0; for (i in 0 until n) { val v = x[a + i] * (0.5 - 0.5 * cos(2 * PI * i / n)); re += v * cos(w0 * i); im += v * sin(w0 * i) }; good += 2 * (re * re + im * im) / n }
+        return 10 * log10(max(1e-6, 1 - good / all)) }
+
+    @Test fun sound() {
+        val sine = tone(8) { sin(2 * PI * 440 * it) }; val voice = doubleArrayOf(120.0, 240.0, 360.0, 480.0, 600.0, 720.0); val chord = doubleArrayOf(220.0, 277.0, 330.0, 440.0, 554.0, 660.0)
+        fun mix(f: DoubleArray) = tone(8) { t -> f.sumOf { sin(2 * PI * it * t) } / 6 }
+        for (deep in listOf(false, true)) for (v in listOf(1f, 0.99f, 0.98f, 0.97f, 0.95f)) { val q = if (deep) v else 1f; val k = q.toDouble(); val a = if (v == 1f) sine else sonic(sine, v, pitch = q); val b = if (v == 1f) mix(voice) else sonic(mix(voice), v, pitch = q); val c = if (v == 1f) mix(chord) else sonic(mix(chord), v, pitch = q)
+            println("SIM sound %.2f %s: length x%.4f (wanted %.4f), tone 440 Hz -> %.2f Hz, largest step %d, added noise voice %.0f dB, chord %.0f dB".format(v, if (deep) "deeper" else "same pitch", a.size.toDouble() / sine.size, 1 / v, pitch(a), step(a), dirt(b, DoubleArray(6) { voice[it] * k }), dirt(c, DoubleArray(6) { chord[it] * k }))) }
+        // the change of the speed as DefaultAudioSink does it: what is in the processor is played out, then the next begins
+        for (deep in listOf(false, true)) { var worst = 0; var lost = 0; for (k in 0 until 20) { val x = sine.copyOfRange(0, hz + k * 777); val y = sonic(x, 0.97f, pitch = if (deep) 0.97f else 1f); lost = max(lost, abs(y.size - (x.size / 0.97).roundToInt())); val next = sine[x.size]; worst = max(worst, abs(next - y.last())) }
+        println("SIM change 97 -> 100 %%: length off by at most %.1f ms, largest step at the seam %d (inside the tone %d), deeper: $deep".format(lost * 1000.0 / hz, worst, step(sine))) }
+        for (ch in listOf(2, 6)) { val ms = DoubleArray(1); val x = tone(60) { sin(2 * PI * 440 * it) }; sonic(x, 0.97f, ch, ms); sonic(x, 0.97f, ch, ms); println("SIM cost of 60 s with $ch channels: %.0f ms on this computer".format(ms[0])) }
+    }
+    @Test fun picture() {
+        for ((fps, show) in listOf(25.0 to 50.0, 50.0 to 50.0, 25.0 to 60.0, 50.0 to 60.0)) for (v in listOf(1.0, 0.99, 0.98, 0.97)) {
+            val at = (0 until (60 * fps * v).toInt()).map { floor(it / (fps * v) * show + 0.3).toInt() }; val gaps = at.zipWithNext { a, b -> b - a }; val usual = gaps.groupingBy { it }.eachCount().maxBy { it.value }.key
+            println("SIM picture %.0f a second on %.0f Hz at %.0f %%: %4d uneven a minute (one stays %.0f ms longer), %s".format(fps, show, v * 100, gaps.count { it != usual }, 1000 / show, gaps.groupingBy { it }.eachCount().toSortedMap()))
+        }
+    }
+}
