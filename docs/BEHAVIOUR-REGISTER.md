@@ -6719,7 +6719,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 
 ### B-971 The playlist refresh rests while a title plays (T-649)
 
-- Expected: a refresh nobody waits for (start, coming back to the app, hourly job with the app open) gives way to the player. While it downloads, its connections end within about a second; after the player closes the download starts again, or goes on where the server allows it. While it reads or writes the database, it waits at its next step and goes on afterwards. Until the end the list from before stays. An action of the viewer (reload, playlist from the phone, language) ends a resting refresh and runs at once. With the app in the background (Home key) the refresh goes on. A paused movie may let the screen sleep although a refresh rests. A load the viewer starts is never held back. The TV guide is a job of its own and does not rest.
+- Expected: a refresh nobody waits for (start, coming back to the app, hourly job with the app open) gives way to the player. While it downloads, its connections end within about a second; after the player closes the download starts again, or goes on where the server allows it. While it reads or writes the database, it waits at its next step and goes on afterwards. Until the end the list from before stays. An action of the viewer (reload, playlist from the phone, language) ends a resting refresh and runs at once. With the app in the background (Home key) the refresh goes on. A paused movie may let the screen sleep although a refresh rests. A load the viewer starts is never held back. The TV guide is a job of its own, see B-1002.
 - Marker: `private val rest = RefreshRest(` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
 - Marker: `= rest.requests { downloadTries(c, u) }` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
 - Marker: `rest.step()   // T-649: a title plays` in `app/src/main/java/com/ipvio/stream/PlaylistStore.kt`
@@ -6846,7 +6846,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 ### B-982 Help when the picture is too heavy (T-663)
 
 - Expected (movies and episodes; the automatic changes only with "Switch automatically on problems" on): 1. The film is loaded, but no picture comes for about 10 seconds: another version in the same language at the same place; without one the title is opened anew once, then "This device cannot show the picture of this title" with its buttons.
-  "Play sound only" goes on without the picture. 2. The sound runs, but only stills are shown for about 15 seconds: a smaller version, once per title, never a larger one; without one the notice "The picture of this title is too heavy for this device". 3. The next episode, or the same title again, takes the smaller version at once until the
+  "Play sound only" goes on without the picture. 2. The sound runs, but only stills are shown for about 15 seconds (up to Full HD after one new start of the title, B-1003): a smaller version, once per title, never a larger one; without one the notice "The picture of this title is too heavy for this device". 3. The next episode, or the same title again, takes the smaller version at once until the
   app is closed. 4. A 10-bit picture the decoder does not name: another version of at most the same size, else it plays with a notice, once per series. A version the viewer took in the player menu is never left by itself, except when nothing is shown: then it is opened anew once and the message comes. Loading, jumps, a pause and
   a screen that is off do not count. Catch-up is as before; Live TV: B-984.
 - Marker: `val slow = slowPicture.look(ticks, ` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
@@ -7039,3 +7039,69 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `val f = onBox || onText` in `app/src/main/java/com/ipvio/stream/Ui.kt`
 - Test steps (**not device tested**, a weak box and a TV): 1. Movies: OK on the bar, type a part of a title, "Done": the cursor is on "Movies found", its posters beside it. 2. Right, open a movie, Back: the same poster has the cursor, the text is still there. 3. Back, Back: the usual categories. 4. A name with a missing accent and one with a wrong letter. 5. Series the same. 6. A category name: it stands below the two rows. 7. Type quickly on the weakest box: the keyboard does not stall.
 - Status: **not device tested**. JVM `FoundLogicTest`; `docs/testing/TitleFindLab.kt.txt`.
+
+### B-1002 The TV guide is not loaded while a title plays (T-689)
+
+- Expected: opening a movie or an episode ends a running guide download within about a second; it starts again after the player closed. Beside a channel the same, as long as a guide not older than 24 hours is shown; without a guide it is loaded while the channel plays. "Reload" in the settings works at once. The guide shown before stays. With the app in the background it goes on.
+- Marker: `RefreshRest.guideRests(RefreshRest.playerOpen(AppNav.playing, Reminders.foreground), RemoteHub.nowLive` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `rest.requests(again = true) {   // T-689` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Marker: `rest.begin(quiet = !force)` in `app/src/main/java/com/ipvio/stream/Epg.kt`
+- Test steps (**not device tested**, Xiaomi TV A 43): 1. Close the app, open it, start a movie with 5.1 sound at once and watch 5 minutes: no stutter. 2. Close the movie, wait a minute, open Live TV: the programmes are there; Settings > Diagnostics shows "Guide: rested" when a download was due. 3. A new installation: open a channel at once: the guide appears after a while.
+- Status: **not device tested**. JVM `RefreshRestTest`; `docs/testing/GuideRestLab.kt.txt`.
+
+### B-1003 A stuttering movie is opened anew once (T-690)
+
+- Expected (movies and episodes): the sound goes on, but at least a fifth of the pictures is dropped for about 12 seconds: the title is opened anew at the same place, only the loading sign shows. Once per title; when it does not help, B-982 goes on. After two titles in vain nothing more is tried until the app is closed. Not: Live TV, catch-up, a pause, loading, a jump, another speed, while keys are pressed, a file that cannot jump.
+- Marker: `val stutter = unevenPicture.look(now, player.currentPosition,` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (stutter == UnevenPicture.Verdict.RESTART) { restartPicture(); return }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `unevenPicture.opened(titleKey)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Xiaomi TV A 43, an old Xiaomi box, an old Fire TV stick): 1. A movie that stutters at the start: after 12 to 20 seconds a short loading sign, then it runs on at the same place. 2. Ten normal movies and episodes, jumps, pauses: no loading sign without a reason; Settings > Diagnostics shows no "many pictures dropped". 3. Two hours of one movie: nothing happens.
+- Status: **not device tested**. JVM `UnevenPictureLogicTest`; `docs/testing/PictureLab.kt.txt` (tests `Uneven*`).
+
+### B-1004 XviD, DivX 3, WMV and H.264 with 10 bit play on every TV (T-692, T-695)
+
+- Expected: AVI and MKV with XviD/DivX, DivX 3 or WMV, up to about 1280 x 720, show picture and sound (also WMA in an AVI) whatever decoders the device has. H.264 with 10 bit up to 720p plays without the notice of B-982 when the device does not name it. Larger pictures of the old formats are tried when the device has no decoder. A normal movie or channel right after such a title plays as always, and the other way round. When the app cannot draw on a device, the title is opened once more with the decoders of the device. Not: Full HD with 10 bit and 4K in H.264 (as before), `.wmv` files, x86 devices.
+- Marker: `out.add(AppPictureRenderer(context, allowedVideoJoiningTimeMs` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `out.add(AppSoundRenderer(eventHandler, eventListener, audioSink))` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `if (decoder && AppCodec.justBroke())` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `decoder?.leaveScreen(); screen = message` in `app/src/main/java/com/ipvio/stream/AppPictureRenderer.kt`
+- Marker: `if (wma != null) AviWmaTrack(t, wma)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751, TCL 65C715, Xiaomi TV A 43, an old box, an old Fire TV stick): 1. An old series in AVI: picture and sound, colours and shape right, ten minutes without stutter. 2. Jump forward and back ten times, pause for a minute, press Home and come back. 3. Right after it a normal movie, then a channel, then the AVI again: a picture each time. 4. A title with 10 bit in 720p, if there is one. 5. Settings > Diagnostics: "App decoder: ready", no "cannot draw here".
+- Status: **not device tested**. JVM `AppPictureLogicTest`; `docs/testing/AppCodecLab.kt.txt`.
+
+### B-1005 The app decodes what the decoder of the device cannot (T-695, T-696, T-697)
+
+- Expected: the decoder of the device always comes first. When it has none for HEVC, VP9 or MPEG-2 up to Full HD, or fails on a title or channel (error, no first picture, a picture that stands for the second time), the app decodes the same stream at the same place, without a question. An error after more than ten seconds of playing is tried once more with the device. H.264 with 10 bit up to Full HD goes to the app when no decoder names it, after another version of the title. The next title belongs to the device again. HDR gets normal colors, interlaced channels show no comb. Too many late pictures: no smoothing, then half of the pictures together with a smaller version if there is one, then the message with "External player"; a channel gets a notice only.
+- Marker: `if (appTakes(f, "the decoder shows nothing"))` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `appTakes(failedPicture, "the decoder failed")` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `val slowApp = built.videoDecoders.app.news()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `app.opens(newUrl)` in `app/src/main/java/com/ipvio/stream/VideoDecoderSwitch.kt`
+- Marker: `DeviceDecoders.appAnswer(ctx, format, device, load.taken)` in `app/src/main/java/com/ipvio/stream/AppPictureRenderer.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751, TCL 65C715, an old box, an old Fire TV stick): 1. A normal movie in H.264 and one in HEVC, a channel in Full HD: they play as before, and Settings > Diagnostics shows no line "decoded in the app now". 2. A title that was black or gave "Format not playable" before: picture and sound now; ten minutes, five jumps, pause, Home and back. 3. The same in HDR, if there is one: natural colors, not gray. 4. Right after it a normal movie and a channel. 5. A title with 10 bit in Full HD: it plays, or a smaller version, or the message; note which. 6. Diagnostics: lines "App decoder ... is slow here, step".
+- Status: **not device tested**. JVM `AppPictureLogicTest`; `docs/testing/XiaomiTvLab.kt.txt` (`Worst*`, `TakenOverLab`); `native/picture-decoder/fast32/test.c`.
+
+### B-1006 A movie in 4K with H.264 that the TV does not support gives way at once (T-694)
+
+- Expected: before the first picture of a movie or an episode above Full HD the app asks the decoders of the device for this size. When none in hardware names it and the title has a smaller version in the same language, that one plays at once. Without one the movie is tried. A version picked by hand is played. H.264 movies in 4K that stutter count for themselves: after two of them the next ones open smaller until the app is closed; HEVC in 4K stays. The key that forgets the learned limit in the settings forgets this too.
+- Marker: `if (!channel && f != null && tooLarge(f)) return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PictureMemory.app.h264GaveWay() else PlaybackPrefs.note4kTrouble(ctx)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751, TCL 65C715): 1. A movie in 4K with H.264 that also exists in 1080p: the smaller one starts within a few seconds, or 4K plays smoothly. 2. A movie in 4K with HEVC: plays in 4K as before, also after step 1 twice. 3. Pick 4K by hand in the player: it stays. 4. Settings > Diagnostics: "larger than the decoder names".
+- Status: **not device tested**. JVM `LargePictureLogicTest`.
+
+### B-1007 A picture too heavy for the decoder of the app gives way gently (T-698 to T-701)
+
+- Expected: while the app decodes, eight pictures wait ahead when memory allows. When pictures come too late the app first drops the smoothing, then about one picture in four, then half, and only at the end says that it does not work here; from the second step on a smaller version is taken when there is one. The next title of the same kind starts with the step that was needed, until the app is closed. Sound, remote and menus stay quick meanwhile.
+- Marker: `relief = load.steps.relief(kind)` in `app/src/main/java/com/ipvio/stream/AppPictureRenderer.kt`
+- Marker: `private const val PRIORITY = Process.THREAD_PRIORITY_DISPLAY` in `app/src/main/java/com/ipvio/stream/AppCodec.kt`
+- Marker: `slowApp >= AppPictureLogic.Step.SOME` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. A movie in H.264 with 10 bit in Full HD, ten minutes: smooth, or evenly a little less smooth after a few seconds; sound without gaps. 2. Open the player menu and move through it meanwhile: it reacts at once. 3. Open a second movie of this kind: no stutter at the start. 4. Settings > Diagnostics, log: "App decoder: ... step".
+- Status: **not device tested**. JVM `AppPictureLogicTest`.
+
+### B-1008 Speed test and decoders in Diagnostics (T-702)
+
+- Expected: Settings > Diagnostics > "Test speed" measures about ten seconds and shows the pictures per second and what that means. Leaving the page ends the test. The report names the hardware, the sizes each decoder of the device takes, and the result. Nothing is stored or sent.
+- Marker: `SpeedTestBox(ctx)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Marker: `"Decoder des Geräts" to DeviceReport.decoders` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751, TCL 65C715): 1. Settings > Diagnostics > "Test speed": the ring turns, after about ten seconds a number stands there. 2. Start it again and leave the page with Back: the app stays quick. 3. Read "Hardware" and "Decoders of the device" in the report below; "Open on phone" shows the same.
+- Status: **not device tested**. JVM `AppSpeedLogicTest`.
+

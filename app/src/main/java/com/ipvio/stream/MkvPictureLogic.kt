@@ -21,7 +21,8 @@ object MkvPictureLogic {
             AviSoundLogic.Picture.MPEG4 -> Found(kind, "video/mp4v-es", setUp)
             // Another way of writing H.264 needs the pictures rewritten; the usual programs do not make such files
             AviSoundLogic.Picture.H264 -> if (b.size > HEAD + 4 && setUp == null) null else Found(kind, "video/avc", setUp)
-            AviSoundLogic.Picture.MS -> Found(kind, if (AviSoundLogic.isMp42(name)) "video/mp42" else "video/mp43", null)
+            AviSoundLogic.Picture.MS -> Found(kind, if (AviSoundLogic.isMp42(name)) "video/mp42" else AviSoundLogic.windows(name) ?: "video/mp43", null)
+            AviSoundLogic.Picture.WMV -> Found(kind, AviSoundLogic.windows(name)!!, if (b.size > HEAD) b.copyOfRange(HEAD, b.size) else null)
             AviSoundLogic.Picture.WHOLE -> Found(kind, "video/mjpeg", null)
         }
     }

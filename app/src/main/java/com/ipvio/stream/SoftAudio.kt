@@ -7,11 +7,13 @@ import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.VideoRendererEventListener
 
 /**
  * Software audio decoder (FFmpeg): plays audio formats like AC3, E-AC3, DTS or TrueHD even when the device cannot
@@ -73,7 +75,7 @@ object SoftAudio {
         PlaybackPrefs.init(ctx)
         val mode = PlaybackPrefs.soundMode   // T-379c: Automatic = as before
         SoundRescue.app.always = SoundModeLogic.blockPassthrough(mode)
-        return LevelledRenderersFactory(ctx)
+        return LevelledRenderersFactory(ctx, (video as? VideoDecoderSwitch)?.app ?: AppPictureLoad())
             .setMediaCodecSelector(deviceDecoders(video))   // T-655
             .setExtensionRendererMode(
                 when (SoundModeLogic.extension(mode, available(ctx))) {
@@ -89,7 +91,7 @@ object SoftAudio {
      * Same audio sink as Media3's default (DefaultRenderersFactory.buildAudioSink in 1.11.1), plus sound levelling
      * (T-028). The sink is shared by the platform and the FFmpeg audio renderer, so both decoders are covered.
      */
-    private class LevelledRenderersFactory(ctx: Context) : DefaultRenderersFactory(ctx) {
+    private class LevelledRenderersFactory(ctx: Context, private val load: AppPictureLoad) : DefaultRenderersFactory(ctx) {
         override fun buildAudioSink(
             context: Context,
             enableFloatOutput: Boolean,
@@ -101,6 +103,19 @@ object SoftAudio {
                 .setAudioProcessors(arrayOf(AudioLevelProcessor()))
                 .build()
             return output(sink)
+        }
+
+        /** T-692: the decoder inside the app stands first; it only names what the device cannot be trusted with ([AppPictureLogic]). */
+        override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean,
+            eventHandler: Handler, eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>) {
+            out.add(AppPictureRenderer(context, allowedVideoJoiningTimeMs, eventHandler, eventListener, mediaCodecSelector, load))
+            super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+        }
+
+        override fun buildAudioRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean,
+            audioSink: AudioSink, eventHandler: Handler, eventListener: AudioRendererEventListener, out: ArrayList<Renderer>) {
+            super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+            out.add(AppSoundRenderer(eventHandler, eventListener, audioSink))
         }
     }
 

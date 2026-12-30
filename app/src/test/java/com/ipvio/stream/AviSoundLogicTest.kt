@@ -38,15 +38,28 @@ class AviSoundLogicTest {
 
     @Test
     fun mp2IsReadLikeMp3AndSeveralSoundTracksKeepTheirNumbers() {
-        val b = file(picture("DX50"), sound(0x50), sound(0x161), sound(0x55)); val f = AviSoundLogic.look(b, b.size)
-        assertEquals(mapOf(1 to Sound.MPEG, 3 to Sound.MPEG), f.sound); assertEquals(1, f.patch.size); assertEquals(listOf("AVI: sound format 0x161 cannot be read"), f.notes)
+        val b = file(picture("DX50"), sound(0x50), sound(0x130), sound(0x55)); val f = AviSoundLogic.look(b, b.size)
+        assertEquals(mapOf(1 to Sound.MPEG, 3 to Sound.MPEG), f.sound); assertEquals(1, f.patch.size); assertEquals(listOf("AVI: sound format 0x130 cannot be read"), f.notes)
     }
 
     @Test
     fun otherNamesOfAKnownPictureFormat() {
         assertArrayEquals(file(picture("MP43")), fixed(file(picture("DIV3")))); assertArrayEquals(file(picture("MP43")), fixed(file(picture("div4"))))
         assertArrayEquals(file(picture("XVID")), fixed(file(picture("XviD")))); assertArrayEquals(file(picture("H264")), fixed(file(picture("h264"))))
-        val w = file(picture("WMV2")); assertEquals(listOf("AVI: picture format WMV2 cannot be read"), AviSoundLogic.look(w, w.size).notes)
+        val w = file(picture("VP60")); assertEquals(listOf("AVI: picture format VP60 cannot be read"), AviSoundLogic.look(w, w.size).notes)
+    }
+
+    /** T-692 */
+    @Test
+    fun windowsMediaGetsTheNameOfAKnownFormatAndKeepsItsOwn() {
+        val b = file(picture("WMV2"), sound(0x161), picture("wmv3"), picture("MPG4")); val f = AviSoundLogic.look(b, b.size)
+        assertArrayEquals(file(picture("MP43"), sound(0x55), picture("MP43"), picture("MP43")), fixed(b)); assertTrue(f.notes.isEmpty())
+        assertEquals(mapOf(0 to AppPictureLogic.WMV2, 2 to AppPictureLogic.WMV3, 3 to AppPictureLogic.MS1), f.mime); assertEquals(setOf(1), f.wma.keys); assertTrue(f.sound.isEmpty())
+        val more = byteArrayOf(9, 8, 7, 6)
+        val v = file(stream("vids", le(44) + ByteArray(12) + id("WMV3") + ByteArray(20) + more)); assertArrayEquals(more, AviSoundLogic.look(v, v.size).setUp[0])
+        val a = file(stream("auds", le(0x161, 2) + le(2, 2) + le(44100) + le(16000) + le(743, 2) + le(16, 2) + le(4, 2) + more)); val w = AviSoundLogic.look(a, a.size).wma[0]!!
+        assertEquals(128_000, w.bitRate); assertEquals(743, w.bytes); assertArrayEquals(more, w.setUp); assertEquals(AppPictureLogic.WMA2, w.mime)
+        val lies = file(stream("auds", le(0x161, 2) + ByteArray(14) + le(60_000, 2) + more)); assertEquals("not longer than the header", 4, AviSoundLogic.look(lies, lies.size).wma[0]!!.setUp.size)
     }
 
     @Test
@@ -59,7 +72,7 @@ class AviSoundLogicTest {
     @Test
     fun theKindOfPictureIsKnownByStream() {
         val b = file(sound(0x55), picture("xvid"), picture("H264"), picture("DIV3"), picture("MJPG"), picture("WMV2"))
-        assertEquals(mapOf(1 to AviSoundLogic.Picture.MPEG4, 2 to AviSoundLogic.Picture.H264, 3 to AviSoundLogic.Picture.MS, 4 to AviSoundLogic.Picture.WHOLE), AviSoundLogic.look(b, b.size).picture)
+        assertEquals(mapOf(1 to AviSoundLogic.Picture.MPEG4, 2 to AviSoundLogic.Picture.H264, 3 to AviSoundLogic.Picture.MS, 4 to AviSoundLogic.Picture.WHOLE, 5 to AviSoundLogic.Picture.WMV), AviSoundLogic.look(b, b.size).picture)
     }
 
     /** T-662: programs that copy a film into an AVI */
@@ -73,7 +86,7 @@ class AviSoundLogicTest {
 
     @Test
     fun brokenHeadersDoNoHarm() {
-        val b = file(picture("DIV3"), sound(0xFFFE, 0x2000))
+        val b = file(picture("DIV3"), sound(0xFFFE, 0x2000), picture("WMV3"), sound(0x161))
         for (n in 0..b.size) AviSoundLogic.look(b, n)
         for (i in b.indices) AviSoundLogic.look(b.copyOf().also { it[i] = -1 }, b.size)
     }

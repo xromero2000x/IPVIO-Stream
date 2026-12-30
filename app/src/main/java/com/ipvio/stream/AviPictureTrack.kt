@@ -80,6 +80,7 @@ class AviPictureTrack(
             AviSoundLogic.Picture.MPEG4 -> mpeg4(timeUs, flags, size)
             AviSoundLogic.Picture.H264 -> h264(timeUs, flags, size)
             AviSoundLogic.Picture.MS -> order.asItIs(timeUs, picture(flags, size, headSize > 0 && Mpeg4Logic.kind(head[0]) == 0))
+            AviSoundLogic.Picture.WMV -> order.asItIs(timeUs, picture(flags, size, false))
             AviSoundLogic.Picture.WHOLE -> order.asItIs(timeUs, picture(flags, size, true))
         }
         next()

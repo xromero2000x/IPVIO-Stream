@@ -67,9 +67,10 @@ class AviIndexExtractor(private var delegate: Extractor, private val fresh: () -
                 val t = output.track(id, type)
                 val sound = if (type == C.TRACK_TYPE_AUDIO) fix.sound[id] else null
                 val picture = if (type == C.TRACK_TYPE_VIDEO) fix.picture[id] else null
-                return (if (sound != null) AviSoundTrack(t, sound).also { sounds[id] = it }
+                val wma = if (type == C.TRACK_TYPE_AUDIO) fix.wma[id] else null
+                return (if (wma != null) AviWmaTrack(t, wma) else if (sound != null) AviSoundTrack(t, sound).also { sounds[id] = it }
                     else if (picture != null) AviPictureTrack(t, picture) { f ->
-                        fix.setUp[id]?.let { f.buildUpon().setInitializationData(listOf(it)).build() } ?: f
+                        f.buildUpon().setSampleMimeType(fix.mime[id] ?: f.sampleMimeType).setInitializationData(fix.setUp[id]?.let { listOf(it) } ?: f.initializationData).build()
                     }.also { pictures[id] = it } else t).also { tracks[id] = it }
             }
         }

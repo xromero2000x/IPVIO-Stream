@@ -80,6 +80,9 @@ class RefreshRest(
         rest { while (playerOpen() && !ended()) Thread.sleep(pollMs) }
     }
 
+    /** T-689: waits here while a title plays; nothing is asked yet. */
+    suspend fun pause() { if (on) awaitClosed() }
+
     private suspend fun awaitClosed() {
         if (!playerOpen()) return
         rest { while (playerOpen() && !ended()) delay(pollMs) }
@@ -105,11 +108,21 @@ class RefreshRest(
         /** The player is on screen. Not while the app is in the background: the refresh might never end there. */
         fun playerOpen(playing: Boolean, foreground: Boolean): Boolean = playing && foreground
 
+        /** T-689: from this age on the guide shown is loaded again also while a channel plays (it holds 36 h, so 12 h are left). */
+        const val GUIDE_OLD_MS = 24 * 3_600_000L
+
+        /**
+         * T-689: the guide rests while a movie or an episode plays, and while a channel plays that has a guide not older than [GUIDE_OLD_MS].
+         * Without one it goes on: whoever watches a channel may be waiting for it.
+         */
+        fun guideRests(playerOpen: Boolean, live: Boolean, guideShown: Boolean, ageMs: Long): Boolean =
+            playerOpen && (!live || (guideShown && ageMs in 0 until GUIDE_OLD_MS))
+
         /** Nobody waits for this load: the silent refresh of the start, or the one of coming back to the app and of the hourly job. */
         fun quiet(silent: Boolean, scheduled: Boolean, listShown: Boolean): Boolean = silent || (scheduled && listShown)
 
         /** Diagnostics line at the end; null = nothing played. */
-        fun line(rests: Int, restedMs: Long): String? =
-            if (rests == 0) null else "Refresh: rested $rests times while a title played, ${restedMs / 1000} s in total"
+        fun line(rests: Int, restedMs: Long, what: String = "Refresh"): String? =
+            if (rests == 0) null else "$what: rested $rests times while a title played, ${restedMs / 1000} s in total"
     }
 }
