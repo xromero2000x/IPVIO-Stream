@@ -29,6 +29,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 
 | Task | Page | What to change |
 |---|---|---|
+| T-692, T-695 | page about playback problems | "No picture" with old AVI files: XviD, DivX and WMV up to 720p now play in the app; `.wmv` files do not |
 | T-689, T-690 | page about stutter and playback problems | The guide waits until the player closes; a stuttering movie is opened anew once by itself |
 | T-687 | page about Movies and Series, search | The bar on the category page finds titles and categories |
 | T-683 | page about playlist problems | New message "The provider sent an incomplete list. The previous list stays": what it means, when the new list is accepted, "Reload playlist from scratch" |

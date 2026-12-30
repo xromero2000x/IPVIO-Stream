@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Old movies and series in XviD, DivX, DivX 3 and WMV (up to 720p) now play on every ARM TV and stick, also when the device has no decoder for them: the app has its own. The same for WMA sound in AVI files and for H.264 with 10 bit up to 720p. The app is about 5.5 MB larger. `.wmv` files, 10 bit in Full HD and H.264 in 4K are as before (T-692, T-695). Not device tested.
 - TV guide: it is no longer loaded while a movie or an episode plays, nor beside a channel that already has a guide. It is loaded after the player closes (T-689). Not device tested.
 - Movies and episodes: when many pictures are dropped while the sound goes on, the title is opened anew once at the same place (T-690). Not device tested.
 - Movies and Series: the search bar on the category page now finds titles too, not only categories. From two letters on, "Movies found" and "Series found" stand at the top with their posters, best hit first. The search is still open when you come back from a title (T-687). Not device tested.

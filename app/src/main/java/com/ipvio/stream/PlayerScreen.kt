@@ -1410,6 +1410,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 // Chosen audio track cannot be decoded on this device/output: do not give up, switch the track
                 // and keep playing (picture and position stay). Never discard the whole source just because the audio fails.
                 val liveNow = cur.live && cur.archive == null
+                // T-692: the decoder inside the app cannot draw here and is off now: the same place once more with those of the device
+                if (decoder && AppCodec.justBroke()) { if (liveNow) LiveTimeshift.reconnect(player) else player.prepare(); return }
                 if (soundRescue(e, liveNow, readyBefore)) return   // T-655: the same track first, decoded in the app
                 if (decoder && audioFallback()) return
                 // T-669: the answer is an HLS list although the address does not say so: opened once more as such

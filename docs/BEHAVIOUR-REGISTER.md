@@ -7057,3 +7057,14 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `unevenPicture.opened(titleKey)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**, Xiaomi TV A 43, an old Xiaomi box, an old Fire TV stick): 1. A movie that stutters at the start: after 12 to 20 seconds a short loading sign, then it runs on at the same place. 2. Ten normal movies and episodes, jumps, pauses: no loading sign without a reason; Settings > Diagnostics shows no "many pictures dropped". 3. Two hours of one movie: nothing happens.
 - Status: **not device tested**. JVM `UnevenPictureLogicTest`; `docs/testing/PictureLab.kt.txt` (tests `Uneven*`).
+
+### B-1004 XviD, DivX 3, WMV and H.264 with 10 bit play on every TV (T-692, T-695)
+
+- Expected: AVI and MKV with XviD/DivX, DivX 3 or WMV, up to about 1280 x 720, show picture and sound (also WMA in an AVI) whatever decoders the device has. H.264 with 10 bit up to 720p plays without the notice of B-982 when the device does not name it. Larger pictures of the old formats are tried when the device has no decoder. A normal movie or channel right after such a title plays as always, and the other way round. When the app cannot draw on a device, the title is opened once more with the decoders of the device. Not: Full HD with 10 bit and 4K in H.264 (as before), `.wmv` files, x86 devices.
+- Marker: `out.add(AppPictureRenderer(context, allowedVideoJoiningTimeMs` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `out.add(AppSoundRenderer(eventHandler, eventListener, audioSink))` in `app/src/main/java/com/ipvio/stream/SoftAudio.kt`
+- Marker: `if (decoder && AppCodec.justBroke())` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `decoder?.leaveScreen(); screen = message` in `app/src/main/java/com/ipvio/stream/AppPictureRenderer.kt`
+- Marker: `if (wma != null) AviWmaTrack(t, wma)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
+- Test steps (**not device tested**, TCL 65C715, Xiaomi TV A 43, an old box, an old Fire TV stick): 1. An old series in AVI: picture and sound, colours and shape right, ten minutes without stutter. 2. Jump forward and back ten times, pause for a minute, press Home and come back. 3. Right after it a normal movie, then a channel, then the AVI again: a picture each time. 4. A title with 10 bit in 720p, if there is one. 5. Settings > Diagnostics: "App decoder: ready", no "cannot draw here".
+- Status: **not device tested**. JVM `AppPictureLogicTest`; `docs/testing/AppCodecLab.kt.txt`.

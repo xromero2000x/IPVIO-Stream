@@ -78,6 +78,6 @@ class XiaomiTvLabMovies : XiaomiTvLab() { @Test fun run() = go("movies", false) 
 @RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [34], qualifiers = TV4K)
 class XiaomiTvLabLarge : XiaomiTvLab() { @Test fun run() = go("large", false) { it.name.startsWith("1") } }
 @RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [34], qualifiers = TV4K)
-class XiaomiTvLabOld : XiaomiTvLab() { @Test fun run() = go("old", false) { it.name[0] in "23" } }
+class XiaomiTvLabOld : XiaomiTvLab() { @Test fun run() = go("old", false) { it.name[0] in "2345" } }
 @RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [34], qualifiers = TV4K)
 class XiaomiTvLabMpeg4 : XiaomiTvLab() { @Test fun run() = go("mpeg4", true) { "xvid" in it.name || "mpeg4" in it.name || "div3" in it.name } }

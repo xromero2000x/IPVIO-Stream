@@ -87,6 +87,8 @@ object NoPictureLogic {
             "mp4v" in m || "divx" in m -> "MPEG-4 / DivX"
             "mp42" in m || "mp43" in m -> "DivX 3"
             "wvc1" in m || "vc1" in m -> "VC-1"
+            "wmv" in m -> "WMV"
+            "msmpeg4" in m -> "MPEG-4 V1"
             else -> m.substringAfter('/').take(16)
         }
     }

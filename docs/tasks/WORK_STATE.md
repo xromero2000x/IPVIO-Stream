@@ -1,3 +1,9 @@
+## UPDATE 2026-12-30 - Picture decoder inside the app (T-692, T-695 up to 720p), branch `claude/vigilant-sagan-xy0u0z`
+
+- XviD, DivX 3, WMV, WMA in AVI and H.264 with 10 bit up to 720p are decoded in the app: `docs/tasks/T-692-own-picture-decoder.md`, ADR 0013, library in `native/picture-decoder/`. 5,042 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-689 and T-690.
+- The repository owner wants an entry-level TV as the reference device: TCL 65C715 (four Cortex-A55 at 1.1 GHz, 2 GB, Android TV 9).
+- Not ordered: 10 bit in Full HD, T-694 (H.264 4K). Next free: T-696, B-1005, TESTING T558, ADR 0014.
+
 ## UPDATE 2026-12-30 - Audit: H.264 4K, H.264 10 bit, XviD, DivX 3, WMV, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/audit/rare-picture-formats-2026-12-30.md`, no app code. Proposals, not approved: T-694 (H.264 4K: ask the limits first, trouble kept apart from HEVC), T-692 (small picture decoder inside the app for XviD, DivX 3, WMV), T-695 (H.264 10 bit with it). Next free: T-696, B-1004, TESTING T557.

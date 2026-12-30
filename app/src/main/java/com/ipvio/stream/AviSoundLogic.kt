@@ -9,11 +9,15 @@ object AviSoundLogic {
     /** Sound whose pieces have to be cut into whole frames. */
     enum class Sound { AC3, MPEG, DTS }
 
-    /** Picture formats, by what a picture says about its order (T-660): MPEG-4 and H.264 can hold B pictures, [MS] (DivX 3) not, [WHOLE] = every picture is one of its own. */
-    enum class Picture { MPEG4, H264, MS, WHOLE }
+    /** Picture formats, by what a picture says about its order (T-660): MPEG-4 and H.264 can hold B pictures, [MS] (DivX 3) not, [WHOLE] = every picture is one of its own, [WMV] = goes through as it is (T-692). */
+    enum class Picture { MPEG4, H264, MS, WHOLE, WMV }
 
-    /** [patch] = bytes of the header to replace, by position in the file; [sound] by stream number; [picture] too; [setUp] = what an MPEG-4 decoder needs first, where it stands in the header; [notes] for Diagnostics. */
-    class Fix(val patch: Map<Long, Byte>, val sound: Map<Int, Sound>, val notes: List<String>, val picture: Map<Int, Picture> = emptyMap(), val setUp: Map<Int, ByteArray> = emptyMap())
+    /** T-692: Windows Media sound. [bytes] = the size of one block; the decoder needs it, the rate and [setUp] to begin. */
+    class Wma(val mime: String, val bitRate: Int, val bytes: Int, val setUp: ByteArray)
+
+    /** [patch] = bytes of the header to replace, by position in the file; [sound] by stream number; [picture] too; [setUp] = what an MPEG-4 decoder needs first, where it stands in the header; [notes] for Diagnostics. [mime] = the real picture format where the header gets the name of another one, [wma] the same for sound (T-692). */
+    class Fix(val patch: Map<Long, Byte>, val sound: Map<Int, Sound>, val notes: List<String>, val picture: Map<Int, Picture> = emptyMap(), val setUp: Map<Int, ByteArray> = emptyMap(),
+        val mime: Map<Int, String> = emptyMap(), val wma: Map<Int, Wma> = emptyMap())
 
     private const val EXTENSIBLE = 0xFFFE
     private const val MP2 = 0x50
@@ -34,13 +38,21 @@ object AviSoundLogic {
         "H264" to "H264", "X264" to "H264", "AVC1" to "H264", "MJPG" to "MJPG"
     )
 
+    /** T-692: formats only the decoder inside the app knows. Media3 gets the name of one it reads, the player the real format. */
+    private val WINDOWS = mapOf("WMV1" to AppPictureLogic.WMV1, "WMV2" to AppPictureLogic.WMV2, "WMV3" to AppPictureLogic.WMV3, "WVC1" to AppPictureLogic.VC1,
+        "MPG4" to AppPictureLogic.MS1, "DIV1" to AppPictureLogic.MS1)
+    private val WMA = mapOf(0x160 to AppPictureLogic.WMA1, 0x161 to AppPictureLogic.WMA2, 0x162 to AppPictureLogic.WMA_PRO)
+
+    /** The format of the app behind a name in a header, or null. */
+    fun windows(name: String): String? = WINDOWS[name.uppercase()]
+
     /** The picture format behind a name in a header, or null. */
     fun picture(name: String): Picture? = when (SAME[name.uppercase()] ?: if (name == "3VID") "MP43" else null) {
         "XVID" -> Picture.MPEG4
         "H264" -> Picture.H264
         "MP42", "MP43" -> Picture.MS
         "MJPG" -> Picture.WHOLE
-        else -> null
+        else -> when (windows(name)) { null -> null; AppPictureLogic.MS1 -> Picture.MS; else -> Picture.WMV }
     }
 
     /** DivX 3 comes in two kinds that need different decoders. */
@@ -59,6 +71,8 @@ object AviSoundLogic {
         val notes = ArrayList<String>()
         val picture = HashMap<Int, Picture>()
         val setUp = HashMap<Int, ByteArray>()
+        val mime = HashMap<Int, String>()
+        val wma = HashMap<Int, Wma>()
         fun put(at: Int, bytes: List<Byte>) = bytes.forEachIndexed { i, v -> if (b[at + i] != v) patch[(at + i).toLong()] = v }
         var p = 12L
         var stream = -1
@@ -80,11 +94,18 @@ object AviSoundLogic {
                     if (tag == EXTENSIBLE && size >= 40) u16(b, at + 8 + 24).let { if (it in INSIDE) tag = it }
                     if (tag == MP2 || tag == MP3) sound[stream] = Sound.MPEG else if (tag == AC3) sound[stream] = Sound.AC3 else if (tag == DTS) sound[stream] = Sound.DTS
                     val name = if (tag == MP2) MP3 else tag   // the frames say themselves which of the two they are
-                    if (name in KNOWN) put(at + 8, listOf(name.toByte(), (name shr 8).toByte()))
+                    val windows = if (size >= 18) WMA[tag] else null
+                    if (windows != null) {
+                        val more = u16(b, at + 8 + 16).coerceAtMost(size.toInt() - 18)
+                        wma[stream] = Wma(windows, (AviIndexLogic.u32(b, at + 8 + 8) * 8).coerceIn(0L, 10_000_000L).toInt(), u16(b, at + 8 + 12), b.copyOfRange(at + 26, at + 26 + more))
+                        put(at + 8, listOf(MP3.toByte(), 0))
+                    } else if (name in KNOWN) put(at + 8, listOf(name.toByte(), (name shr 8).toByte()))
                     else notes += "AVI: sound format 0x" + tag.toString(16) + " cannot be read"
                 } else if (kind == "vids" && size >= 20) {
                     val raw = String(b, at + 24, 4, Charsets.ISO_8859_1)
-                    val same = SAME[raw.uppercase()]
+                    val app = windows(raw)
+                    val same = if (app != null) "MP43" else SAME[raw.uppercase()]
+                    if (app != null) { mime[stream] = app; if (size > 40) setUp[stream] = b.copyOfRange(at + 48, at + 8 + size.toInt()) }
                     picture(raw)?.let { picture[stream] = it }
                     // Programs that copy a film into an AVI leave the set-up data here only, others repeat them in the film
                     if (picture[stream] == Picture.MPEG4) setUp(b.copyOfRange(at + 8, at + 8 + size.toInt()))?.let { setUp[stream] = it }
@@ -94,7 +115,7 @@ object AviSoundLogic {
             }
             p += 8 + size + (size and 1)
         }
-        return Fix(patch, sound, notes, picture, setUp)
+        return Fix(patch, sound, notes, picture, setUp, mime, wma)
     }
 }
 
