@@ -1,8 +1,8 @@
 ## UPDATE 2026-12-30 - Audit: Live TV without interruptions (no app code changed)
 
 - `docs/audit/live-no-interruption-2026-12-30.md`, laboratories `docs/testing/AirLab.kt.txt` and `LiveStopLab.kt.txt` (new), `LiveLab.kt.txt` (server can be extended).
-- Proposal T-722 (lasting channel source with a quiet reserve) **waits for the owner's approval**. Not device tested.
-- Next free: T-722, B-1023, TESTING T576, ADR 0015.
+- The quiet reserve was checked again (second part of the audit, `docs/testing/SlowSpeedLab.kt.txt`): possible, but it can switch the screen rate (black screen) as first planned. New order: **T-722** lasting source first, **T-723** gentler reserve after a test on the TV. Both **wait for the owner's approval**. Not device tested.
+- Next free: T-724, B-1023, TESTING T576, ADR 0015.
 
 ## UPDATE 2026-12-30 - T-721: movies and episodes are loaded ahead on the storage (goes into main)
 

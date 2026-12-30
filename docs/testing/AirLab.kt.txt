@@ -27,8 +27,8 @@ import org.robolectric.annotation.Config
 /** [back] seconds at once on a new connection; [cut] = it ends after so long, [rst] = broken instead of closed; [mute] = after so long a connection sends nothing more but stays open;
  *  [hic] = every [every] s nothing for so long, then the missing part at once ([lost]: never); [one] = one connection, counted [free] ms longer; [lag] = time to an answer. */
 data class Air(val name: String, val back: Double = 3.0, val cut: Double = 0.0, val rst: Boolean = false, val mute: Double = 0.0, val hic: Double = 0.0, val every: Double = 20.0, val lost: Boolean = false, val one: Boolean = false, val free: Long = 0, val lag: Long = 100)
-/** [relay] = the trial: one source that connects anew by itself, after 3 s of silence too, and drops what the server repeats; [calm] = the speed until 8 s are ahead; [start] = ms before the first picture. */
-data class Way(val name: String, val relay: Boolean = false, val calm: Float = 1f, val start: Int = 1_250)
+/** [relay] = the trial: one source that connects anew by itself, after 3 s of silence too, and drops what the server repeats; [calm] = the speed until [goal] ms are ahead, [near] = below [nearMs]; [start] = ms before the first picture. */
+data class Way(val name: String, val relay: Boolean = false, val calm: Float = 1f, val near: Float = calm, val nearMs: Long = 0, val goal: Long = 8_000, val start: Int = 1_250)
 
 class AirPort(val a: Air) {
     val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")); val open = AtomicInteger(); val asked = AtomicInteger(); val refused = AtomicInteger(); val born = System.nanoTime()
@@ -133,7 +133,7 @@ abstract class AirLab {
         val t0 = System.currentTimeMillis(); val e0 = android.os.SystemClock.elapsedRealtime(); var look = 0L
         while (System.currentTimeMillis() - t0 < sec * 1000L) { val d = System.currentTimeMillis() - t0 - (android.os.SystemClock.elapsedRealtime() - e0); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(d.coerceIn(0, 200))); Thread.sleep(5)
             if (System.currentTimeMillis() - look > 250) { look = System.currentTimeMillis(); for (r in runs) if (r.ready > 0) { val ahead = r.p.totalBufferedDuration; r.least = minOf(r.least, ahead)
-                if (r.w.calm < 1f) { val want = if (ahead < 8_000 && r.p.playbackState == Player.STATE_READY) r.w.calm else 1f; if (r.p.playbackParameters.speed != want) r.p.setPlaybackSpeed(want) } } } }
+                if (r.w.calm < 1f) { val want = if (r.p.playbackState != Player.STATE_READY || ahead >= r.w.goal) 1f else if (ahead < r.w.nearMs) r.w.near else r.w.calm; if (r.p.playbackParameters.speed != want) r.p.setPlaybackSpeed(want) } } } }
         val n = System.currentTimeMillis()
         for (r in runs) { if (r.wait > 0) { r.stops += "%.0f(%.1f, still)".format((r.wait - t0) / 1000.0, (n - r.wait) / 1000.0); r.total += n - r.wait }
             println("SIM %-34s %-16s start %4.1f s, still %5.1f s, picture stands %4.1f s, twice %4.1f s, ahead %4.1f s, asked %2d, refused %2d, ends %d, errors %d, stops %d: %s".format(r.a.name, r.w.name, r.ready / 1000.0, r.total / 1000.0, r.eye.stood / 1e6, r.eye.twice / 25.0, r.p.totalBufferedDuration / 1000.0, r.port.asked.get(), r.port.refused.get(), r.ends, r.err, r.stops.size, r.stops.joinToString(" "))) }
@@ -148,3 +148,11 @@ class AirLabEnds : AirLab() { @Test fun run() = go(cross(Air("good"), Air("close
 class AirLabQuiet : AirLab() { @Test fun run() = go(cross(Air("silent after 25 s", mute = 25.0), Air("silent after 25 s, one connection", mute = 25.0, one = true, free = 500), Air("nothing for 4 s every 20 s", hic = 4.0), Air("nothing for 7 s after 60 s", hic = 7.0, every = 60.0))) }
 @androidx.media3.common.util.UnstableApi @RunWith(RobolectricTestRunner::class) @Config(sdk = [34])
 class AirLabRest : AirLab() { @Test fun run() = go(cross(Air("4 s lost every 20 s", hic = 4.0, lost = true), Air("1 s at the start, closed every 20 s", back = 1.0, cut = 20.0), Air("closed every 7 s", cut = 7.0), Air("1 s at the start, nothing for 2 s", back = 1.0, hic = 2.0))) }
+/** How gentle may the slow start be? The same faults with several ways to build the reserve. */
+@androidx.media3.common.util.UnstableApi @RunWith(RobolectricTestRunner::class) @Config(sdk = [34])
+abstract class AirLabGentle(private vararg val a: Air) : AirLab() {
+    private val gentle = listOf(Way("today"), Way("97% to 6 s", relay = true, calm = 0.97f, goal = 6_000), Way("97% to 8 s", relay = true, calm = 0.97f), Way("99% to 8 s", relay = true, calm = 0.99f), Way("97% to 5 s, 99% to 8", relay = true, calm = 0.99f, near = 0.97f, nearMs = 5_000))
+    @Test fun run() = go(a.flatMap { x -> gentle.map { x to it } })
+}
+@androidx.media3.common.util.UnstableApi class AirLabGentleA : AirLabGentle(Air("nothing for 4 s every 20 s", hic = 4.0), Air("nothing for 5 s after 45 s", hic = 5.0, every = 45.0), Air("nothing for 5 s after 80 s", hic = 5.0, every = 80.0))
+@androidx.media3.common.util.UnstableApi class AirLabGentleB : AirLabGentle(Air("silent after 25 s, one connection", mute = 25.0, one = true, free = 500), Air("1 s at the start, nothing for 2 s", back = 1.0, hic = 2.0), Air("breaks after 45 s, freed 4 s later", cut = 45.0, rst = true, one = true, free = 4_000))
