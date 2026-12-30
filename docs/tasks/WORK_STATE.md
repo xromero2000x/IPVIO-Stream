@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - T-703 and T-708 go into `main`
+
+- The repository owner ordered the merge after the entries below. No release, version stays 1.5.8. Not device tested yet: B-1012 and B-1013 (Hitachi 65HAK5751, Xiaomi Mi Box S first generation).
+- Next free: T-709, B-1014, TESTING T567, ADR 0014.
+
 ## UPDATE 2026-12-30 - Sharp picture from the app decoder on older GPUs (T-708), branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-708-sharp-picture-old-gpu.md`. 5,088 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-703.
