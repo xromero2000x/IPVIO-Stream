@@ -5,7 +5,7 @@ Question of the repository owner. Read at `92c4644b`. **Findings and proposals o
 ## Already good, leave alone
 
 - Start on a Fire TV stick, measured upstream (`docs/quality/fire-tv-t318-compare-2026-12-17.md`): first frame after 0.6 to 0.9 s, Home rows after about 1.2 s. The language of that device is not recorded; German needs no dictionary, so OP-01 may not show there.
-- An unchanged list is neither parsed nor written to the database again. The refresh waits while something plays.
+- An unchanged list is neither parsed nor written to the database again. **Corrected in `small-devices-2026-12-30.md` (SD-01): not while no language choice is stored.** The refresh waits while something plays.
 - Movie titles and channel names skip the translation (`raw = true`). Pictures are asked for in small sizes, few are decoded at once.
 - Baseline profile: covers the whole app, 0 gaps found in the APK.
 

@@ -1,3 +1,9 @@
+## UPDATE 2026-12-30 - Audit for small devices, part 2 (no app code changed)
+
+- `docs/audit/small-devices-2026-12-30.md`. Main finding SD-01: an unchanged list is parsed and written again at every start while no language choice is stored.
+- Proposed, **waiting for approval**: T-713 (one line in the playlist core), T-714 (small window on slow cores). T-522 waits for numbers of a device.
+- Next free: T-715, B-1016, TESTING T569, ADR 0014.
+
 ## UPDATE 2026-12-30 - T-709 and T-711 go into `main`
 
 - The repository owner ordered the merge after the entry below. No release, version stays 1.5.8. Not device tested yet: B-1014 and B-1015 on the Hitachi 65HAK5751.
