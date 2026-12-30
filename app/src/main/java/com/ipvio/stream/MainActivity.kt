@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
         StartPerf.step("BbSwitch+hooks")
         watchFirstFrames()   // T-296
         BbSwitch.onChange = { applyWindowBackground(); BillboardSurface.sync(this) }   // a changed measurement mask takes effect at once
+        Lang.attach(this)   // T-709: before the first text
         // Load settings early so colors and size are right in the very first frame.
         Profiles.init(this); StartPerf.step("Profiles.init")
         SublistStore.clearActiveOnce(this)   // T-035: the sublist tab is gone; drop active filters once

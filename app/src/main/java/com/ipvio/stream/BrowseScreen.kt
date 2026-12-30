@@ -670,6 +670,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                         verticalArrangement = Arrangement.spacedBy(dpx(18)),
                         contentPadding = PaddingValues(top = dpx(14), bottom = dpx(60)),
                         modifier = Modifier.returnLevel().fillMaxSize()   // T-228: Right from the sidebar back to the card
+                            .heldArrows(browseHeld)   // T-711
                     ) {
                         itemsIndexed(list, contentType = { _, x -> if (x.kind == Kind.LIVE) 0 else if (land) 1 else 2 }) { idx, item ->
                             val isLast by remember(idx) { derivedStateOf { idx == state.focused } }
@@ -830,6 +831,7 @@ private fun CinemaView(
                 verticalAlignment = Alignment.CenterVertically,
                 contentPadding = PaddingValues(horizontal = RowPadX, vertical = dpx(20)),
                 modifier = Modifier.returnLevel().fillMaxSize()   // T-228: Right from the sidebar back to the title
+                    .heldArrows(browseHeld)   // T-711
             ) {
                 itemsIndexed(list, contentType = { _, _ -> "poster" }) { idx, item ->
                     // Only the card that gains or loses "current" recomposes (before every visible card did on every step)
