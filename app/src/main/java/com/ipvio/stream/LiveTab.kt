@@ -168,7 +168,13 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     // Last chosen category / list (round 14): the same one again after Back from the player and after a restart
     // The tab opens on "Start" (home), except when coming back from a stream: then the last category with its channel list.
     // LastFocus.pending is set exactly in that case (MainActivity, back from the player).
-    var sel by remember { mutableStateOf(if (LastFocus.pending != null) LiveMemory.sel(ctx) ?: "HOME" else "HOME") }
+    // T-719: for French viewers the tab opens on the numbered list of all channels, with the cursor on the channel watched last
+    val numbered = TntOrder.active()
+    val startSel = if (numbered) "ALL" else "HOME"
+    LaunchedEffect(IdentityKey(live), numbered) { ChannelNumbers.use(live) }
+    var entryOn by remember { mutableStateOf(numbered && LastFocus.pending == null) }
+    var entryId by remember { mutableStateOf<String?>(null) }
+    var sel by remember { mutableStateOf(if (LastFocus.pending != null) LiveMemory.sel(ctx) ?: startSel else startSel) }
     // The highlighted category follows the focus at once; the channel column (and everything computed from it) follows
     // [sel] only after the focus has rested for a moment. Holding Down in the category column used to rebuild the channel
     // list (grouping, quality bundling, all rows) for every category it passed, which made the scrolling stutter.
@@ -177,7 +183,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     LaunchedEffect(sel) { if (hot != sel) hot = sel }   // other places set [sel] directly (menus, new list, search)
     LaunchedEffect(hot) { if (hot != sel) { kotlinx.coroutines.delay(CAT_REST_MS); sel = hot } }
     // T-160c: a colour key (remote or phone) opens one Live TV category; consumed once
-    LaunchedEffect(AppNav.liveSel) { AppNav.liveSel?.let { k -> AppNav.liveSel = null; restore.done = true; hot = k; sel = k } }
+    LaunchedEffect(AppNav.liveSel) { AppNav.liveSel?.let { k -> AppNav.liveSel = null; restore.done = true; entryOn = false; hot = k; sel = k } }
     HiddenCats.init(ctx)
     CatOrder.init(ctx)
     // Channel name search ("SEARCH" entry): text is kept while the tab is open
@@ -230,10 +236,10 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     val genresOn = LiveSettings.genres
     val orderVer = CatOrder.version
     val hasNew = newChannels.isNotEmpty()
-    val layout = remember(IdentityKey(groups), IdentityKey(genres), IdentityKey(groupsAll), hiddenNow, favCatsNow, ownListKeys, multiPl, hasRecs, hasNew, genresOn, orderVer) {
+    val layout = remember(IdentityKey(groups), IdentityKey(genres), IdentityKey(groupsAll), hiddenNow, favCatsNow, ownListKeys, multiPl, hasRecs, hasNew, genresOn, orderVer, numbered) {
         LiveCatLayoutLogic.build(
             genres.keys, genresOn, favCatsNow, hiddenNow, groups, groupsAll.keys, ownListKeys, multiPl, hasRecs,
-            { CatOrder.sorted(CatOrder.LIVE, it) }, hasNew
+            { CatOrder.sorted(CatOrder.LIVE, it) }, hasNew, numbered
         )
     }
     val liveOrderKeys = layout.orderKeys
@@ -339,6 +345,32 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     val catState = remember { LazyListState() }
     // Focus is in the channel list (set by enterChannels, cleared when the focus goes back to the categories)
     var inChannels by remember { mutableStateOf(false) }
+    // T-719: the row the cursor starts on. It carries the focus target of the tab until the cursor goes to the categories. Again when the
+    // sorted and the bundled list arrive, as long as no key was pressed
+    var catFocusIdx by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    val entryGate = remember { LiveRestore("ALL", Calm.keyCount, android.os.SystemClock.uptimeMillis()) }
+    val entryShown = entryOn && entryId != null && sel == "ALL" && list.isNotEmpty()
+    LaunchedEffect(IdentityKey(list)) {
+        if (!entryOn || sel != "ALL" || list.isEmpty()) return@LaunchedEffect
+        if (!entryGate.next(restoreTouch, Calm.keyCount, android.os.SystemClock.uptimeMillis())) return@LaunchedEffect
+        val i = ChannelNumberLogic.startRow(History.ids.toList(), list, { it.id }, { variantsOf[it.id].orEmpty() }) { ParentalLogic.isAdult(it.group, it.title) }
+        entryId = list[i].id
+        runCatching { chanState.scrollToItem(maxOf(i - 2, 0)) }
+        // The focus came before the list, or the row under it is another channel now
+        if (inChannels || catFocusIdx >= 0) repeat(15) { kotlinx.coroutines.delay(50); if (!entryOn || focusOk(ContentFocus.req)) return@LaunchedEffect }
+    }
+    // T-719: a number typed on the remote opens that channel, from every category
+    var digits by remember { mutableStateOf("") }
+    fun openDigits() {
+        val n = digits.toIntOrNull() ?: 0
+        digits = ""
+        if (n > 0) plScope.launch {
+            val (ch, rows) = ChannelNumbers.find(ctx, n, list) ?: run { AppToast.show(ctx, Lang.tr("Kein Kanal mit dieser Nummer")); return@launch }
+            val key = if (rows === list) sel else "ALL"
+            ZapContext.list = rows; ZapContext.key = key; LiveMemory.setSel(ctx, key); onOpen(ch)
+        }
+    }
+    LaunchedEffect(digits) { if (digits.isNotEmpty()) { kotlinx.coroutines.delay(1800); openDigits() } }
     // Like Movies/Series ("Mit Hoch/Runter verschieben"): the category floats, Up/Down move it, OK or Back puts it down
     var floatingCat by remember { mutableStateOf<String?>(null) }
     // Issue 15: Right (like OK) on a category enters the channel list. The first row is not composed when the list is still
@@ -379,7 +411,9 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
         inChannels = false
         val idx = names.indexOf(hot)
         if (idx < 0) return false
-        if (catState.layoutInfo.visibleItemsInfo.any { it.index == idx } && focusOk(ContentFocus.req)) return true
+        val moves = entryOn   // T-719: the focus target goes from the channel to the category first
+        entryOn = false
+        if (!moves && catState.layoutInfo.visibleItemsInfo.any { it.index == idx } && focusOk(ContentFocus.req)) return true
         plScope.launch {
             runCatching { catState.scrollToItem(maxOf(idx - 3, 0)) }
             repeat(10) { kotlinx.coroutines.delay(30); if (focusOk(ContentFocus.req)) return@launch }
@@ -432,14 +466,22 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
     // T-387: list of the "Start" page of Live TV; the quick settings button leaves with its first row, like the header of the start page
     val homeState = remember { LazyListState() }
     val quickOnTop by remember { derivedStateOf { homeState.firstVisibleItemIndex == 0 && homeState.firstVisibleItemScrollOffset < 24 } }
-    Box(Modifier.fillMaxSize()) {
+    androidx.activity.compose.BackHandler(enabled = digits.isNotEmpty()) { digits = "" }
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+        if (ChannelNumbers.now == null || sel == "SEARCH" || addTo != null || floatingCat != null || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        val d = digitOf(e.key)
+        when {
+            d >= 0 -> { if (e.nativeKeyEvent.repeatCount == 0 && digits.length < 4 && (d > 0 || digits.isNotEmpty())) digits += d; true }
+            digits.isNotEmpty() && (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter) -> { openDigits(); true }
+            else -> false
+        }
+    }) {
         FocusedBackdrop(focusedState, Modifier.fillMaxSize())
         Row(Modifier.fillMaxSize().padding(top = 20.dp)) {
             // Up on the first category goes to the last one and Down on the last goes to the first (like the channel list, #107).
             // Same pattern as the channel list: one key handler on the list, the focused row index is tracked.
             val firstCat = remember { FocusRequester() }
             val lastCat = remember { FocusRequester() }
-            var catFocusIdx by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
             fun wrapCat(target: Int) {
                 plScope.launch {
                     catState.scrollToItem(target)
@@ -537,7 +579,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                         return@itemsIndexed
                     }
                     if (n == "NEW") {
-                        CatRow("Neue Senderliste", -1, false, Modifier, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Plus) { newList(null) }
+                        CatRow("Neue Senderliste", -1, false, edgeMod, onFocus = { catFocusIdx = i }, onRight = { enterChannels() }, onFav = {}, icon = AIcon.Plus) { newList(null) }
                         return@itemsIndexed
                     }
                     val label = when {
@@ -548,7 +590,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                         n == "REC" -> "Aufnahmen"
                         LiveGenre.isGenreKey(n) -> LiveGenre.byKey(n)?.label ?: n
                         ml != null -> ml.name
-                        else -> n
+                        else -> if (ChannelNumbers.now != null) ChannelNumberLogic.category(n) else n   // T-719
                     }
                     val icon = when {
                         n == FAV_CAT || n in CatFavs.list -> AIcon.Star
@@ -579,7 +621,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                     Box {
                         CatRow(
                             label, count, n == hot,
-                            (if (n == hot) Modifier.focusRequester(ContentFocus.req) else Modifier).then(
+                            (if (n == hot && !entryShown) Modifier.focusRequester(ContentFocus.req) else Modifier).then(
                                 if (i == names.lastIndex) Modifier.focusRequester(lastCat) else Modifier
                             ).then(
                                 if (i == 0) Modifier.focusRequester(firstCat) else Modifier
@@ -751,6 +793,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                             ch, clock, (if (i == 0) Modifier.focusRequester(firstChan) else Modifier)
                                 .then(if (ch.id == restoreRow) Modifier.focusRequester(restoreReq) else Modifier)
                                 .then(if (ch.id == backId) Modifier.focusRequester(backReq) else Modifier)
+                                .then(if (entryShown && ch.id == entryId) Modifier.focusRequester(ContentFocus.req) else Modifier)
                                 .then(if (i == list.lastIndex) Modifier.focusRequester(lastChan) else Modifier)
                                 // Favorites: the focus follows a channel that was just moved
                                 .then(if (sel == FAV_CAT) Modifier.followFav(ch.id) else Modifier), curList,
@@ -758,7 +801,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                             onFocus = { focusTarget = ch; inChannels = true; chanFocusIdx = i; chanMemo[sel] = ch.id; plScope.launch { holdJump(chanState, i) } },
                             variants = variantsOf[ch.id].orEmpty(),
                             favShown = if (sel == FAV_CAT) list else null,
-                            onVariant = { v -> ZapContext.list = list; ZapContext.key = sel; LiveMemory.setSel(ctx, sel); onOpen(v) }
+                            onVariant = { v -> LivePicked.add(v.url); ZapContext.list = list; ZapContext.key = sel; LiveMemory.setSel(ctx, sel); onOpen(v) }
                         ) {
                             if (addList != null) {
                                 val has = ch.id in addList.ids
@@ -821,6 +864,7 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
                 LiveQuickSettings(onPlaylist = { if (sel != "HOME") sel = "ALL" }, onClose = close, onAll = { leave(); onSettings() })
             }
         }
+        if (digits.isNotEmpty()) TypedNumber(digits, Modifier.align(Alignment.TopEnd).padding(top = PT.MarginY, end = PT.MarginX).playerSurface().padding(horizontal = 28.dp, vertical = 10.dp))
         ask?.let { a -> NameDialog(a.title, a.initial, onDismiss = { ask = null }) { a.onSave(it); ask = null } }
     }
 }
@@ -966,9 +1010,12 @@ private fun ChannelLine(item: Item, clock: LiveClock, modifier: Modifier, inList
 @Composable
 private fun RowScope.KeyChannelContent(item: Item, epg: List<EpgEntry>, nowE: EpgEntry?, variantCount: Int, d: ChannelRowLogic.Dims, f: Boolean) {
     val soft = if (f) Color.White else Muted
-    KeyChannelLogo(Xmltv.logoFor(item), item.title, d.logo.dp)
+    val number = channelNumber(item)
+    val name = channelName(item)
+    if (ChannelNumbers.now != null) ChannelNumberText(number, if (f) Color.White else Accent2, CHANNEL_NUMBER_WIDTH)
+    KeyChannelLogo(Xmltv.logoFor(item), name, d.logo.dp)
     // the space at the bottom belongs to the progress line
-    ChannelRowLines(item, epg, nowE, d, Color.White, soft, Modifier.weight(1f).padding(bottom = DS.EdgeProgress)) {
+    ChannelRowLines(item, epg, nowE, d, Color.White, soft, Modifier.weight(1f).padding(bottom = DS.EdgeProgress), name = name) {
         val lq = remember(item.id, LiveQuality.version) { LiveQuality.get(item.id) ?: item.quality }
         if (lq != null) KeyMark(if (d.nextLine) lq else ChannelRowLogic.shortQuality(lq), soft)
         if (variantCount > 1) KeyMark("+" + (variantCount - 1), soft)
@@ -989,7 +1036,7 @@ internal fun channelProgress(e: EpgEntry): Float =
 @Composable
 internal fun ChannelRowLines(
     item: Item, epg: List<EpgEntry>, nowE: EpgEntry?, d: ChannelRowLogic.Dims, titleInk: Color, soft: Color, modifier: Modifier,
-    weight: FontWeight = FontWeight.Bold, marks: @Composable RowScope.() -> Unit
+    weight: FontWeight = FontWeight.Bold, name: String = item.title, marks: @Composable RowScope.() -> Unit
 ) {
     val nextE = if (nowE != null && d.nextLine) epg.firstOrNull { it.start >= nowE.end } else null
     val three = nowE != null && d.nextLine
@@ -997,7 +1044,7 @@ internal fun ChannelRowLines(
     val time = remember(nowE, General.timeFmt, General.sys24, General.tzId) { nowE?.let { ChannelRowLogic.time(hhmm(it.start), hhmm(it.end)) }.orEmpty() }
     val next = remember(nextE, General.timeFmt, General.sys24, General.tzId) { nextE?.let { "${hhmm(it.start)}  ${it.title}" }.orEmpty() }
     Column(modifier) {
-        Text(raw = true, text = item.title, color = titleInk, fontSize = d.title.sp, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(raw = true, text = name, color = titleInk, fontSize = d.title.sp, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 raw = true, text = nowE?.title ?: item.group, color = if (nowE != null) titleInk else soft, fontSize = d.epg.sp,

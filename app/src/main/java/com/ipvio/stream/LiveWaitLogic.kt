@@ -53,12 +53,16 @@ class ZapCalm {
         last = now
     }
 
-    /** Rest before the stream that opens now; 0 = no change of channel (a start, another version, "Try again"). */
+    /** T-720: another version of the same channel follows: the provider may still count the connection of the version before. */
+    fun version() { rest = VERSION_REST_MS }
+
+    /** Rest before the stream that opens now; 0 = the same stream (a start, "Try again"). */
     fun take(): Long = rest.also { rest = 0L }
 
     companion object {
         const val REST_MS = 250L
         const val SERIES_REST_MS = 700L
+        const val VERSION_REST_MS = 1_000L
         /** Two changes within this time are a series. */
         const val SERIES_MS = 1_200L
     }
