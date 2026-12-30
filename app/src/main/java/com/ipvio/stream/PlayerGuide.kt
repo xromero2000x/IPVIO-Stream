@@ -504,7 +504,7 @@ class GuideCat(val name: String, val items: List<Item>, val icon: AIcon?)
 /** The categories that need no look through the channels: current list (if different from all) and all channels. */
 private fun guideHead(list: List<Item>, all: List<Item>): List<GuideCat> = buildList {
     if (list.size != all.size && list.isNotEmpty()) add(GuideCat("Aktuelle Liste", list, AIcon.Play))
-    add(GuideCat("Alle Sender", all, AIcon.Grid))
+    add(GuideCat("Alle Sender", TntOrder.get(all), AIcon.Grid))   // T-717
 }
 
 /** What the categories behind the first one or two depend on, apart from the channel list. */

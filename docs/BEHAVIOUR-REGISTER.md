@@ -7193,3 +7193,12 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `NewReleaseLogic.banner(relMovies, newMovies, HomeSnapshotLogic.HERO_NEW / 2)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Test steps (**not device tested**, Hitachi 65HAK5751): 1. App in French, list with a category for new releases: both rows stand above "Recently added" and hold titles of that category, latest addition first. 2. The banner shows titles of these rows. 3. "Show all" at the end of a row opens the category; Back returns to the row. 4. "Customize home": hide and move the rows. 5. A list without such a category: no row, no gap. 6. Close the app and open it: the rows show at once.
 - Status: **not device tested**. JVM `NewReleaseLogicTest`; measured with the owner's list in Robolectric.
+
+### B-1019 "All channels" in the order of French television (T-717)
+
+- Expected: when French is one of the viewer's languages (audio languages, app language), "All channels" in Live TV, in the channel list of the player and in the TV guide starts with the French national channels by their number (1 TF1, 2 France 2, ... 25 RMC Life; numbering since June 2025), then come the Canal+ channels (main channel, sport, cinema, docs, kids, others, then the event channels by number), then all others in the order of the playlist. Up and Down in the player follow that order when the channel was opened from there. A number the list does not have is left out. Channels of other languages, the categories, favorites and own lists keep their order. Without French nothing changes.
+- Marker: `object TntOrderLogic` in `app/src/main/java/com/ipvio/stream/TntOrderLogic.kt`
+- Marker: `sel == "ALL" -> TntOrder.peek(live) ?: allSorted` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
+- Marker: `TntOrder.get(all), AIcon.Grid))   // T-717` in `app/src/main/java/com/ipvio/stream/PlayerGuide.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. App in French, Live TV > "All channels": TF1, France 2, France 3 ... RMC Life, Canal+, the rest. 2. Open TF1, press the key for the next channel: France 2. 3. Back: the cursor is on the channel watched last. 4. Player: channel list and TV guide, "All channels": the same order. 5. A category: order of the playlist. 6. App in English without French audio: order of the playlist.
+- Status: **not device tested**. JVM `TntOrderLogicTest`; the order was checked with the owner's list on the build computer.

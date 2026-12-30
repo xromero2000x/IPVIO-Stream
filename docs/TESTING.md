@@ -567,4 +567,5 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T568 | Held arrows on Home and in the title pages (T-711): `HeldKeyLogicTest`. Device steps: B-1015 | exists; run with Gradle; not device tested |
 | T569 | The viewer's languages first, small first load on slow cores, unchanged list without a language choice (T-713 to T-715): `LangFirstLogicTest`. Device steps: B-312, B-1016, B-1017 | exists; run with Gradle; not device tested |
 | T570 | New releases first (T-716): `NewReleaseLogicTest`. Device steps: B-1018 | exists; run with Gradle; not device tested |
+| T571 | "All channels" in the order of French television (T-717): `TntOrderLogicTest`. Device steps: B-1019 | exists; run with Gradle; not device tested |
 | T548 | Standing picture with sound (T-677): `FrozenPictureLogicTest` (detection, no false alarm, steps, count, decoder choice), `NoPictureLogicTest`; by hand the `Freeze*` tests of `docs/testing/LiveLab.kt.txt` and `PictureLab.kt.txt`. Device steps: B-994 | exists; run with Gradle; not device tested |

@@ -167,7 +167,7 @@ fun ChannelOverlay(
     val chanList = remember(chanCat, favItems, liveAll, curList, curList?.ids?.size, groups) {
         when {
             chanCat == FAV_CAT -> favItems
-            chanCat == "ALL" -> liveAll
+            chanCat == "ALL" -> TntOrder.get(liveAll)   // T-717
             curList != null -> ChannelListLogic.resolve(curList, byId)
             else -> groups[chanCat].orEmpty()
         }
