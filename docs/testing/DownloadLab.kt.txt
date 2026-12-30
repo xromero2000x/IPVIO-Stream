@@ -1,0 +1,86 @@
+// Laboratory for T-703, not part of the app: the real download engine with a server of its own, and pictures of the question. Copy as DownloadLab.kt into
+// $SHOT_DIR/extra, then docs/redesign/tools/shots.sh OUT.png '*DownloadLab*' dl1 dl2 dl3 dl4
+package com.ipvio.stream
+
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.time.Duration
+import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** /small = 3 MB, /huge = says 900 GB and sends slowly, /quiet = 3 MB without a length, /page = an error page. */
+private class FileServer {
+    val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")); val log = java.util.Collections.synchronizedList(ArrayList<String>())
+    fun url(p: String) = "http://127.0.0.1:${ss.localPort}/$p.mkv"
+    init { thread(isDaemon = true) { while (true) { val s = runCatching { ss.accept() }.getOrNull() ?: break; thread(isDaemon = true) { runCatching { serve(s) }; runCatching { s.close() } } } } }
+    private fun serve(s: Socket) {
+        val r = s.getInputStream().bufferedReader(); val path = (r.readLine() ?: return).split(' ')[1]; while (true) { val l = r.readLine() ?: return; if (l.isEmpty()) break }
+        log.add(path); val o = s.getOutputStream(); val huge = "huge" in path; val n = if (huge) 900L shl 30 else 3L shl 20
+        val type = if ("page" in path) "text/html" else "video/x-matroska"
+        o.write(("HTTP/1.1 200 OK\r\nContent-Type: $type\r\n" + (if ("quiet" in path) "" else "Content-Length: $n\r\n") + "Connection: close\r\n\r\n").toByteArray())
+        val b = ByteArray(65536); var sent = 0L
+        while (sent < n) { o.write(b, 0, minOf(n - sent, 65536L).toInt()); sent += 65536; if (huge) Thread.sleep(20) }
+        o.flush()
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [28])
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+class DownloadLabEngineTest {
+    private val app = org.robolectric.RuntimeEnvironment.getApplication(); private val server = FileServer()
+    private val looper = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+    private fun until(what: String, ms: Long = 20_000, ok: () -> Boolean) { val t = System.currentTimeMillis(); while (!ok()) { assertTrue("waited for $what: ${DownloadStore.entries(app)} ${Diag.history.takeLast(6)}", System.currentTimeMillis() - t < ms); looper.idleFor(Duration.ofMillis(100)); Thread.sleep(50) } }
+    private fun room(vararg p: String): DownloadSpaceLogic.Room {
+        val d = kotlinx.coroutines.GlobalScope.async(Dispatchers.IO) { DownloadStore.room(app, p.map { "vod:$it" }, p.map { server.url(it) }) }
+        until("the size") { d.isCompleted }; return d.getCompleted()
+    }
+    private fun start(p: String) = DownloadStore.enqueue(app, Item(p, Kind.MOVIE, "Film $p", null, server.url(p), null, ""), server.url(p))
+    private fun entry(p: String) = DownloadStore.entries(app).firstOrNull { it.id == "vod:$p" }
+
+    @Test fun engine() {
+        DownloadStore.manager(app); looper.idle()
+        // no service here: as during a move, the engine is told directly; the test environment has no network of its own
+        DownloadStore.javaClass.getDeclaredField("held").apply { isAccessible = true }.setBoolean(DownloadStore, true)
+        DownloadStore.manager(app).apply { requirements = androidx.media3.exoplayer.scheduler.Requirements(0); resumeDownloads() }
+        assertEquals(3L shl 20, room("small").need)
+        assertEquals(1, server.log.size)
+        assertEquals(DownloadSpaceLogic.Verdict.TOO_BIG, room("huge").verdict)
+        assertEquals(DownloadSpaceLogic.Verdict.UNKNOWN, room("quiet").verdict)
+        assertEquals(0L, room("page").need)
+        val many = room("small1", "small2", "small3", "small4", "small5"); assertEquals(15L shl 20, many.need); assertTrue(many.estimated)
+        println("SHOT asked: ${server.log}")
+
+        // let in without the question (as a repeat does): the look at the free space ends it, and the next one goes on
+        assertEquals(null, start("huge")); assertEquals(null, start("small"))
+        until("the stop") { DownloadStore.progress["vod:huge"] == DownloadStore.FAILED }
+        assertNotNull(DownloadStore.whyFailed("vod:huge")); assertEquals(0L, entry("huge")!!.bytes)
+        println("SHOT huge: ${entry("huge")}, ${DownloadStore.whyFailed("vod:huge")}")
+        until("the small one") { DownloadStore.progress["vod:small"] == DownloadStore.DONE }
+        val left = DownloadStore.folder(app).walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        println("SHOT small done, folder holds ${left shr 10} KB"); assertTrue(left < 4L shl 20)
+        // repeat: refused again; then removed by hand
+        DownloadStore.retry(app, "vod:huge"); until("the repeat") { DownloadStore.progress["vod:huge"] != DownloadStore.FAILED }
+        until("the second stop") { DownloadStore.progress["vod:huge"] == DownloadStore.FAILED }
+        DownloadStore.removeId(app, "vod:huge"); looper.idle(); assertEquals(null, entry("huge")); assertEquals(null, DownloadStore.progress["vod:huge"])
+        assertEquals(null, start("quiet")); until("without a length") { DownloadStore.progress["vod:quiet"] == DownloadStore.DONE }
+        Diag.history.filter { "Download" in it.second }.forEach { println("SHOT diagnostics: ${it.second}") }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi")
+class DownloadLabWindowTest : PartShotBase() {
+    private val gb = 1L shl 30
+    private fun r(size: Long, free: Long, n: Int = 1, wait: Long = 0) = DownloadSpaceLogic.room(if (size > 0) listOf(size) else emptyList(), n, free, wait, false)
+    private fun part(name: String, r: DownloadSpaceLogic.Room?, many: Boolean = false) = Part(name, emptyList()) { DownloadAskWindow(r, many, {}, {}) }
+    @Test fun shot() = parts(false, part("dl1", r(gb * 18 / 10, gb * 52 / 10)), part("dl2", r(3 * gb, gb * 42 / 10)), part("dl3", r(gb, 6 * gb, 8, gb), true), part("dl4", r(0, 4 * gb)))
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Downloads: before the start the app says how much a movie, an episode or a season takes and how much storage stays free. It warns when little is left and refuses when less than 1 GB would remain (100 MB on an SD card or a USB stick). While loading it watches the free space, stops a download that does not fit and deletes its part. Before, a download could fill the storage, and then playlists and settings could no longer be saved (T-703). Not device tested.
 - Back from standby: a channel or a movie that was open is opened again at once, also after a night. Before, the picture could stay black or stand still for 15 seconds or more (T-704). Not device tested.
 - "Device performance: Automatic" also looks at the processor: TVs with 2 GB of memory and slow cores get the plain look without animations. "Strong device" brings it back (T-705). Not device tested.
 - "Match frame rate: Automatic" now works for movies and series too: if the TV offers 24 or 50 Hz, it changes once while the title loads, so slow camera movements no longer judder. Diagnostics shows which rates the TV offers. On a TV with 60 Hz only, nothing changes (T-706). Not device tested.

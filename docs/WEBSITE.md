@@ -29,6 +29,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 
 | Task | Page | What to change |
 |---|---|---|
+| T-703 | page about downloads, storage | The window before a download (size, free space, warning, refusal below 1 GB) and the new message "Not enough storage. The loaded part was deleted." |
 | T-704 | page about playback problems | After standby the channel or movie opens again by itself |
 | T-705 | page about settings, slow devices | "Device performance: Automatic" gives the plain look also on TVs with 2 GB and a slow processor; "Strong device" for the full look |
 | T-706 | page about stutter | "Match frame rate: Automatic" also for movies: one short black picture while loading; which rates the TV offers is in Settings > Diagnostics |
