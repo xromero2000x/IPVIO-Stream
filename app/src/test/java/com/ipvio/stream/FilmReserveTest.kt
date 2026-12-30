@@ -1,0 +1,148 @@
+package com.ipvio.stream
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.File
+import java.io.IOException
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+
+/** T-721: the reserve of a movie on the storage, against a server with habits. */
+class FilmReserveTest {
+    private val mb = 1024 * 1024
+    private val dir = File(System.getProperty("java.io.tmpdir"), "reserve-" + System.nanoTime())
+    private val notes: MutableList<String> = Collections.synchronizedList(ArrayList())
+    private fun byteAt(p: Long): Byte = ((p * 31 + (p shr 12) * 7) and 0xff).toByte()
+
+    /** [cut] = bytes after which every connection ends, 0 = never; [down] = the server refuses. */
+    private inner class Server(val size: Long, @Volatile var cut: Long = 0L, @Volatile var delayMs: Long = 0L, val short: Long = size) {
+        val asked: MutableList<Long> = Collections.synchronizedList(ArrayList())
+        val open = AtomicInteger(); @Volatile var most = 0; @Volatile var down = false; @Volatile var hang = false
+        fun line() = object : ReserveLine<String> {
+            private var pos = 0L; private var got = 0L; private var on = false
+            override fun open(request: String, position: Long): Long {
+                if (down) throw IOException("refused")
+                asked += position; pos = position; got = 0L; on = true; most = maxOf(most, open.incrementAndGet()); return size - position
+            }
+            override fun read(buffer: ByteArray, length: Int): Int {
+                while (hang) Thread.sleep(5)
+                if (delayMs > 0) Thread.sleep(delayMs)
+                if (cut > 0 && got >= cut) throw IOException("cut")
+                val n = minOf(length.toLong(), short - pos).toInt(); if (n <= 0) return -1
+                for (i in 0 until n) buffer[i] = byteAt(pos + i); pos += n; got += n; return n
+            }
+            override fun close() { if (on) { on = false; open.decrementAndGet() } }
+            override val headers: Map<String, List<String>> = mapOf("Content-Type" to listOf("video/mp4"))
+            override val address = "http://x/1.mp4"
+        }
+    }
+
+    private var free = 5_000L * mb
+    private var held: () -> Long = { 0L }
+    private fun reserve(s: Server, folder: File? = dir) = FilmReserve<String>({ folder }, { free - held() }, s::line, { notes += it }).apply { held = { heldBytes }; title("a", "http://x/1.mp4") }
+    private fun until(what: String, ms: Long = 10_000, ok: () -> Boolean) { val end = System.currentTimeMillis() + ms; while (!ok()) { if (System.currentTimeMillis() > end) fail(what); Thread.sleep(5) } }
+
+    private fun take(r: FilmReserve<String>.Reader, count: Long, block: Int = 50_000): Long {
+        val buf = ByteArray(block); var left = count
+        while (left > 0) {
+            val at = r.position; val n = r.read(buf, 0, minOf(block.toLong(), left).toInt()); if (n < 0) return count - left
+            for (i in 0 until n step 97) if (buf[i] != byteAt(at + i)) fail("wrong byte at " + (at + i)); left -= n
+        }
+        return count
+    }
+
+    @After fun clean() { dir.deleteRecursively() }
+
+    @Test fun theWholeFilmArrivesOverOneConnection() {
+        val s = Server(40L * mb); val f = reserve(s); val r = f.reader()
+        assertEquals(40L * mb, r.open("q", 0)); assertEquals("video/mp4", f.headers["Content-Type"]!![0])
+        until("loads ahead by itself") { f.state().stored == 40L * mb }; assertTrue(f.state().atEnd)
+        assertEquals(40L * mb, take(r, 50L * mb)); assertEquals(-1, r.read(ByteArray(10), 0, 10)); assertEquals(listOf(0L), s.asked.toList())
+        assertEquals("the files have no name", 0, dir.list()!!.size)
+    }
+
+    @Test fun droppedConnectionsAreReplacedUnseen() {
+        val s = Server(40L * mb, cut = 3L * mb); val f = reserve(s); val r = f.reader(); r.open("q", 0)
+        assertEquals(40L * mb, take(r, 50L * mb)); assertTrue(s.asked.size >= 13); assertEquals("one at a time", 1, s.most)
+        assertEquals("each goes on where the last one ended", s.asked.sorted(), s.asked.toList())
+    }
+
+    @Test fun aServerThatIsGoneIsOnlyNoticedWhenNothingIsLeft() {
+        val s = Server(60L * mb, cut = 20L * mb); val f = reserve(s); val r = f.reader(); r.open("q", 0)
+        s.down = true; until("20 MB") { f.state().stored >= 20L * mb }
+        assertEquals(20L * mb, take(r, 20L * mb))
+        try { r.read(ByteArray(10), 0, 10); fail("the player has to learn of it") } catch (e: IOException) { assertEquals("refused", e.message) }
+        r.close(); s.down = false; val again = f.reader(); assertEquals(40L * mb, again.open("q", 20L * mb)); assertEquals(40L * mb, take(again, 50L * mb))
+    }
+
+    @Test fun theFirstErrorIsToldAtOnce() {
+        val s = Server(10L * mb).apply { down = true }; val r = reserve(s).reader()
+        try { r.open("q", 0); fail() } catch (e: IOException) { assertEquals("refused", e.message) }
+    }
+
+    @Test fun aJumpBackIsServedFromTheStorage() {
+        val s = Server(100L * mb); val f = reserve(s); val r = f.reader(); r.open("q", 0); until("all") { f.state().atEnd }
+        take(r, 60L * mb); r.close(); f.jumped()
+        val b = f.reader(); assertEquals(70L * mb, b.open("q", 30L * mb)); take(b, 10L * mb); assertEquals(1, s.asked.size)
+    }
+
+    @Test fun aJumpAheadOpensOnceAtThePlace() {
+        val s = Server(2_000L * mb, delayMs = 2); val f = reserve(s); val r = f.reader(); r.open("q", 0); take(r, mb.toLong()); r.close(); f.jumped()
+        val b = f.reader(); assertEquals(1_000L * mb, b.open("q", 1_000L * mb)); take(b, 2L * mb); assertEquals(listOf(0L, 1_000L * mb), s.asked.toList()); assertEquals(1, s.most)
+        f.title(null, null)
+    }
+
+    @Test fun onlyTheAllowedRoomIsTakenAndThePlayedPartIsGivenUp() {
+        free = 500L * mb   // 96 MB for the film
+        val s = Server(300L * mb); val f = reserve(s); val r = f.reader(); r.open("q", 0); until("full") { f.state().full }
+        assertEquals(96L * mb, f.state().stored); assertEquals(false, f.loading)
+        assertEquals(300L * mb, take(r, 400L * mb, 500_000)); assertEquals("one connection, resting", 1, s.asked.size)
+    }
+
+    @Test fun withoutRoomThePlayerGoesItsOwnWay() {
+        free = 100L * mb; val f = reserve(Server(10L * mb)); assertEquals(FilmReserve.DIRECT.toLong(), f.reader().open("q", 0)); assertTrue(!f.covers("http://x/1.mp4"))
+        assertTrue(notes.any { "not enough free space" in it }); free = 5_000L * mb; f.title("b", "http://x/1.mp4"); assertTrue("the next film tries again", f.covers("http://x/1.mp4"))
+    }
+
+    @Test fun aStorageThatRefusesIsLeft() {
+        dir.mkdirs(); val file = File(dir, "f").apply { writeText("x") }; val r = reserve(Server(10L * mb), file).reader()
+        val n = r.open("q", 0); if (n != FilmReserve.DIRECT.toLong()) assertEquals(FilmReserve.DIRECT, r.read(ByteArray(10), 0, 10))
+        assertTrue(notes.any { "Reserve: off" in it })
+    }
+
+    @Test fun soundFarFromThePictureNeedsFewConnections() {
+        val s = Server(200L * mb); val f = reserve(s); var v = 0L; var a = 150L * mb
+        repeat(60) {   // 1.5 MB of picture, then 100 KB of sound, each with a request of its own as the player does it
+            val r = f.reader(); r.open("q", v); take(r, 1_500_000); r.close(); v += 1_500_000
+            val q = f.reader(); q.open("q", a); take(q, 100_000); q.close(); a += 100_000
+        }
+        assertTrue("" + s.asked, s.asked.size <= 24); assertEquals(1, s.most)
+    }
+
+    @Test fun aFileShorterThanAnnouncedEnds() {
+        val r = reserve(Server(10L * mb, short = 6L * mb)).reader(); r.open("q", 0); assertEquals(6L * mb, take(r, 20L * mb)); assertEquals(-1, r.read(ByteArray(10), 0, 10))
+    }
+
+    @Test fun anotherTitleEndsTheOneBefore() {
+        val s = Server(500L * mb, delayMs = 1); val f = reserve(s); val r = f.reader(); r.open("q", 0); take(r, 100_000)
+        f.title("b", "http://x/2.mp4"); try { take(r, 500L * mb); fail() } catch (e: IOException) { }
+        assertTrue(!f.covers("http://x/1.mp4")); until("the connection ends") { s.open.get() == 0 }
+        val b = f.reader(); b.open("q", 0); take(b, 100_000); assertEquals(1, s.most); f.title(null, null); until("closed") { s.open.get() == 0 }
+    }
+
+    @Test fun aJumpEndsAWaitingRead() {
+        val s = Server(50L * mb); val f = reserve(s); val r = f.reader(); r.open("q", 0); s.hang = true; var end: Throwable? = null
+        val t = thread { try { take(r, 50L * mb) } catch (e: IOException) { end = e } }
+        Thread.sleep(200); t.interrupt(); t.join(3_000); s.hang = false; assertTrue("" + end, end is java.io.InterruptedIOException)
+    }
+
+    @Test fun theLoadingCalmsDownWithAGoodReserve() {
+        val s = Server(400L * mb); val f = reserve(s); f.needs(100.0); val r = f.reader(); r.open("q", 0)   // 60 s are 6 MB; then 400 bytes per ms
+        until("60 s") { f.state().stored >= 6L * mb }; val before = f.state().stored; Thread.sleep(1_000); val more = f.state().stored - before
+        assertTrue("$more", more in 200_000L..900_000L); f.title(null, null)
+    }
+}

@@ -1,4 +1,4 @@
-3411
+3416
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦L’application demande à TMDB avec votre clé les listes de titres et, pour chaque titre adapté, la classification : au plus {#0} requêtes au début, puis pour les nouveaux titres et l’actualisation. Pour la classification, les numéros TMDB de ces titres sont envoyés, rien d’autre de votre playlist. Le chargement s’exécute en arrière-plan et se met en pause pendant la lecture.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦Un tampon plus grand charge davantage de film à l’avance et évite les saccades sur une connexion faible ; en contrepartie, le démarrage est un peu plus long et la mémoire utilisée plus importante. « Automatique » démarre normalement et agrandit le tampon de lui-même en cas de saccades répétées (actuellement niveau {#0}). S’applique à partir du prochain titre lancé.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Votre bibliothèque contient {#0} films et séries – la limite pour les genres automatiques est de {#1}. Dans Paramètres > Playlists > « Langues des contenus », masquez les langues inutiles. Les genres sont ensuite détectés en arrière-plan.
@@ -947,6 +947,7 @@ Dieser Stil ist eingestellt.¦Ce style est actif.
 Dieser Stream enthält keine Untertitel.¦Ce flux ne contient pas de sous-titres.
 Dieser Stream lässt sich nicht herunterladen.¦Ce flux ne peut pas être téléchargé.
 Dieser Titel ist beim Anbieter nicht mehr vorhanden.¦Ce titre n'existe plus chez le fournisseur.
+Dieser Titel kommt langsamer an, als er läuft.¦Ce titre arrive plus lentement qu’il n’est lu.
 Dieser Titel verweigert den Zugriff (403). Oft ist er nur in einigen Ländern oder nur auf der Website des Anbieters verfügbar.¦Ce titre refuse l'accès (403). Il n'est souvent disponible que dans certains pays ou uniquement sur le site web du fournisseur.
 Dieses Bild hat 10 Bit; dieses Gerät unterstützt das laut eigenen Angaben nicht. Es kann schwarz bleiben oder falsche Farben haben.¦Cette image est en 10 bits, que cet appareil indique ne pas prendre en charge. Elle peut rester noire ou avoir de mauvaises couleurs.
 Dieses Design ist eingestellt.¦Ce design est actif.
@@ -1156,6 +1157,7 @@ Es läuft nichts.¦Rien n’est en cours de lecture.
 Es werden höchstens so viele Einträge gespeichert:¦Au maximum ce nombre d’entrées est conservé :
 Es werden nicht alle Treffer angezeigt. Grenze die Suche genauer ein – „Alle Treffer“ gilt trotzdem für alle.¦Tous les résultats ne sont pas affichés. Affinez la recherche – « Tous les résultats » s’applique quand même à tous.
 Español¦Español
+Etwa %1 Min. vorladen, dann läuft er mit möglichst wenig Unterbrechung.¦Préchargez environ %1 min, puis il passera avec le moins de coupures possible.
 Europa¦Europe
 Ex-YU / Balkan¦Ex-YU / Balkan
 Exportdatei wählen: Letterboxd ZIP oder CSV, MyAnimeList XML. Titel, die in deiner Playlist vorkommen, kommen in Merkliste bzw. Verlauf.¦Choisis le fichier d’export : Letterboxd ZIP ou CSV, MyAnimeList XML. Les titres présents dans ta playlist vont dans la liste à voir ou l’historique.
@@ -1230,6 +1232,7 @@ Filme und Serien auswählen¦Choisir des films et séries
 Filme und Serien auswählen …¦Choisir des films et séries …
 Filme und Serien direkt zu den Kategorien¦Films et séries directement vers les catégories
 Filme und Serien dort fortsetzen, wo es aufgehört hat¦Reprendre films et séries là où ils se sont arrêtés
+Filme und Serien vorladen¦Charger les films et séries à l’avance
 Filme und Serien zeigen¦Afficher films et séries
 Filme und Serien: Kategorien mit Hoch/Runter verschieben, das Menü bleibt offen, neu „Ans Ende verschieben“¦Films et séries : déplacer les catégories avec Haut/Bas, le menu reste ouvert, nouveau « Déplacer à la fin »
 Filme und Serien: auf Wunsch direkt zu den Kategorien (Einstellungen > Allgemein)¦Films et séries : au choix directement vers les catégories (Réglages > Général)
@@ -1857,6 +1860,7 @@ Logos und Namen¦Logos et noms
 Los geht's¦C’est parti
 Lustig¦Drôle
 Lädt¦Chargement
+Lädt bis zu 10 Minuten im Voraus auf den Speicher des Geräts (höchstens 600 MB). So läuft der Film weiter, wenn die Verbindung kurz schwach ist. Beim Verlassen wird alles gelöscht.¦Charge jusqu’à 10 minutes à l’avance sur le stockage de l’appareil (600 Mo au maximum). Le film continue ainsi quand la connexion faiblit un moment. Tout est effacé quand vous quittez.
 Lädt …¦Chargement …
 Länder¦Pays
 Länder werden ergänzt¦Ajout des pays
@@ -2987,6 +2991,7 @@ Vorherige Folge¦Épisode précédent
 Vorherige Sendung¦Programme précédent
 Vorheriger Sender¦Chaîne précédente
 Voriger Sender¦Chaîne précédente
+Vorladen¦Précharger
 Vorschau¦Aperçu
 Vorschau beim Markieren¦Aperçu à la sélection
 Vorschau im TV-Guide¦Aperçu dans le guide TV

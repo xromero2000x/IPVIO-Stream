@@ -42,9 +42,17 @@ class OnDemandLoadControl(
     private val liveRefillMs: Long = 0L
 ) : LoadControl {
     @Volatile private var lastPlayer: PlayerId? = null
+    private val period = Timeline.Period()
 
     /** T-706: true while a movie waits with its start for the display ([FilmRateSwitch.holding], ends by itself). */
     var hold: (Long) -> Boolean = { false }
+
+    /** T-721: how much of a movie or an episode is waited for, memory and storage together; null = another kind of stream. */
+    @Volatile var patience: FilmPatience? = null
+        private set
+    private var films: FilmPatience? = null
+    /** T-721: the reserve on the storage belongs to this player. */
+    fun reserve(p: FilmPatience) { films = p }
 
     /** T-647: how far the buffer is that a movie or an episode waits for ([LoadSignLogic.fill]); asked by the loading sign. */
     fun waitPercent(wait: LoadSignLogic.Wait, aheadMs: Long): Int? {
@@ -54,6 +62,7 @@ class OnDemandLoadControl(
             LoadSignLogic.Wait.REFILL -> maxOf(refillMs, VodBufferLogic.reserveUs(true, true, true, true, maxBufferUs) / 1000)
         }
         val held = lastPlayer?.let { p -> runCatching { delegate.getAllocator(p).totalBytesAllocated.toLong() }.getOrDefault(0L) } ?: 0L
+        patience?.let { return it.percent(wait, aheadMs, held.toDouble() / VodBufferLogic.byteCap(byteLimit)) }
         return LoadSignLogic.fill(aheadMs, need, held, VodBufferLogic.byteCap(byteLimit))
     }
 
@@ -83,8 +92,9 @@ class OnDemandLoadControl(
     }
 
     /** Movie, episode or catch-up show (true) or live channel (false). Set before the stream is opened. */
-    fun setOnDemand(on: Boolean) {
+    fun setOnDemand(on: Boolean, film: Boolean = false) {
         onDemand = on
+        patience = if (film) films?.also { it.opened() } else null
     }
 
     override fun onPrepared(playerId: PlayerId) {
@@ -119,7 +129,9 @@ class OnDemandLoadControl(
                 parameters.bufferedDurationUs, delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong(), previewMaxUs, previewMaxBytes
             )
         ) return false
-        val load = delegate.shouldContinueLoading(parameters)
+        // T-721: a movie loads on without a rest until the memory for it is full
+        val load = delegate.shouldContinueLoading(parameters) || (patience != null && parameters.bufferedDurationUs < maxBufferUs &&
+            delegate.getAllocator(parameters.playerId).totalBytesAllocated < VodBufferLogic.byteCap(byteLimit))
         if (load || preview || minBufferUs <= 0L || byteLimit <= 0) return load
         // T-379e: the delegate stopped at its byte limit; a high bitrate stream may not have its minimum seconds yet, so loading goes on up to the raised limit
         val allocated = delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong()
@@ -137,6 +149,21 @@ class OnDemandLoadControl(
         if (hold(parameters.bufferedDurationUs)) return false
         val uid = parameters.mediaPeriodId.periodUid
         val started = VodBufferLogic.startedFor(startedUid, uid)
+        val p = patience
+        if (p != null && parameters.playWhenReady) {
+            val wait = if (parameters.rebuffering) LoadSignLogic.Wait.REFILL else if (started) LoadSignLogic.Wait.JUMP else LoadSignLogic.Wait.START
+            if (!parameters.timeline.isEmpty) {
+                val whole = parameters.timeline.getPeriodByUid(uid, period).durationUs
+                p.place(parameters.playbackPositionUs / 1000, if (whole > 0L) whole / 1000 else 0L)   // not known: a negative number
+            }
+            if (parameters.rebuffering) p.stopped(parameters.lastRebufferRealtimeMs)
+            val held = delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong()
+            val inMemory = (parameters.bufferedDurationUs / 1000 / (if (parameters.playbackSpeed > 0f) parameters.playbackSpeed else 1f)).toLong()
+            val memoryFull = held >= VodBufferLogic.byteCap(byteLimit) || parameters.bufferedDurationUs >= maxBufferUs
+            val go = p.enough(wait, inMemory, memoryFull) && (inMemory >= MEMORY_MS || memoryFull || delegate.shouldStartPlayback(parameters))
+            if (go) { startedUid = uid; p.plays() }
+            return go
+        }
         val reserve = VodBufferLogic.reserveUs(onDemand, started, parameters.playWhenReady, parameters.rebuffering, maxBufferUs)
         val allocated = if (reserve > 0L) delegate.getAllocator(parameters.playerId).totalBytesAllocated.toLong() else 0L
         val go = if (LiveRefill.enough(!onDemand && !preview, parameters.rebuffering, liveRefillMs * 1000L, parameters.bufferedDurationUs, parameters.playbackSpeed)) {
@@ -156,5 +183,10 @@ class OnDemandLoadControl(
         }
         if (go) startedUid = uid
         return go
+    }
+
+    private companion object {
+        /** T-721: so much of it has to be in the memory itself; the storage follows quickly. */
+        const val MEMORY_MS = 4_000L
     }
 }

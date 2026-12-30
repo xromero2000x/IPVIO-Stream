@@ -198,6 +198,7 @@ object Lang {
         // T-223: last, so these translations win over older columns for the same German key (applyColumns: later blocks win)
         loadT223Texts()
         loadT720Texts()  // T-720: the connection is not enough for the picked version
+        loadT721Texts()  // T-721: movies are loaded ahead
     }
 
     /**

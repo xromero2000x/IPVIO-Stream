@@ -1,0 +1,73 @@
+// Laboratory for T-721, not part of the app: the real player screen with a movie over a line that fails, is slow, or is left by jumps.
+// The clock of the test runs ahead by about 20 s before the first key, so the minutes in the question are too high here.
+// Copy as ReserveLab.kt next to PictureLab.kt.txt, LiveLab.kt.txt and SeekLab.kt.txt. FMT_DIR = folder with line.mp4 (180 s, needs 549 KB/s) and light.mp4.
+package com.ipvio.stream
+
+import android.view.KeyEvent
+import androidx.media3.exoplayer.ExoPlayer
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private const val TV3 = "fr-w960dp-h540dp-land-television-xhdpi"
+private const val C = KeyEvent.KEYCODE_DPAD_CENTER
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+abstract class ReserveLab : PictureLab() {
+    protected fun notes(name: String) { println("SHOT $name asked: ${server().log}"); Diag.history.filter { "Reserve" in it.second }.forEach { println("SHOT $name diagnostics: ${it.second}") } }
+    override fun after(n: Int, p: ExoPlayer) { println("SHOT   connections ${connections()}") }
+}
+
+/** The line is dead for 25 seconds. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = TV3, shadows = [WeakCodec::class])
+class ReserveLabDeadTest : ReserveLab() {
+    override fun after(n: Int, p: ExoPlayer) { super.after(n, p); if (n == 2) server().dead = true; if (n == 7) server().dead = false }
+    @Test fun shot() { startRate = 1_650_000; go("rs1", "line.mp4", "", false, List(10) { W }, quiet = true); notes("rs1") }
+}
+
+/** 73 % of what the film needs: the question, then "Load ahead". */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = TV3, shadows = [WeakCodec::class])
+class ReserveLabSlowTest : ReserveLab() {
+    @Test fun shot() { startRate = 400_000; go("rs2", "line.mp4", "", true, List(6) { W } + C + List(7) { W }, quiet = true); notes("rs2") }
+}
+
+/** The same, "Watch now". */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = TV3, shadows = [WeakCodec::class])
+class ReserveLabNowTest : ReserveLab() {
+    @Test fun shot() { startRate = 400_000; go("rs3", "line.mp4", "", false, List(6) { W } + R + C + List(5) { W }, quiet = true); notes("rs3") }
+}
+
+/** Jumps ahead and back. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = TV3, shadows = [WeakCodec::class])
+class ReserveLabJumpTest : ReserveLab() {
+    override fun spanMs(n: Int) = if (n in 3..7) 300 else 5_000
+    @Test fun shot() { startRate = 1_100_000; go("rs4", "line.mp4", "", false, listOf(W, W, R, R, R, R, R, W, W, L, W, W), quiet = true); notes("rs4") }
+}
+
+/** The question itself. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = TV3, shadows = [WeakCodec::class])
+class ReserveLabAskTest : ReserveLab() {
+    @Test fun shot() { startRate = 400_000; go("rs5", "line.mp4", "", true, List(6) { W } + R, quiet = true) }
+}
+
+/** The app in the background for ten minutes in the middle of the film. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = TV3, shadows = [WeakCodec::class])
+class ReserveLabStandbyTest : ReserveLab() {
+    private fun front() = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).firstOrNull()
+    override fun after(n: Int, p: ExoPlayer) {
+        super.after(n, p); if (n != 2) return
+        val r = (front() as androidx.lifecycle.LifecycleOwner).lifecycle as androidx.lifecycle.LifecycleRegistry
+        for (e in listOf(androidx.lifecycle.Lifecycle.Event.ON_PAUSE, androidx.lifecycle.Lifecycle.Event.ON_STOP)) r.handleLifecycleEvent(e)
+        org.robolectric.shadows.ShadowSystemClock.simulateDeepSleep(java.time.Duration.ofMinutes(10))
+        for (e in listOf(androidx.lifecycle.Lifecycle.Event.ON_START, androidx.lifecycle.Lifecycle.Event.ON_RESUME)) r.handleLifecycleEvent(e)
+    }
+    @Test fun shot() { startRate = 1_650_000; go("rs6", "line.mp4", "", false, List(6) { W }, quiet = true); notes("rs6") }
+}

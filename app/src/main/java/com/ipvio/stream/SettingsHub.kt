@@ -133,6 +133,7 @@ internal val SETTING_HITS = listOf(
     SettingHit("Nächste Folge automatisch", 5, "serie autoplay folge"),
     SettingHit("Uhrzeit im Bild (Player)", 5, "player clock"),
     SettingHit("Puffer bei langsamem Internet", 5, "buffer netz"),
+    SettingHit(RESERVE_ON, 5, "buffer netz"),
     SettingHit("Bildrate anpassen", 5, "fps framerate"),
     SettingHit("Untertitel-Stil", 6, "untertitel subtitles cc"),
     SettingHit("Ton und Sprachen der Spur", 6, "audio ton sprache"),
@@ -999,8 +1000,9 @@ private fun PlayerPage(ctx: Context) {
     if (tab == 3) {
     val bufNames = listOf("Automatisch", "Normal", "Groß", "Sehr groß")
     SelectRow("Puffer (bei langsamem Internet)", bufNames[AppSettings.bufferMode], bufNames, AppSettings.bufferMode, help = listOf("Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe ${AppSettings.bufferLearned}). Gilt ab dem nächsten gestarteten Titel.")) { AppSettings.setBufferMode(ctx, it) }
-    // T-222: playback tuning (new keys in ipvio_playback; the defaults keep the old behaviour)
     PlaybackPrefs.init(ctx)
+    ToggleRow(RESERVE_ON, RESERVE_HELP, PlaybackPrefs.filmReserve) { PlaybackPrefs.setFilmReserve(ctx, it) }   // T-721
+    // T-222: playback tuning (new keys in ipvio_playback; the defaults keep the old behaviour)
     val retryNames = listOf("Weniger – schneller aufgeben", "Normal", "Mehr – länger versuchen")
     SelectRow("Automatische Neuversuche", retryNames[PlaybackPrefs.retryLevel], retryNames, PlaybackPrefs.retryLevel, help = listOf("Wie oft der Player nach einem Verbindungsfehler selbst neu startet, bevor er eine Meldung zeigt oder eine andere Quelle nimmt: Filme und Serien 1, 3 oder 6 Mal, Live TV 20, 50 oder 100 Mal. „Mehr“ hilft bei Anbietern, die oft kurz abbrechen; „Weniger“ zeigt einen Fehler schneller.")) { PlaybackPrefs.setRetryLevel(ctx, it) }
     ToggleRow("Live-Vorschau auf der Startseite", "Spielt einen markierten Sender auf der Startseite ohne Ton im großen Bild. Das braucht eine zweite Verbindung zum Anbieter und etwas Arbeitsspeicher. Aus: nur das letzte Standbild oder das Logo.", PlaybackPrefs.homePreview) {
