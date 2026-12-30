@@ -104,6 +104,7 @@ object Lang {
         loadT683Texts()  // T-683: incomplete list, T-684: storage full
         loadT687Texts()  // T-687: titles in the category search
         loadT702Texts()  // T-702: speed test in Diagnostics
+        loadT705Texts()  // T-705, T-706: help lines of "Device performance" and "Match frame rate"
         loadT677Texts()  // T-677: the picture keeps standing
         loadT666Texts()  // T-666: picture of a channel too heavy, T-670: names of audio tracks
         loadT664Texts()  // T-664: movie without sound

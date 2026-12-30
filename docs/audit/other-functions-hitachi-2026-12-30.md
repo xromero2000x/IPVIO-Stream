@@ -1,6 +1,6 @@
 # Audit: what else can go wrong on the Hitachi 65HAK5751 (30 Dec 2026)
 
-Read at `13d7e3f6`. **No app code changed, nothing approved.** Everything comes from reading the code; nothing was seen on the TV. Assumed for the TV (not proven):
+Read at `13d7e3f6`. No app code changed by the audit itself. Everything comes from reading the code; nothing was seen on the TV. Assumed for the TV (not proven):
 Android TV 9, four slow cores, 1.5 to 2 GB of memory, 8 GB of storage. The picture formats are covered by the audits of the same day.
 
 ## Findings
@@ -22,7 +22,9 @@ Android TV 9, four slow cores, 1.5 to 2 GB of memory, 8 GB of storage. The pictu
 - Start with the TV needs no permission on Android 9. The place in a movie is saved every 5 s. A lost network opens the title again.
 - Android 9 has no TLS 1.3 of its own; this matters only for a server that refuses 1.2.
 
-## Proposals (none approved)
+## Proposals
+
+**T-704, T-705 and T-706 were ordered and are in the code** (`docs/tasks/T-704-standby-slow-cores-film-rate.md`). T-703 and T-707 are not approved.
 
 | Task | Solves | How | Risk |
 |---|---|---|---|

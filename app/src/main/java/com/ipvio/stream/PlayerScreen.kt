@@ -1577,6 +1577,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     if (player.duration > 0 && player.currentPosition < player.duration - 3000) endGuard = ""
                     if (!readyOnce) {
                         readyOnce = true; DeadLinks.ok(ctx, cur.url)
+                        FilmRate.playing()   // T-706
                         if (cannotJump()) {   // T-653
                             Diag.note(NoJumpLogic.line(cur.url))
                             if (kept.of(cur.url, cur.startMs) > player.currentPosition) notice = NO_RESUME
@@ -1716,7 +1717,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             runCatching { player.stop() }
             // T-342b (b4): kept for the next open when allowed (not on 1 GB boxes, not after an error, not while the app closes)
             val act = findActivity(ctx)
-            LiveRate.closed()
+            LiveRate.closed(); FilmRate.closed()
             DisplayRate.restore(act?.window)   // T-379f: Android 6 to 11 gets the system display mode back
             val visible = act != null && !act.isFinishing && act.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             if (!PlayerHandover.keep(ctx, built, player.playerError != null, visible)) player.release()
@@ -1733,6 +1734,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         var stopped = false
         var released = false
         val relH = Handler(Looper.getMainLooper())
+        val awayClock = AwayClock(android.os.SystemClock::elapsedRealtime, android.os.SystemClock::uptimeMillis)   // T-704
         val releaseRun = Runnable {
             if (BackgroundReleaseLogic.shouldRelease(stopped, released, player.mediaItemCount)) {
                 // T-543: a portal request of a reconnect ends as well, the return starts a new one
@@ -1749,17 +1751,24 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             when (ev) {
                 Lifecycle.Event.ON_START -> { foreground = true; stopped = false; relH.removeCallbacks(releaseRun); relH.removeCallbacks(bufferRun) }
                 Lifecycle.Event.ON_STOP -> {
-                    foreground = false; stopped = true
+                    foreground = false; stopped = true; awayClock.stopped()
                     relH.postDelayed(releaseRun, BackgroundReleaseLogic.DELAY_MS)
                     relH.postDelayed(bufferRun, BackgroundReleaseLogic.BUFFER_DELAY_MS)
                 }
                 Lifecycle.Event.ON_PAUSE -> {
                     resumeAfter = player.playWhenReady
+                    awayClock.paused()
                     player.pause()
                     saveProgress()
                 }
                 Lifecycle.Event.ON_RESUME -> {
                     val failed = player.playerError != null
+                    // T-704: the timers stood still while the TV slept: what they would have done, now
+                    val away = awayClock.back()
+                    if (BackgroundReleaseLogic.overdue(released, player.mediaItemCount, away)) {
+                        runCatching { renewal.cancel(); player.stop(); released = true; Diag.note(BackgroundReleaseLogic.lateNote(away)) }
+                    }
+                    if (released && away >= BackgroundReleaseLogic.BUFFER_DELAY_MS) runCatching { LiveTimeshift.park(ctx) }
                     // T-157: the decoder was released in the background: prepare again (live: like after a network error)
                     val back = BackgroundReleaseLogic.onResume(released, cur.live, cur.archive != null)
                     if (back != BackgroundReleaseLogic.Resume.NONE && !(cur.live && noPicture != null)) {   // T-666: a held channel stays held
@@ -1862,6 +1871,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         loadControl.setOnDemand(!cur.live || cur.archive != null)
         tsSplice.on = cur.live && cur.archive == null
         tsSplice.title = !cur.live && cur.archive == null   // T-664
+        if (!cur.live && cur.archive == null) FilmRate.opened(findActivity(ctx), built.filmRate) { readyOnce }   // T-706
         readyOnce = false; stalls = emptyList()
         stuck = false; stallWatch.fill(0L); jump[0] = 0L; quiet.alive(System.currentTimeMillis())
         signBegins(LoadSignLogic.Wait.START)
@@ -1929,7 +1939,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     // T-270: display frame rate from the first frames' timestamps when the stream's format reports none
     remember(player) { FrameRateProbe.install(player) { stillView[0] } }.onRate = { LiveRate.rate(findActivity(ctx), cur.live || cur.archive != null, it) }
     // T-671: Live TV at 50 Hz; again after a stay in the background
-    LaunchedEffect(cur.itemId, cur.live, cur.archive, foreground) { if (foreground) LiveRate.opened(findActivity(ctx), cur.live || cur.archive != null) }
+    LaunchedEffect(cur.itemId, cur.live, cur.archive, foreground) {
+        val channel = cur.live || cur.archive != null
+        if (channel) { built.filmRate.on = false; FilmRate.closed() }   // T-706: before the channel asks for its own
+        if (foreground) LiveRate.opened(findActivity(ctx), cur.live || cur.archive != null)
+        if (foreground && !channel) FilmRate.back()
+    }
     LaunchedEffect(cur.itemId, cur.live, cur.archive) {
         if (!cur.live || cur.archive != null) return@LaunchedEffect
         delay(LiveStillLogic.CAPTURE_FIRST_MS)

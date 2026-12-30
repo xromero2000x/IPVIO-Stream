@@ -29,6 +29,9 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 
 | Task | Page | What to change |
 |---|---|---|
+| T-704 | page about playback problems | After standby the channel or movie opens again by itself |
+| T-705 | page about settings, slow devices | "Device performance: Automatic" gives the plain look also on TVs with 2 GB and a slow processor; "Strong device" for the full look |
+| T-706 | page about stutter | "Match frame rate: Automatic" also for movies: one short black picture while loading; which rates the TV offers is in Settings > Diagnostics |
 | T-692, T-695 | page about playback problems | "No picture" with old AVI files: XviD, DivX and WMV up to 720p now play in the app; `.wmv` files do not |
 | T-694 to T-697 | page about playback problems | "No picture", "Format not playable": when the TV cannot decode H.264, HEVC, VP9 or MPEG-2 up to Full HD, the app does it itself; 4K still needs a decoder in the TV; 10 bit in Full HD can be too heavy for an old device |
 | T-698 to T-701 | page about stutter | H.264 with 10 bit in Full HD on a weak device: the app shows fewer pictures by itself before it gives up |

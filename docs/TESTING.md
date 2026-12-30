@@ -558,4 +558,7 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T559 | Movies in 4K with H.264 (T-694): `LargePictureLogicTest`. Device steps: B-1006 | exists; run with Gradle; not device tested |
 | T560 | Decoder of the app on a weak device (T-698 to T-701): `AppPictureLogicTest`, `native/picture-decoder/fast32/test.c`. Device steps: B-1007 | exists; run with Gradle and qemu; not device tested |
 | T561 | Speed test in Diagnostics (T-702): `AppSpeedLogicTest`. Device steps: B-1008 | exists; run with Gradle; not device tested |
+| T562 | Back from standby (T-704): `BackgroundReleaseLogicTest`; by hand `StandbyLab*` in `docs/testing/FilmLab.kt.txt`. Device steps: B-1009 | exists; run with Gradle; not device tested |
+| T563 | TVs with 2 GB and slow cores (T-705): `SlowCpuLogicTest`, `DevicePerfLogicTest`. Device steps: B-1010 | exists; run with Gradle; not device tested |
+| T564 | Movies at the rate of the film (T-706): `FilmRateLogicTest`; by hand `FilmRateLab*` in `docs/testing/FilmLab.kt.txt`. Device steps: B-1011 | exists; run with Gradle; not device tested |
 | T548 | Standing picture with sound (T-677): `FrozenPictureLogicTest` (detection, no false alarm, steps, count, decoder choice), `NoPictureLogicTest`; by hand the `Freeze*` tests of `docs/testing/LiveLab.kt.txt` and `PictureLab.kt.txt`. Device steps: B-994 | exists; run with Gradle; not device tested |

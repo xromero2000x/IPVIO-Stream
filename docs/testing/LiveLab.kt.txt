@@ -55,12 +55,14 @@ abstract class LiveLab : PlayerShotBase() {
         .apply { if (name.startsWith("test.avc")) setColorFormats(intArrayOf(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)) }
         .setProfileLevels(arrayOf(MediaCodecInfo.CodecProfileLevel().apply { profile = p; level = MediaCodecInfo.CodecProfileLevel.AVCLevel51 })).build()).build())
     protected var step = 5_000L; private var gapAt = -1; private var gapMs = 0L; private var srv: LiveServer? = null; private var states = ArrayList<String>()
+    protected open fun after(n: Int) {}
     private fun watch(n: Int) {
         val t0 = System.currentTimeMillis(); val s0 = android.os.SystemClock.elapsedRealtime()
         if (n == gapAt) srv!!.gapUntil = t0 + gapMs
         while (System.currentTimeMillis() - t0 < step) { val d = System.currentTimeMillis() - t0 - (android.os.SystemClock.elapsedRealtime() - s0); if (d > 0) org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(d)); Thread.sleep(10) }
         val p = RemoteHub.player as? ExoPlayer ?: return; val c = p.videoDecoderCounters
         println("SHOT   key $n: buffer ${LiveTimeshift.buffer} state ${p.playbackState}, at ${p.currentPosition} of ${p.bufferedPosition}, error ${p.playerError?.errorCodeName}, video ${p.videoFormat?.width}, pictures ${c?.renderedOutputBufferCount} dropped ${c?.droppedBufferCount}, connections ${srv!!.log.size}, refused ${srv!!.refused}")
+        after(n)
     }
     protected fun go(name: String, s: LiveServer, mode: String, keys: List<Int>, learned: Int = 0, gap: Int = -1, gapFor: Long = 0, two: Boolean = true, sound: Boolean = false) {
         codec("test.avc.decoder", MediaFormat.createVideoFormat("video/avc", 1920, 1080), MediaCodecInfo.CodecProfileLevel.AVCProfileHigh); codec("test.aac.decoder", MediaFormat.createAudioFormat("audio/mp4a-latm", 48000, 2), MediaCodecInfo.CodecProfileLevel.AACObjectLC)

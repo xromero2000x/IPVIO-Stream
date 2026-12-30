@@ -26,6 +26,17 @@ object BackgroundReleaseLogic {
     fun shouldRelease(stopped: Boolean, released: Boolean, mediaItemCount: Int): Boolean =
         stopped && !released && mediaItemCount > 0
 
+    /**
+     * T-704: how long the app was away. The timers above stand still while the device sleeps deeply, so a TV in standby may never have reached them.
+     * [stoppedAt] = when the app left the screen (0 = it did not) on the clock that counts sleep, [slept] = sleep since playback was paused.
+     */
+    fun awayMs(stoppedAt: Long, now: Long, slept: Long): Long = maxOf(if (stoppedAt > 0L) now - stoppedAt else 0L, slept, 0L)
+
+    /** T-704: back after [awayMs] with the player still open: its connection and decoder are too old, the title is opened again. */
+    fun overdue(released: Boolean, mediaItemCount: Int, awayMs: Long): Boolean = !released && mediaItemCount > 0 && awayMs >= DELAY_MS
+
+    fun lateNote(awayMs: Long): String = "Player: back after ${awayMs / 1000} s of standby, opened again"
+
     enum class Resume { NONE, PREPARE, RECONNECT_LIVE }
 
     /** What to do when the activity is resumed. Live without archive reconnects like after a network error. */
@@ -42,5 +53,19 @@ object BackgroundReleaseLogic {
         Resume.NONE -> "Player: back from the background"
         Resume.PREPARE -> "Player: back from the background, prepared again"
         Resume.RECONNECT_LIVE -> "Player: back from the background, live channel reconnected"
+    }
+}
+
+/** T-704: the times of leaving for [BackgroundReleaseLogic.awayMs]. [elapsed] counts the sleep of the device, [awake] does not. Main thread only. */
+class AwayClock(private val elapsed: () -> Long, private val awake: () -> Long) {
+    private var stoppedAt = 0L
+    private var gap = -1L
+    fun paused() { gap = elapsed() - awake() }
+    fun stopped() { stoppedAt = elapsed() }
+    /** Back in front: the time away; the next stay away starts from zero. */
+    fun back(): Long {
+        val away = BackgroundReleaseLogic.awayMs(stoppedAt, elapsed(), if (gap >= 0L) elapsed() - awake() - gap else 0L)
+        stoppedAt = 0L; gap = -1L
+        return away
     }
 }
