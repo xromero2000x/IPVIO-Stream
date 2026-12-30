@@ -43,6 +43,9 @@ class OnDemandLoadControl(
 ) : LoadControl {
     @Volatile private var lastPlayer: PlayerId? = null
 
+    /** T-706: true while a movie waits with its start for the display ([FilmRateSwitch.holding], ends by itself). */
+    var hold: (Long) -> Boolean = { false }
+
     /** T-647: how far the buffer is that a movie or an episode waits for ([LoadSignLogic.fill]); asked by the loading sign. */
     fun waitPercent(wait: LoadSignLogic.Wait, aheadMs: Long): Int? {
         val need = when (wait) {
@@ -131,6 +134,7 @@ class OnDemandLoadControl(
         delegate.shouldContinuePreloading(playerId, timeline, mediaPeriodId, bufferedDurationUs)
 
     override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
+        if (hold(parameters.bufferedDurationUs)) return false
         val uid = parameters.mediaPeriodId.periodUid
         val started = VodBufferLogic.startedFor(startedUid, uid)
         val reserve = VodBufferLogic.reserveUs(onDemand, started, parameters.playWhenReady, parameters.rebuffering, maxBufferUs)

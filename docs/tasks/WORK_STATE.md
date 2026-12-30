@@ -1,3 +1,19 @@
+## UPDATE 2026-12-30 - T-704, T-705 and T-706 go into `main`
+
+- The repository owner ordered the merge after the entry below. No release, version stays 1.5.8. Not device tested yet: B-1009, B-1010, B-1011 on the Hitachi 65HAK5751.
+- Next free: T-708, B-1012, TESTING T565, ADR 0014.
+
+## UPDATE 2026-12-30 - Standby, TVs with 2 GB, movies at the rate of the film (T-704, T-705, T-706), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-704-standby-slow-cores-film-rate.md`. 5,079 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged.
+- Next step: the owner tests on the Hitachi 65HAK5751 (B-1009, B-1010, B-1011), then decides about `main`. Open from the same audit: T-703 (a download can fill the storage) and T-707, not approved.
+- Next free: T-708, B-1012, TESTING T565, ADR 0014.
+
+## UPDATE 2026-12-30 - Audit: other functions on the Hitachi 65HAK5751, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/other-functions-hitachi-2026-12-30.md`: seven findings (HF-01 to HF-07), read in the code, nothing changed. Proposals T-703 to T-707: not approved.
+- Next free: T-708, B-1009, TESTING T562, ADR 0014.
+
 ## UPDATE 2026-12-30 - T-689, T-690, T-692 and T-694 to T-702 go into `main`
 
 - The repository owner ordered the merge after the entries below. No release, version stays 1.5.8. Nothing of it is device tested yet: first the speed test on the Hitachi 65HAK5751 (B-1008), then B-1003 to B-1007.
@@ -1634,7 +1650,7 @@ Measurements (Fire TV stick, large playlist in the database mode, bench or relea
 
 ## UPDATE 2026-12-17 (4) - T-275e Discover menu entry and screen shell (branch claude/t-275-discover)
 
-- Done in code, **not device tested**: menu area 13 "Discover" (`MenuLogic.COUNT` 14, in front of Settings in the default and in stored orders), `DiscoverScreen.kt` shell (header "Discover" / "Suggestions by mood and time", "Settings" pill → Settings > Discover; "No TMDB key" + "Add a TMDB key" → Settings > API keys; "Discover is off" + "Turn on"; ready state = placeholder for T-275f). Visibility: own gate `DiscoverMenuLogic.entry(effectiveOn, menuOff)` on top of `menu_hidden` (shown / dimmed with "Off" / hidden); `DEFAULT_HIDDEN`, `menu_hidden`, `menu_ver` untouched (a `menu_ver` step would write stored data and contradict D3). `DiscoverGate.changed()` after each switch. 5 new rows in `DictT275.kt` (15 languages). Register B-336 (B-213 marker moved to the extended sidebar line), TESTING T164. Details: `docs/tasks/T-275e-discover-menu-and-screen.md`.
+- Done in code, **not device tested**: menu area 13 "Discover" (`MenuLogic.5,079 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean` 14, in front of Settings in the default and in stored orders), `DiscoverScreen.kt` shell (header "Discover" / "Suggestions by mood and time", "Settings" pill → Settings > Discover; "No TMDB key" + "Add a TMDB key" → Settings > API keys; "Discover is off" + "Turn on"; ready state = placeholder for T-275f). Visibility: own gate `DiscoverMenuLogic.entry(effectiveOn, menuOff)` on top of `menu_hidden` (shown / dimmed with "Off" / hidden); `DEFAULT_HIDDEN`, `menu_hidden`, `menu_ver` untouched (a `menu_ver` step would write stored data and contradict D3). `DiscoverGate.changed()` after each switch. 5 new rows in `DictT275.kt` (15 languages). Register B-336 (B-213 marker moved to the extended sidebar line), TESTING T164. Details: `docs/tasks/T-275e-discover-menu-and-screen.md`.
 - To confirm: Discover's place in the menu (in front of Settings for everyone); D3 reading (unchanged).
 - Checks: JVM 75/75 (`DiscoverMenuLogicTest` 9/9, `HomeKeepLogicTest` 3/3, menu tests of `CoreLogicTest`/`Round17Test` extracted 8/8, other Discover tests; kotlinc 2.0.21 + JUnit 4.13.2); behaviour-check 914 markers, 0 missing; english-check only German dictionary keys (CODE 6); protected-check no change; ui-check 0 over baseline; pre-release translation check PASS (5/5). Compose files not compiled here. CI `build.yml` run 50004158283 on b171ec9e (unit tests, debug build): green.
 - Open: device test B-336; native-speaker review of 5 texts; T-275f calls `DiscoverPool.release()` when the screen closes.

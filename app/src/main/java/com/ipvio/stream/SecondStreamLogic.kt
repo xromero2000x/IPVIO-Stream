@@ -30,6 +30,13 @@ class SecondStreamState {
         return true
     }
 
+    /** T-704: back after [awayMs]; true = the device slept through the release, the picture is opened again. Asked before [onResume]. */
+    fun overslept(mediaItemCount: Int, awayMs: Long): Boolean {
+        if (!BackgroundReleaseLogic.overdue(released, mediaItemCount, awayMs)) return false
+        released = true
+        return true
+    }
+
     /** Asked before a stream is opened. In the background nothing opens; the return catches up on it. */
     fun mayOpen(): Boolean {
         if (!front) missed = true

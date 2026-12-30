@@ -301,6 +301,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         Reminders.foreground = false
         LiveRate.stopped()   // T-671: the usual display mode for the other apps
+        FilmRate.stopped()   // T-706
         PlayerHandover.releaseKept("stop")   // T-342b (b4): no kept player in the background
         stopFrameLog()
         // W-010b: upload pending changes when leaving the app

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Back from standby: a channel or a movie that was open is opened again at once, also after a night. Before, the picture could stay black or stand still for 15 seconds or more (T-704). Not device tested.
+- "Device performance: Automatic" also looks at the processor: TVs with 2 GB of memory and slow cores get the plain look without animations. "Strong device" brings it back (T-705). Not device tested.
+- "Match frame rate: Automatic" now works for movies and series too: if the TV offers 24 or 50 Hz, it changes once while the title loads, so slow camera movements no longer judder. Diagnostics shows which rates the TV offers. On a TV with 60 Hz only, nothing changes (T-706). Not device tested.
 - H.264 with 10 bit in Full HD, decoded by the app: runs smoothly on weaker TVs than before (more pictures ready ahead, faster code for 32 and 64 bit). When the device is still too slow, the app leaves out about one picture in four before it goes down to half, and remembers that for the next title until it is closed. The sound, the remote and the menus go first (T-698 to T-701). Not device tested.
 - Settings > Diagnostics: "Test speed" shows in about ten seconds how fast the app decodes heavy movies on this device. The report also names the hardware and which formats the decoders of the device take (T-702). Not device tested.
 - When the decoder of the TV fails on a title or a channel, or the TV has none for it, the app now decodes the picture itself: H.264, HEVC, VP9 and MPEG-2 up to Full HD on ARM devices. The TV always comes first. HDR is shown with normal colors then (T-696). Not device tested.

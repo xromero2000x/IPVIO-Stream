@@ -30,10 +30,12 @@ class BuiltPlayer(
     val gate: ConnectionGate = ConnectionGate(),
     /** T-677: which decoder the picture takes. */
     val videoDecoders: VideoDecoderSwitch = VideoDecoderSwitch(),
+    /** T-706: the rate of a movie, found while it loads. */
+    val filmRate: FilmRateSwitch = FilmRateSwitch(android.os.SystemClock::elapsedRealtime),
     /** T-342b: `new`, `handover` or `kept` ([PlayerHandoverLogic]); written into the timing line. */
     val path: String = PlayerHandoverLogic.PATH_NEW
 ) {
-    fun withPath(p: String) = BuiltPlayer(player, loadControl, tsSplice, baseTrackParams, signature, traffic, gate, videoDecoders, p)
+    fun withPath(p: String) = BuiltPlayer(player, loadControl, tsSplice, baseTrackParams, signature, traffic, gate, videoDecoders, filmRate, p)
 }
 
 /**
@@ -52,6 +54,8 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
     // T-664: DTS sound in the TS file of a movie. In a channel the same number stands for subtitles and signals, so it stays off there.
     val files = DefaultExtractorsFactory()
     val dtsInTs = { files.setTsExtractorFlags(if (tsSplice.title) DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS else 0); Unit }
+    val filmRate = FilmRateSwitch(android.os.SystemClock::elapsedRealtime)
+    loadControl.hold = filmRate::holding   // T-706
     val traffic = TransferCount()
     val gate = ConnectionGate()
     val plainHttp = DefaultHttpDataSource.Factory()
@@ -76,7 +80,7 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
                 // MKV files without a Cues index stay seekable (#10, see CuelessMkvExtractor)
                 // T-653: AVI files with a wrong header about their index (see AviIndexExtractor)
                 // T-268: live MPEG-TS keeps its sample times continuous when the provider's clock jumps (see TsSpliceExtractor)
-                { dsf -> DefaultMediaSourceFactory(ctx, TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(files)), tsSplice, dtsInTs)).setDataSourceFactory(dsf) },
+                { dsf -> DefaultMediaSourceFactory(ctx, FilmRateExtractor.Factory(TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(files)), tsSplice, dtsInTs), filmRate)).setDataSourceFactory(dsf) },
                 // Short network hiccups are retried inside the player (several times) instead of ending in an error
                 IptvLoadErrorPolicy { tsSplice.on }
             )
@@ -90,5 +94,5 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
     StreamHeaders.bind(player, headerHolder)
     ChannelOpenPerf.watch(player)   // T-342b (b1): test builds only
     PlaybackSummary.attach(player)   // T-379d: quality line per playback and summary in the report
-    return BuiltPlayer(player, loadControl, tsSplice, player.trackSelectionParameters, PlayerHandover.signature(ctx), traffic, gate, videoDecoders)
+    return BuiltPlayer(player, loadControl, tsSplice, player.trackSelectionParameters, PlayerHandover.signature(ctx), traffic, gate, videoDecoders, filmRate)
 }
