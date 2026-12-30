@@ -1,3 +1,9 @@
+## UPDATE 2026-12-30 - Audit: smoothness on the Hitachi 65HAK5751, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/smoothness-hitachi-2026-12-30.md`, no app code. Measured on a real film: H.264 10 bit in Full HD is too tight with today's code; more pictures ahead and more fast code lower the power needed from 3.9 to 2.9 (32 bit). The power of the TV itself is not known.
+- Prototype (not in the app): `docs/testing/h264-10bit-more.h.txt`; simulation: `docs/testing/smoothness-sim.py.txt`.
+- Proposals T-698 to T-702: not approved. Next free: T-703, B-1007, TESTING T560, ADR 0014.
+
 ## UPDATE 2026-12-30 - The app as the net below the decoder of the TV (T-694 to T-697), branch `claude/vigilant-sagan-xy0u0z`
 
 - H.264, HEVC, VP9 and MPEG-2 up to Full HD are decoded in the app when the TV cannot; H.264 with 10 bit in Full HD with steps down; H.264 in 4K gives way at once; fast code for 32 bit: `docs/tasks/T-694-net-for-every-format.md`. 5,050 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-689, T-690 and T-692.

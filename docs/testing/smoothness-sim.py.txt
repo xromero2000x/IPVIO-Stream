@@ -1,0 +1,98 @@
+# Simulation behind docs/audit/smoothness-hitachi-2026-12-30.md. Input: instructions per packet (out/<film>.<bits>.<step>) and the time stamps (<film>.pts), see the audit.
+import sys
+def load(n,b,k):
+    try: p=[int(l.split()[1])/1e6 for l in open(f'out/{n}.{b}.{k}') if l[0]=='P'][1:]
+    except OSError: return None
+    return p if len(p)>=430 else None
+def film(n,b,loops=3,scale=1.0,scale_lf=None):
+    full=load(n,b,'full'); light=load(n,b,'light'); lf=load(n,b,'lf')
+    f10=[load('a10_5','32',k) for k in('full','light')]
+    pts=[]
+    for l in open(n+'.pts'): a=l.strip().split(','); pts.append((float(a[0]),'K' in a[1]))
+    n0=len(pts)
+    if light is None: light=load(n,'32','light'); r=[l/f for l,f in zip(light,load(n,'32','full'))]; light=[x*f for x,f in zip(r,full)]
+    if lf is None: lf=[f if g>f*.3 else f*(.9 if b[-1]=='n' else .85) for f,g in zip(full,light)]
+    out=[]; D=n0/24
+    for L in range(loops):
+        for i in range(n0): out.append((round((pts[i][0]+L*D)*1000),pts[i][1],full[i]*scale,lf[i]*scale,light[i]*scale if light[i]>full[i]*.3 else light[i]))
+    return out
+def sim(P,G,other=0.7,buf=4,thr=4,draw=9.0,start=0,relief=True,lead=0.3,reord=2):
+    """G = thousand million instructions per second of ONE core; other = cores taken by the system, sound and the app; draw = ms per picture on the playback thread"""
+    N=len(P); step=start; t=0.0; dt=1.0; nxt=0; run=[]; rem={}; done=set(); waiting=[]; q=[]; free=buf; shown=0; late=0; skipped=0
+    lastR=None; gaps=[]; lastShow=None; w=[0,0,0,0]; hist=[]; epoch=None; busy=0; cost=[2,3,4]
+    outQ=[]; order=[]; hold=[]  # hold = decoded, waiting for order
+    nr=None; T=0
+    dropT=0; perSec={}
+    while True:
+        # feed: packet nxt may enter when the thread it goes to is free (frame nxt-thr done) and an output buffer is free
+        while nxt<N and len(run)<thr and free-len(outQ_wait(hold,reord))>0:
+            k=min(step,2); c=P[nxt][cost[k]]
+            nonref=P[nxt][4]<P[nxt][2]*.3
+            if step>=2 and nonref: nxt+=1; continue
+            run.append([nxt,c]); nxt+=1
+            break
+        act=min(len(run),thr); cores=max(0.5,4-other-(draw*24/1000))
+        if act:
+            v=min(1.0,cores/act)*G*dt
+            for r in run: r[1]-=v
+            # in order: a picture is finished only after those before it
+            while run and run[0][1]<=0: hold.append(P[run[0][0]][0]); run.pop(0)
+        hold.sort()
+        while hold and free>0 and (len(hold)>reord or nxt>=N): outQ.append(hold.pop(0)); free-=1
+        if epoch is None:
+            if len(outQ)>=1 : epoch=t+lead*1000-0-outQ[0] if False else t-outQ[0]
+        else:
+            pos=t-epoch
+            while outQ:
+                e=outQ[0]-pos
+                if e<-30:
+                    if lastShow is not None and t-lastShow>100: ok=True
+                    else: ok=False
+                elif e<30: ok=True
+                else: break
+                outQ.pop(0); free+=1
+                if ok:
+                    if lastShow is not None: gaps.append((t-lastShow,pos))
+                    lastShow=t; shown+=1
+                else: late+=1
+                b=perSec.setdefault(int(pos//1000),[0,0]); b[0 if ok and e>=-30 else 1]+=1
+                if relief:
+                    a=shown-w[0]+late-w[1]
+                    if a>=50:
+                        m=late-w[1]; w[2]=w[2]+1 if m*10>=a else 0; w[3]=w[3]+1 if m*10>=a*4 else 0; w[0]=shown; w[1]=late; s=step
+                        if step==0: s=2 if w[3]>=2 else 1 if w[2]>=2 else 0
+                        elif step==1: s=2 if w[2]>=2 else 1
+                        elif step==2: s=3 if w[3]>=2 else 2
+                        if s!=step: step=s; w[2]=w[3]=0; hist.append((round(pos/1000,1),['ALL','PLAIN','HALF','TOO_MUCH'][s]))
+                if step==3: return res(shown,late,gaps,hist,pos,perSec)
+        t+=dt
+        if nxt>=N and not run and not hold and not outQ: break
+        if t>400000: break
+    return res(shown,late,gaps,hist,t-epoch,perSec)
+def outQ_wait(hold,reord): return hold[reord:]
+def res(shown,late,gaps,hist,pos,ps):
+    bad=sum(1 for v in ps.values() if v[1]>=2)
+    return dict(shown=shown,late=late,big=sum(1 for g,_ in gaps if g>95),worst=round(max([g for g,_ in gaps] or [0])),hist=hist,sec=round(pos/1000),bad=bad)
+
+# ---- the runs of the audit ----
+from sim import *
+V=[('today','32',{}),('8 ahead','32',dict(buf=8)),('12 ahead','32',dict(buf=12)),('fast code','32n',{}),('fast+8','32n',dict(buf=8)),('fast+8+starts PLAIN','32n',dict(buf=8,start=1)),('starts HALF','32',dict(start=2)),('fast+8+HALF','32n',dict(buf=8,start=2)),('today no relief','32',dict(relief=False))]
+for n in('a10_5','a10_9'):
+    print(n,'| share of all pictures shown on time, first 12 s and 36 s, worst gap ms; columns = power of the four cores in G instr/s')
+    for nm,b,k in V:
+        F=film(n,b,2); F1=[p for p in F if p[0]<12000]; row=[]
+        for tot in(2.4,2.8,3.2,3.6,4.2):
+            r=sim(F,tot/4,**k); q=sim(F1,tot/4,**k)
+            row.append('%3.0f/%3.0f%% %3d'%(100*q['shown']/len(F1),100*r['shown']/len(F),r['worst'])+('!' if r['hist'] and r['hist'][-1][1]=='TOO_MUCH' else ' '))
+        print('  %-22s'%nm,' | '.join(row))
+# smallest power for a film without a second with 2+ late pictures
+print('smallest power without a bad second')
+for n in('a10_720','a8_8','a10_3','a10_5','a10_9'):
+    o=[]
+    for b,k in(('32',{}),('32',dict(buf=8)),('32',dict(buf=12)),('32n',{}),('32n',dict(buf=8)),('64',{}),('64n',{}),('64n',dict(buf=8))):
+        try: F=film(n,b,1)
+        except Exception: o.append('-'); continue
+        t=1.4
+        while t<7 and (sim(F,t/4,relief=False,**k)['bad']): t+=.1
+        o.append('%.1f'%t)
+    print(n,'32:',o[:3],'32 fast:',o[3:5],'64:',o[5],'64 fast:',o[6:])
