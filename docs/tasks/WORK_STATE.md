@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - Audit: the app leaves a 4K channel by itself (no app code changed)
+
+- `docs/audit/live-switching-2026-12-30.md`. Proposal T-720, **waiting for approval**. T-719 is not merged yet.
+- Next free: T-721, B-1021, TESTING T574, ADR 0014.
+
 ## UPDATE 2026-12-30 - Live TV like a set-top box: numbered channels (T-719), branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-719-numbered-live-tv.md`, approved by the repository owner (proposal A). 5,123 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; entry, categories and digits seen in Robolectric pictures. Not device tested. Not merged.
