@@ -33,3 +33,33 @@ A calculation for longer runs: with 10 s loaded, a movie plays 10 / (1 - share) 
 5. A clear message when the server is too slow for the movie, and the numbers in Diagnostics: needed and arriving Mbit/s.
 
 Files: `OnDemandLoadControl.kt`, `VodBufferLogic.kt`, `Mem.kt`, `ConnectionGateLogic.kt`, `PlayerScreen.kt`. Player core: needs approval. Live TV is not touched.
+
+## Second part: load without a rest and with a reserve from the start
+
+The owner's requirement: no stop for the viewer; load all the time; have a reserve from the beginning, for movies and series. **Replaces the proposal T-721 above; waits for approval.** No app code changed.
+
+Calculated with `docs/testing/movie-ahead.py` (a movie of 110 minutes in steps of 1 s, one random pattern of gaps; a calculation, not the player). "Line" is what arrives, as a multiple of what the movie needs. 600 s of reserve are about 600 MB at 8 Mbit/s.
+
+| Line | Today: start / stops | Memory only, start with 15 s | Storage 600 s, start with 15 s | Storage 600 s, start with 60 s |
+|---|---|---|---|---|
+| 3x, steady | 1 s / 0 | 5 s / 0 | 5 s / 0 | 20 s / 0 |
+| 3x, gaps of about 60 s | 1 s / 13 | 5 s / 13 | 5 s / 0 | 20 s / 0 |
+| 2x, at 30 % for about 60 s now and then | 1 s / 15 | 8 s / 15 | 8 s / 0 | 30 s / 0 |
+| 1.3x, at 50 % for about 90 s now and then | 1 s / 15 | 12 s / 12 | 12 s / 1 | 47 s / 0 |
+| 0.95x | 2 s / 32 | 16 s / 16 | 16 s / 11 | 64 s / 3 |
+| 0.85x | 2 s / 97 | 18 s / 48 | 18 s / 32 | 71 s / 8 |
+| 0.75x | 2 s / 157 | 20 s / 81 | 20 s / 55 | 80 s / 14 |
+
+**Result.** Loading without a rest and a longer start are not enough in memory: 28 MB on a TV with 2 GB are 25 to 40 s. The reserve has to go to the storage. Live rewind already writes the stream there in pieces (`LiveTap`), so the way is known in the app.
+
+**What no player can do.** When less arrives than the movie needs for its whole length, the missing time has to be waited for: (1 - line) x length / line, about 6 minutes at 0.95x, 19 at 0.85x, 37 at 0.75x for 110 minutes.
+
+### Proposal T-721 (new)
+
+1. **Reserve on the storage** for movies and episodes, up to 600 MB, less when little space is free, none when it is short (then memory only). Filled without a rest over the one connection, deleted when the player closes and at the next start of the app. The part already played is given up first.
+2. **Start with a reserve**: 15 s of movie instead of 1.25 s. When the measured line is below about 1.5x, up to 60 s, with the progress on screen.
+3. **Line below 1x**: say so before the viewer notices it, with the choice: play now, wait for more, another version, download.
+4. A connection that ends is replaced while the reserve plays; the learned pause of T-648 only after a refusal.
+5. The needed and the arriving Mbit/s in Diagnostics.
+
+**Risks.** A movie is written to the storage once in full (several GB), which wears it; how long the storage of these TVs lasts is unverified. Proposed: write only while the reserve is not full, and a setting to switch it off. Slow storage must never hold the player: it then reads on from the line. Player core: larger change, own tests in the player laboratory, live TV untouched.
