@@ -24,8 +24,13 @@ class MkvPictureLogicTest {
         assertNull(MkvPictureLogic.look(block("XVID"))?.setUp)
     }
 
+    @Test fun `Windows Media goes to the decoder of the app`() {
+        assertEquals(AppPictureLogic.WMV2, MkvPictureLogic.look(block("WMV2"))?.mime); assertEquals(AppPictureLogic.MS1, MkvPictureLogic.look(block("MPG4"))?.mime)
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4), MkvPictureLogic.look(block("WMV3", byteArrayOf(1, 2, 3, 4)))?.setUp)
+    }
+
     @Test fun `what is not understood stays as it is`() {
-        assertNull(MkvPictureLogic.look(block("WVC1")))
+        assertNull(MkvPictureLogic.look(block("VP60")))
         assertNull(MkvPictureLogic.look(block("H264", byteArrayOf(1, 100, 0, 31, -1, -31))))   // the other way of writing H.264
         assertNull(MkvPictureLogic.look(ByteArray(39)))
         assertNull(MkvPictureLogic.look(byteArrayOf(1, 100, 0, 31) + ByteArray(60)))

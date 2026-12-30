@@ -141,4 +141,24 @@ class RefreshRestTest {
         assertFalse("Home key: the refresh goes on", RefreshRest.playerOpen(playing = true, foreground = false))
         assertEquals("Refresh: rested 2 times while a title played, 61 s in total", RefreshRest.line(2, 61_400))
     }
+
+    /** T-689. */
+    @Test fun whenTheGuideRests() {
+        val hour = 3_600_000L
+        assertTrue("a film, also without a guide", RefreshRest.guideRests(playerOpen = true, live = false, guideShown = false, ageMs = 0))
+        assertTrue(RefreshRest.guideRests(playerOpen = true, live = true, guideShown = true, ageMs = 13 * hour))
+        assertFalse("the viewer of a channel may wait for it", RefreshRest.guideRests(playerOpen = true, live = true, guideShown = false, ageMs = 0))
+        assertFalse("the guide would run out", RefreshRest.guideRests(playerOpen = true, live = true, guideShown = true, ageMs = 25 * hour))
+        assertFalse(RefreshRest.guideRests(playerOpen = false, live = false, guideShown = true, ageMs = 13 * hour))
+        assertEquals("Guide: rested 1 times while a title played, 5 s in total", RefreshRest.line(1, 5_000, "Guide"))
+    }
+
+    @Test fun aPauseWaitsForTheEndOfTheTitle() = runBlocking {
+        rest.begin(quiet = true); player = true
+        val r = async(Dispatchers.Default) { rest.pause(); "on" }
+        until { resting }
+        assertFalse(r.isCompleted)
+        player = false
+        assertEquals("on", r.await())
+    }
 }

@@ -1,0 +1,27 @@
+// Laboratory for T-698 to T-702, not part of the app: speed test, report lines and the thread priorities with the real library ("build.sh <ndk> host", folder in
+// LD_LIBRARY_PATH). One Android version only: the JVM loads the library once. Copy as SpeedLab.kt next to XiaomiTvLab.kt.
+package com.ipvio.stream
+
+import java.io.File
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.*
+
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [28])
+class SpeedLab {
+    private fun say(s: String) { println("SPEED $s") }
+    private fun threads() = File("/proc/self/task").list()!!.size
+
+    @Test fun test() {
+        val c = RuntimeEnvironment.getApplication(); val before = threads()
+        check(AppSpeedTest.begin()); check(!AppSpeedTest.begin())
+        // The clock of the simulated device stands still: moved by hand
+        val clock = Thread { while (!Thread.interrupted()) try { Thread.sleep(20); android.os.SystemClock.setCurrentTimeMillis(android.os.SystemClock.uptimeMillis() + 20) } catch (e: InterruptedException) { return@Thread } }.apply { start() }
+        AppSpeedTest.run(c) { true }; clock.interrupt()
+        say("state ${AppSpeedTest.state}, ${AppSpeedTest.perSecond} a second, ${AppSpeedLogic.verdict(AppSpeedTest.perSecond)}")
+        check(AppSpeedTest.state == AppSpeedTest.State.DONE)
+        check(AppSpeedTest.begin()); AppSpeedTest.run(c) { false }; check(AppSpeedTest.state == AppSpeedTest.State.NONE)
+        Thread.sleep(300); say("threads before $before, after ${threads()}")
+        DeviceReport.fill(); say(DeviceReport.chip); say(DeviceReport.decoders.replace("\n", " | "))
+    }
+}

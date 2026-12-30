@@ -1,0 +1,119 @@
+Prototype for docs/audit/h264-4k-and-10bit-2026-12-30.md (FFmpeg n9.0.2, 32 bit). Not built into the app. Two files, one after the other:
+==== libavcodec/arm/hevc_mc10.c: replaces put_hevc_* in ff_hevc_dsp_init_neon
+/* prototype: HEVC motion compensation, 10 bit (and chroma of 8 bit), NEON intrinsics */
+#include <arm_neon.h>
+#include "libavcodec/hevc/dsp.h"
+#include "libavutil/attributes.h"
+#define TS MAX_PB_SIZE
+static av_always_inline int16x8_t ld(const uint8_t *s, int hb) { return hb ? vld1q_s16((const int16_t *) s) : vreinterpretq_s16_u16(vmovl_u8(vld1_u8(s))); }
+/* sum of taps, >> sh, 8 values. a = first tap, st = step in bytes; t: input is int16 */
+static av_always_inline int16x8_t fir(const uint8_t *a, ptrdiff_t st, const int16_t *f, int taps, int hb, int sh) {
+    int16x8_t v = ld(a, hb);
+    if (!hb) { int16x8_t r = vmulq_n_s16(v, f[0]); for (int i = 1; i < taps; i++) r = vmlaq_n_s16(r, ld(a + i * st, 0), f[i]); return r; }
+    int32x4_t l = vmull_n_s16(vget_low_s16(v), f[0]), h = vmull_n_s16(vget_high_s16(v), f[0]);
+    for (int i = 1; i < taps; i++) { v = ld(a + i * st, 1); l = vmlal_n_s16(l, vget_low_s16(v), f[i]); h = vmlal_n_s16(h, vget_high_s16(v), f[i]); }
+    return sh == 2 ? vcombine_s16(vshrn_n_s32(l, 2), vshrn_n_s32(h, 2)) : vcombine_s16(vshrn_n_s32(l, 6), vshrn_n_s32(h, 6));
+}
+static av_always_inline void st16(int16_t *d, int16x8_t v, int n) {
+    if (n >= 8) { vst1q_s16(d, v); return; }
+    int16x4_t p = vget_low_s16(v);
+    if (n >= 4) { vst1_s16(d, p); d += 4; n -= 4; p = vget_high_s16(v); }
+    if (n >= 2) vst1_lane_s32((int32_t *) d, vreinterpret_s32_s16(p), 0);
+}
+static av_always_inline void st8(uint8_t *d, uint8x8_t v, int n) {
+    if (n >= 8) { vst1_u8(d, v); return; }
+    if (n >= 4) { vst1_lane_u32((uint32_t *) d, vreinterpret_u32_u8(v), 0); d += 4; n -= 4; v = vext_u8(v, v, 4); }
+    if (n >= 2) vst1_lane_u16((uint16_t *) d, vreinterpret_u16_u8(v), 0);
+}
+/* mode 0 = to tmp, 1 = uni, 2 = bi */
+static av_always_inline void out(uint8_t *d, int16x8_t v, const int16_t *s2, int n, int mode, int hb) {
+    if (mode == 0) { st16((int16_t *) d, v, n); return; }
+    if (hb) {
+        const int16x8_t top = vdupq_n_s16(1023), z = vdupq_n_s16(0);
+        v = mode == 1 ? vrshrq_n_s16(v, 4) : vcombine_s16(vrshrn_n_s32(vaddl_s16(vget_low_s16(v), vld1_s16(s2)), 5), vrshrn_n_s32(vaddl_s16(vget_high_s16(v), vld1_s16(s2 + 4)), 5));
+        st16((int16_t *) d, vminq_s16(vmaxq_s16(v, z), top), n);
+    } else st8(d, mode == 1 ? vqrshrun_n_s16(v, 6) : vqrshrun_n_s16(vqaddq_s16(v, vld1q_s16(s2)), 7), n);
+}
+static av_always_inline void mc(uint8_t *dst, ptrdiff_t ds, const uint8_t *src, ptrdiff_t ss, const int16_t *s2, int height, int mx, int my, int width, int taps, int kind, int mode, int hb) {
+    int16_t fx[8], fy[8], tmp[(64 + 7) * 64 + 8];
+    const int b = taps / 2 - 1, px = 1 + hb, od = mode ? px : 2;
+    for (int i = 0; i < taps; i++) { fx[i] = taps == 8 ? ff_hevc_qpel_filters[mx][i] : ff_hevc_epel_filters[mx][i]; fy[i] = taps == 8 ? ff_hevc_qpel_filters[my][i] : ff_hevc_epel_filters[my][i]; }
+    for (int x = 0; x < width; x += 8) {
+        const uint8_t *s = src + x * px; uint8_t *d = dst + x * od; const int16_t *q = s2 + x; const int n = width - x;
+        if (kind == 3) {
+            int16_t *t = tmp; s -= b * ss;
+            for (int y = 0; y < height + taps - 1; y++, s += ss, t += 8) vst1q_s16(t, fir(s - b * px, px, fx, taps, hb, 2));
+            t = tmp;
+            for (int y = 0; y < height; y++, t += 8, d += ds, q += TS) out(d, fir((uint8_t *) t, 16, fy, taps, 1, 6), q, n, mode, hb);
+        } else for (int y = 0; y < height; y++, s += ss, d += ds, q += TS)
+            out(d, kind == 0 ? vshlq_s16(ld(s, hb), vdupq_n_s16(hb ? 4 : 6)) : kind == 1 ? fir(s - b * px, px, fx, taps, hb, 2) : fir(s - b * ss, ss, fy, taps, hb, 2), q, n, mode, hb);
+    }
+}
+#define F(name, taps, kind, hb) \
+static void name##_put(int16_t *d, const uint8_t *s, ptrdiff_t ss, int h, intptr_t mx, intptr_t my, int w) { mc((uint8_t *) d, 2 * TS, s, ss, NULL, h, mx, my, w, taps, kind, 0, hb); } \
+static void name##_uni(uint8_t *d, ptrdiff_t ds, const uint8_t *s, ptrdiff_t ss, int h, intptr_t mx, intptr_t my, int w) { mc(d, ds, s, ss, NULL, h, mx, my, w, taps, kind, 1, hb); } \
+static void name##_bi(uint8_t *d, ptrdiff_t ds, const uint8_t *s, ptrdiff_t ss, const int16_t *s2, int h, intptr_t mx, intptr_t my, int w) { mc(d, ds, s, ss, s2, h, mx, my, w, taps, kind, 2, hb); }
+F(q0, 8, 0, 1) F(q1, 8, 1, 1) F(q2, 8, 2, 1) F(q3, 8, 3, 1) F(e1, 4, 1, 1) F(e2, 4, 2, 1) F(e3, 4, 3, 1)
+F(p0, 4, 0, 0) F(p1, 4, 1, 0) F(p2, 4, 2, 0) F(p3, 4, 3, 0)
+#define SET(t, my, mx, f) c->put_hevc_##t[i][my][mx] = f##_put; c->put_hevc_##t##_bi[i][my][mx] = f##_bi; c->put_hevc_##t##_uni[i][my][mx] = f##_uni;
+void ff_hevc_mc_proto(HEVCDSPContext *c, int depth);
+void ff_hevc_mc_proto(HEVCDSPContext *c, int depth) {
+    for (int i = 0; i < 10; i++) {
+        if (depth == 10) { SET(qpel,0,0,q0) SET(qpel,0,1,q1) SET(qpel,1,0,q2) SET(qpel,1,1,q3) SET(epel,0,0,q0) SET(epel,0,1,e1) SET(epel,1,0,e2) SET(epel,1,1,e3) }
+        if (depth == 8) { SET(epel,0,0,p0) SET(epel,0,1,p1) SET(epel,1,0,p2) SET(epel,1,1,p3) c->put_hevc_qpel_bi[i][0][0] = p0_bi; }
+    }
+}
+==== libavcodec/arm/h264_10.h: n8h, n8v, n8hv in h264qpel_template.c, nc8 in h264chroma_template.c, nlf in h264dsp_template.c
+#include <arm_neon.h>
+static av_always_inline uint16x8_t n6(uint16x8_t e, uint16x8_t c, uint16x8_t a, uint16x8_t b, uint16x8_t d, uint16x8_t f) {
+    uint16x8_t p = vaddq_u16(vmlaq_n_u16(vaddq_u16(e, f), vaddq_u16(a, b), 20), vdupq_n_u16(16));
+    return vminq_u16(vshrq_n_u16(vqsubq_u16(p, vmulq_n_u16(vaddq_u16(c, d), 5)), 5), vdupq_n_u16(1023)); }
+static av_always_inline void nst(uint16_t *d, uint16x8_t v, int avg) { vst1q_u16(d, avg ? vrhaddq_u16(v, vld1q_u16(d)) : v); }
+static av_unused void n8h(uint8_t *d, const uint8_t *s, int ds, int ss, int avg) {
+    for (int y = 0; y < 8; y++, d += ds, s += ss) { const uint16_t *p = (const uint16_t *) s; uint16x8_t l = vld1q_u16(p - 2), h = vld1q_u16(p + 6);
+        nst((uint16_t *) d, n6(l, vextq_u16(l, h, 1), vextq_u16(l, h, 2), vextq_u16(l, h, 3), vextq_u16(l, h, 4), vextq_u16(l, h, 5)), avg); } }
+static av_unused void n8v(uint8_t *d, const uint8_t *s, int ds, int ss, int avg) {
+#define R(i) vld1q_u16((const uint16_t *) (s + (i) * ss))
+    uint16x8_t a = R(-2), b = R(-1), c = R(0), e = R(1), f = R(2);
+    for (int y = 0; y < 8; y++, d += ds) { uint16x8_t g = R(y + 3); nst((uint16_t *) d, n6(a, b, c, e, f, g), avg); a = b; b = c; c = e; e = f; f = g; } }
+static av_unused void n8hv(uint8_t *d, const uint8_t *s, int ds, int ss, int avg) {
+    int16x8_t t[13]; const int16x8_t pad = vdupq_n_s16(-10230);
+    s -= 2 * ss;
+    for (int y = 0; y < 13; y++, s += ss) { const int16_t *p = (const int16_t *) s; int16x8_t l = vld1q_s16(p - 2), h = vld1q_s16(p + 6);
+        t[y] = vaddq_s16(vmlsq_n_s16(vmlaq_n_s16(vaddq_s16(l, vextq_s16(l, h, 5)), vaddq_s16(vextq_s16(l, h, 2), vextq_s16(l, h, 3)), 20), vaddq_s16(vextq_s16(l, h, 1), vextq_s16(l, h, 4)), 5), pad); }
+    for (int y = 0; y < 8; y++, d += ds) { const int32x4_t k = vdupq_n_s32(32 * 10230 + 512);
+#define H(g) vshrq_n_s32(vaddq_s32(vmlsq_n_s32(vmlaq_n_s32(vaddl_s16(g(t[y]), g(t[y+5])), vaddl_s16(g(t[y+2]), g(t[y+3])), 20), vaddl_s16(g(t[y+1]), g(t[y+4])), 5), k), 10)
+        nst((uint16_t *) d, vminq_u16(vcombine_u16(vqmovun_s32(H(vget_low_s16)), vqmovun_s32(H(vget_high_s16))), vdupq_n_u16(1023)), avg); } }
+static av_unused void nc8(uint8_t *d, const uint8_t *s, int st, int h, int x, int y, int avg) {
+    const int A = (8-x)*(8-y), B = x*(8-y), C = (8-x)*y, D = x*y;
+    uint16x8_t a = vld1q_u16((const uint16_t *) s), b = vld1q_u16((const uint16_t *) s + 1);
+    for (int i = 0; i < h; i++, d += st) { s += st; uint16x8_t c = C | D ? vld1q_u16((const uint16_t *) s) : a, e = D ? vld1q_u16((const uint16_t *) s + 1) : c;
+        nst((uint16_t *) d, vrshrq_n_u16(vmlaq_n_u16(vmlaq_n_u16(vmlaq_n_u16(vmulq_n_u16(a, A), b, B), c, C), e, D), 6), avg);
+        if (!(C | D)) c = vld1q_u16((const uint16_t *) s);
+        a = c; b = C && !D ? c : vld1q_u16((const uint16_t *) s + 1); } }
+static av_always_inline void tr(int16x8_t *r) {
+    int16x8x2_t a = vtrnq_s16(r[0], r[1]), b = vtrnq_s16(r[2], r[3]), c = vtrnq_s16(r[4], r[5]), d = vtrnq_s16(r[6], r[7]);
+#define W(o, u, v) int32x4x2_t o = vtrnq_s32(vreinterpretq_s32_s16(u), vreinterpretq_s32_s16(v));
+    W(e, a.val[0], b.val[0]) W(f, a.val[1], b.val[1]) W(g, c.val[0], d.val[0]) W(h, c.val[1], d.val[1])
+#define X(i, u, v, z) r[i] = vreinterpretq_s16_s32(vcombine_s32(vget_##z##_s32(u), vget_##z##_s32(v)));
+    X(0, e.val[0], g.val[0], low) X(1, f.val[0], h.val[0], low) X(2, e.val[1], g.val[1], low) X(3, f.val[1], h.val[1], low)
+    X(4, e.val[0], g.val[0], high) X(5, f.val[0], h.val[0], high) X(6, e.val[1], g.val[1], high) X(7, f.val[1], h.val[1], high) }
+static av_unused void nlf(uint8_t *px, int st, int alpha, int beta, const int8_t *tc0, int across) {
+    for (int k = 0; k < 2; k++) {
+        if (tc0[2*k] < 0 && tc0[2*k+1] < 0) continue;
+        uint8_t *p = across ? px + 8 * k * st - 8 : px + 16 * k - 4 * st; int16x8_t r[8];
+        for (int i = 0; i < 8; i++) r[i] = vld1q_s16((int16_t *) (p + i * st));
+        if (across) tr(r);
+        const int16x8_t p2 = r[1], p1 = r[2], p0 = r[3], q0 = r[4], q1 = r[5], q2 = r[6], be = vdupq_n_s16(beta * 4);
+        const int16x8_t t0 = vcombine_s16(vdup_n_s16(tc0[2*k] * 4), vdup_n_s16(tc0[2*k+1] * 4));
+        uint16x8_t m = vandq_u16(vandq_u16(vcltq_s16(vabdq_s16(p0, q0), vdupq_n_s16(alpha * 4)), vcgeq_s16(t0, vdupq_n_s16(0))), vandq_u16(vcltq_s16(vabdq_s16(p1, p0), be), vcltq_s16(vabdq_s16(q1, q0), be)));
+        const uint16x8_t mp = vandq_u16(m, vcltq_s16(vabdq_s16(p2, p0), be)), mq = vandq_u16(m, vcltq_s16(vabdq_s16(q2, q0), be));
+        const int16x8_t av = vrhaddq_s16(p0, q0), nt = vnegq_s16(t0), tc = vsubq_s16(vsubq_s16(t0, vreinterpretq_s16_u16(mp)), vreinterpretq_s16_u16(mq));
+        r[2] = vaddq_s16(p1, vandq_s16(vreinterpretq_s16_u16(mp), vminq_s16(vmaxq_s16(vsubq_s16(vhaddq_s16(p2, av), p1), nt), t0)));
+        r[5] = vaddq_s16(q1, vandq_s16(vreinterpretq_s16_u16(mq), vminq_s16(vmaxq_s16(vsubq_s16(vhaddq_s16(q2, av), q1), nt), t0)));
+        int16x8_t de = vrshrq_n_s16(vaddq_s16(vshlq_n_s16(vsubq_s16(q0, p0), 2), vsubq_s16(p1, q1)), 3);
+        de = vandq_s16(vminq_s16(vmaxq_s16(de, vnegq_s16(tc)), tc), vreinterpretq_s16_u16(m));
+        r[3] = vminq_s16(vmaxq_s16(vaddq_s16(p0, de), vdupq_n_s16(0)), vdupq_n_s16(1023)); r[4] = vminq_s16(vmaxq_s16(vsubq_s16(q0, de), vdupq_n_s16(0)), vdupq_n_s16(1023));
+        if (across) { tr(r); for (int i = 0; i < 8; i++) vst1q_s16((int16_t *) (p + i * st), r[i]); }
+        else for (int i = 2; i < 6; i++) vst1q_s16((int16_t *) (p + i * st), r[i]);
+    } }

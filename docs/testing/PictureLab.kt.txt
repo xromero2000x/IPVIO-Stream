@@ -24,19 +24,22 @@ import org.robolectric.shadows.ShadowMediaCodecList
 /** Full HD fails in the way [mode] says; every other size works. */
 @Implements(android.media.MediaCodec::class)
 class WeakCodec : ShadowMediaCodec() {
-    companion object { @Volatile var mode = ""; @Volatile var made = 0 }
+    companion object { @Volatile var mode = ""; @Volatile var made = 0; @Volatile var hard = false }
     private var fed = 0; private var nth = 0
     @RealObject private lateinit var real: android.media.MediaCodec
     private var big = false
     @Implementation(minSdk = 26) override fun native_configure(keys: Array<String>?, values: Array<Any>?, s: android.view.Surface?, c: android.media.MediaCrypto?, b: Any?, flags: Int) {
         big = keys != null && keys.indexOf("width").let { it >= 0 && (values!![it] as Int) >= 1920 }
         if (big) nth = ++made
+        if (big && mode == "refuse") throw IllegalArgumentException("laboratory")   // T-696
         super.native_configure(keys, values, s, c, b, flags)
     }
     @Implementation override fun native_queueInputBuffer(i: Int, off: Int, size: Int, t: Long, flags: Int) {
         if (big && mode == "hang") return
         if (big && (mode == "freeze" || mode == "freeze1" && nth == 1) && ++fed > 300) return   // works for a while, then nothing comes out any more
+        if (big && (mode == "fail" || mode == "faillate" && ++fed > (if (nth == 1) 700 else 60))) throw IllegalStateException("laboratory").apply { stackTrace = arrayOf(StackTraceElement("android.media.MediaCodec", "queueInputBuffer", "MediaCodec.java", 1)) }   // T-696, as the real one looks
         if (big && mode == "slow") Thread.sleep(250)
+        if (big && (mode == "uneven" || mode == "uneven1" && nth == 1)) Thread.sleep(if (hard) 60 else 46)   // T-690: too late, but far from stills
         runCatching { super.native_queueInputBuffer(i, off, size, t, flags) }.onFailure { println("SHOT codec: $it"); throw it }
     }
 }
@@ -67,14 +70,14 @@ abstract class PictureLab : PlayerShotBase() {
         if (twice && n > 1) println("SHOT connections ${servers.map { it.log.size }}")
     }
     protected var lineRate = 0L
-    protected fun go(name: String, file: String, mode: String, two: Boolean, keys: List<Int>, again: Boolean = false, quiet: Boolean = again) {
+    protected fun go(name: String, file: String, mode: String, two: Boolean, keys: List<Int>, again: Boolean = false, quiet: Boolean = again, label: String = "FHD") {
         codec("test.avc.decoder", MediaFormat.createVideoFormat("video/avc", 1920, 1080), MediaCodecInfo.CodecProfileLevel.AVCProfileHigh); codec("test.ac3.decoder", MediaFormat.createAudioFormat("audio/ac3", 48000, 6), 1)
         for (n in listOf("test.avc.decoder", "test.ac3.decoder")) ShadowMediaCodec.addDecoder(n, ShadowMediaCodec.CodecConfig(4_000_000, 4_000_000) { i, o -> o.put(i) })
         twice = again
         seed(); WeakCodec.mode = mode; beforeKey = ::watch
         val a = Server(File(System.getenv("FMT_DIR"), file), true); val b = Server(File(System.getenv("FMT_DIR"), "light.mp4"), true)
         servers = listOf(a, b)
-        val alts = if (two) listOf(Variant(a.url, "FHD", "FHD", null), Variant(b.url, "HD", "HD", null)) else emptyList()
+        val alts = if (two) listOf(Variant(a.url, label, label, null), Variant(b.url, "HD", "HD", null)) else emptyList()
         // The view of the screen gives no surface here: the player gets one of its own
         val surface = android.view.Surface(android.graphics.SurfaceTexture(0))
         parts(false, Part(name, keys) { androidx.compose.runtime.key(round.intValue) {
@@ -84,7 +87,7 @@ abstract class PictureLab : PlayerShotBase() {
             PlayerScreen(PlayReq("Nebel", a.url, "a", false, 20_000L, alts = alts), emptyList(), live) {} } })
         println("SHOT $name: first ${a.log.size} connections, second ${b.log.size}; memory heavy ${PictureMemory.app.heavyRank("a", "FHD")}, no picture ${PictureMemory.app.knows("a", a.url, "FHD")}")
         println("SHOT $name: line ${PlaybackPrefs.lineMemory}")
-        Diag.history.filter { "Picture" in it.second || "Line" in it.second || "stalled" in it.second }.forEach { println("SHOT diagnostics: ${it.second}") }
+        Diag.history.filter { "Picture" in it.second || "decoder" in it.second || "Line" in it.second || "stalled" in it.second }.forEach { println("SHOT diagnostics: ${it.second}") }
     }
     protected val wait = List(7) { W }
 }
@@ -110,3 +113,21 @@ class FreezeMovieOneTest : PictureLab() { @Test fun shot() = go("fz3", "heavy.mp
 class FreezeMovieCureTest : PictureLab() { @Test fun shot() = go("fz5", "heavy.mp4", "freeze1", false, List(11) { W }, quiet = true) }
 @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
 /* line.mp4: 180 s, 1920x1080, 25 pictures a second, H.264 with 4 Mbit/s constant, AC-3 5.1, moov first */ class LineMovieSlowTest : PictureLab() { init { lineRate = 75_000 }; @Test fun shot() = go("lnm", "line.mp4", "", true, List(15) { W }, quiet = true) }
+/* T-690: the picture stutters while the time goes on: cured by the new decoder, or not */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class UnevenCureTest : PictureLab() { @Test fun shot() = go("un1", "heavy.mp4", "uneven1", false, List(8) { W }, quiet = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class UnevenStaysTest : PictureLab() { @Test fun shot() = go("un2", "heavy.mp4", "uneven", true, List(10) { W }, quiet = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class UnevenHardCureTest : PictureLab() { @Test fun shot() { WeakCodec.hard = true; go("un3", "heavy.mp4", "uneven1", true, List(7) { W }, quiet = true) } }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class UnevenHardStaysTest : PictureLab() { @Test fun shot() { WeakCodec.hard = true; go("un4", "heavy.mp4", "uneven", true, List(12) { W }, quiet = true) } }
+/* T-696: the decoder of the TV fails, the app takes over ("build.sh <ndk> host", folder in LD_LIBRARY_PATH). large.mkv: a few seconds of 3840x2160 */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class NetRefuseTest : PictureLab() { @Test fun shot() = go("nt1", "heavy.mp4", "refuse", false, List(4) { W }, quiet = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class NetFailTest : PictureLab() { @Test fun shot() = go("nt2", "heavy.mp4", "fail", true, List(4) { W }, quiet = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class NetFailLateTest : PictureLab() { @Test fun shot() = go("nt3", "heavy.mp4", "faillate", false, List(9) { W }, quiet = true) }
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = TV0, shadows = [WeakCodec::class])
+class NetLargeTest : PictureLab() { @Test fun shot() = go("nt4", "large.mkv", "", true, List(3) { W }, quiet = true, label = "4K") }

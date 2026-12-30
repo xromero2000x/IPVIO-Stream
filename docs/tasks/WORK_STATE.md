@@ -1,3 +1,46 @@
+## UPDATE 2026-12-30 - T-689, T-690, T-692 and T-694 to T-702 go into `main`
+
+- The repository owner ordered the merge after the entries below. No release, version stays 1.5.8. Nothing of it is device tested yet: first the speed test on the Hitachi 65HAK5751 (B-1008), then B-1003 to B-1007.
+- Next free: T-703, B-1009, TESTING T562, ADR 0014.
+
+## UPDATE 2026-12-30 - The decoder of the app on a weak TV, speed test (T-698 to T-702), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-698-smooth-on-weak-tv.md`. 5,059 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-689, T-690 and T-692 to T-697.
+- Next step: the owner runs Settings > Diagnostics > "Test speed" on the Hitachi 65HAK5751 and tells the number and the lines "Hardware" and "Decoders of the device" (B-1007, B-1008), then decides about `main`.
+- Next free: T-703, B-1009, TESTING T562, ADR 0014.
+
+## UPDATE 2026-12-30 - Audit: smoothness on the Hitachi 65HAK5751, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/smoothness-hitachi-2026-12-30.md`, no app code. Measured on a real film: H.264 10 bit in Full HD is too tight with today's code; more pictures ahead and more fast code lower the power needed from 3.9 to 2.9 (32 bit). The power of the TV itself is not known.
+- Simulation: `docs/testing/smoothness-sim.py.txt`.
+- Proposals T-698 to T-702: done, entry above.
+
+## UPDATE 2026-12-30 - The app as the net below the decoder of the TV (T-694 to T-697), branch `claude/vigilant-sagan-xy0u0z`
+
+- H.264, HEVC, VP9 and MPEG-2 up to Full HD are decoded in the app when the TV cannot; H.264 with 10 bit in Full HD with steps down; H.264 in 4K gives way at once; fast code for 32 bit: `docs/tasks/T-694-net-for-every-format.md`. 5,050 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-689, T-690 and T-692.
+- Next step: the owner tests on the Hitachi 65HAK5751 (B-1004, B-1005, B-1006), then decides about `main`.
+- Next free: T-698, B-1007, TESTING T560, ADR 0014.
+
+## UPDATE 2026-12-30 - Picture decoder inside the app (T-692, T-695 up to 720p), branch `claude/vigilant-sagan-xy0u0z`
+
+- XviD, DivX 3, WMV, WMA in AVI and H.264 with 10 bit up to 720p are decoded in the app: `docs/tasks/T-692-own-picture-decoder.md`, ADR 0013, library in `native/picture-decoder/`. 5,042 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-689 and T-690.
+- H.264 with 10 bit in Full HD and in 4K: audit in `docs/audit/h264-4k-and-10bit-2026-12-30.md` (T-694, second part of T-695, T-696 = net for a TV without any decoder for the format; T-697 = fast code for 32 bit). Approved and in code since then: entry above.
+- **Reference device** (repository owner, 30 Dec 2026): Hitachi 65HAK5751, the app must work on it. 4K, Dolby Vision, HDR10, HLG, Android TV 9 as shops state it; a spare-part listing names it for the board Vestel 17MB170. Not proven (text from the owner, probably from a forum page marked as AI-generated): MediaTek MT5581 or MT5893, four Cortex-A53, 1.5 to 2 GB, 8 GB storage, HEVC and VP9 in 4K. Plan for 1.5 GB, 8 GB storage, four slow cores and no AV1 decoder until the TV itself says more. Second one: TCL 65C715 (four Cortex-A55 at 1.1 GHz, 2 GB, Android TV 9). Simulated in `docs/testing/XiaomiTvLab.kt.txt`, classes `ReferenceTvLab*` (Android 9, 1.45 GB, no MPEG-4 decoder): 37 of 38 films show a picture, `.wmv` does not.
+- 10 bit in Full HD and H.264 in 4K: entry above.
+
+## UPDATE 2026-12-30 - Audit: H.264 4K, H.264 10 bit, XviD, DivX 3, WMV, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/rare-picture-formats-2026-12-30.md`, no app code. Proposals, not approved: T-694 (H.264 4K: ask the limits first, trouble kept apart from HEVC), T-692 (small picture decoder inside the app for XviD, DivX 3, WMV), T-695 (H.264 10 bit with it). Next free: T-696, B-1004, TESTING T557.
+
+## UPDATE 2026-12-30 - Audit: the player on a Xiaomi TV A Pro 43 2025, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/player-xiaomi-tv-2026-12-30.md`, laboratory `docs/testing/XiaomiTvLab.kt.txt`, no app code. Proposals T-691 (list of decoders in Diagnostics), T-692 (XviD in the app, only if a test on the TV fails), T-693 (Dolby Vision profile 7): not approved. Next free: T-694, B-1004, TESTING T557.
+
+## UPDATE 2026-12-29 - A movie that stutters at the start (T-689, T-690), branch `claude/vigilant-sagan-xy0u0z`
+
+- Report: Xiaomi TV A 43 (2025), movie in H.264 with 5.1 sound. The TV guide rests while a title plays; a stuttering movie is opened anew once. The cause is likely, not proven on the device. 5,033 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; laboratories `GuideRestLab` and `PictureLab` (`Uneven*`) as expected. Not device tested. Not merged.
+- Next free: T-691, B-1004, TESTING T557.
+
 ## UPDATE 2026-12-29 - Titles in the search of Movies and Series (T-687), branch `claude/vigilant-sagan-xy0u0z`
 
 - The bar on the category page finds titles too; the search is kept on the way back; the ring of a text field no longer stays. 5,023 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; `docs/testing/TitleFindLab.kt.txt` 4 of 4 (SQLite look-up, list, series, tiles). Not device tested.

@@ -14,12 +14,15 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 class VideoDecoderSwitch(private val base: MediaCodecSelector = MediaCodecSelector.DEFAULT) : MediaCodecSelector {
     /** Written on the main thread, read on the playback thread. */
     @Volatile private var software = false
+    /** T-696: the decoder inside the app, as the last net. */
+    val app = AppPictureLoad()
     private var url: String? = null
 
     fun useSoftware(forUrl: String) { url = forUrl; software = true }
 
     /** The stream [newUrl] opens. True = the software decoder was on for another one: it is off now, and the player has to be stopped first. */
     fun opens(newUrl: String?): Boolean {
+        app.opens(newUrl)
         if (!software || newUrl == url) return false
         software = false; url = null
         return true

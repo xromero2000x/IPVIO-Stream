@@ -100,6 +100,7 @@ Libraries (all declared with versions in `app/build.gradle.kts`; the version cat
 | media3-inspector 1.11.1 | `MediaProbe.kt` | |
 | WireGuard tunnel 1.0.20260102 | `AppVpn.kt` | |
 | Jellyfin media3-ffmpeg-decoder 1.9.0+1 | loaded by reflection | version gap to Media3 1.11.1, not tested on a device |
+| FFmpeg 9.0.2, own build | `libipviocodec.so`, `native/picture-decoder/` (ADR 0013) | updated by hand; not device tested |
 | okhttp 4.12.0 | imported in 27 files | |
 | coil-compose 2.7.0 | imported in 24 files | |
 | work-runtime-ktx 2.10.0 | see "Background work" above | |

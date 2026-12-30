@@ -225,7 +225,7 @@ object PlaybackPrefs {
     }
 
     fun resetLearned(c: Context) {
-        fails4k = 0; learnedCap = 0
+        fails4k = 0; learnedCap = 0; PictureMemory.app.h264Again()   // T-694
         prefs(c).edit().putInt("fails_4k", 0).putInt("learned_cap", 0).apply()
     }
 }

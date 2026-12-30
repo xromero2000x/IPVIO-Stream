@@ -22,6 +22,13 @@ object Mem {
         return mi.totalMem / (1024 * 1024)
     }
 
+    /** Bytes left before the system ends apps, and whether it is short of memory already (T-698). */
+    fun free(ctx: Context): Pair<Long, Boolean> = runCatching {
+        val mi = ActivityManager.MemoryInfo()
+        (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(mi)
+        (mi.availMem - mi.threshold).coerceAtLeast(0L) to mi.lowMemory
+    }.getOrDefault(0L to true)
+
     fun tier(ctx: Context): Int {
         if (cachedTier >= 0) return cachedTier
         val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
