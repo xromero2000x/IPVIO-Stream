@@ -69,6 +69,14 @@ object ListSignatureLogic {
     fun unchanged(stored: Sig?, fresh: Sig, shown: Boolean, sameLanguages: Boolean, utf8: Boolean, questionOpen: Boolean, sameRules: Boolean = true): Boolean =
         stored != null && stored == fresh && shown && sameLanguages && utf8 && !questionOpen && sameRules
 
+    /**
+     * T-713: is a question due, so that the full load has to run? [asked] = the content question, or the viewer asked for the
+     * languages. A list for which no language was ever chosen ([unchosen]) is asked about by itself only outside the database mode
+     * ([CatalogModeLogic.askFirst]). Before, [unchosen] alone counted: such a list was read and written again at every start.
+     */
+    fun questionOpen(asked: Boolean, unchosen: Boolean, database: Boolean): Boolean =
+        asked || CatalogModeLogic.askFirst(database, wantAsk = false, unchosen = unchosen)
+
     private fun le32(b: ByteArray, o: Int): Long =
         (b[o].toLong() and 0xFF) or ((b[o + 1].toLong() and 0xFF) shl 8) or
             ((b[o + 2].toLong() and 0xFF) shl 16) or ((b[o + 3].toLong() and 0xFF) shl 24)

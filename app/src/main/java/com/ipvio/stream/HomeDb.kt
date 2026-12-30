@@ -76,7 +76,9 @@ internal object HomeDb {
     /** [genM] / [genS]: T-291c automatic genre groups of a list above 60,000 titles; null when not asked for (or not computed). */
     class Lists(
         val topM: List<Item>, val topS: List<Item>, val trend: List<Item>, val newM: List<Item>, val newS: List<Item>,
-        val genM: Map<String, List<Item>>? = null, val genS: Map<String, List<Item>>? = null
+        val genM: Map<String, List<Item>>? = null, val genS: Map<String, List<Item>>? = null,
+        /** T-716: the rows "New releases". */
+        val relM: List<Item> = emptyList(), val relS: List<Item> = emptyList()
     ) {
         /** T-634: the newest titles of each genre for its row; made with the lists, in the background. */
         val genRowsM = genM?.let { g -> RecentSortLogic.categoryRows(g) { it.added } }
@@ -92,6 +94,7 @@ internal object HomeDb {
      * in that order. Without dates: spread over the provider categories ([RecentSortLogic.roundRobin]). Filters as the
      * in-memory row: shown languages, parental control ([noAdult]), private categories. Null without a database.
      * T-571: only the cards that can be in the row are read ([HomeNewestLogic]).
+     * T-715: titles in the viewer's languages only, while there are enough ([LangFirstLogic]); the page has every language.
      */
     fun newest(kind: Kind, noAdult: Boolean): List<Item>? {
         if (PlaylistStore.dbKey == null) return null
@@ -99,30 +102,69 @@ internal object HomeDb {
         val hidden = PlaylistStore.hiddenNow
         val pref = LangVersions.pref()
         val order = BrowseDbLogic.Order.NEW
-        val ids = cat.storedOrder(kind, order, hidden, pref) ?: run {
-            val rows = BrowseDbLogic.withoutLids(cat.browseIds(kind, null), cat.lidsOf(cat.hiddenLangs(hidden)))
+        val rows by lazy(LazyThreadSafetyMode.NONE) { BrowseDbLogic.withoutLids(cat.browseIds(kind, null), cat.lidsOf(cat.hiddenLangs(hidden))) }
+        val every = cat.storedOrder(kind, order, hidden, pref) ?: run {
             val prefLids = pref.mapNotNull { cat.langIds[it] }.toIntArray()
             val datedBelow = (CatalogLogic.rankBase(kind, cat.count(Kind.MOVIE)) + cat.counts.dated(kind)).toInt()
             BrowseDbLogic.select(rows, kind == Kind.MOVIE, prefLids, order, datedBelow)
         }
-        val shown = PlaylistStore.shownFilter()
         val priv = PrivateCats.active
-        val keep: (Item) -> Boolean = { i ->
-            shown(i) && !HubHide.hides(i) && !(noAdult && ParentalLogic.isAdult(i.group, i.title)) && !(priv && PrivateCats.filter(listOf(i)).isEmpty())
-        }
+        val keep = rowFilter(noAdult)
         // T-571: a category whose name alone hides all its titles (the same rules as above, asked without a title)
         val hiddenCat: (String) -> Boolean = { name ->
             val probe = listOf(CatPlaceholder.of(kind, name))
             ((noAdult || Parental.hideAdult) && ParentalLogic.isAdult(name, "")) || IgnoredGroups.filter(probe).isEmpty() || (priv && PrivateCats.filter(probe).isEmpty())
         }
-        val lanes = {
+        val lanes = { ids: IntArray ->
             HomeNewestLogic.lanes(ids, cat.categories(kind), { it.name }, hiddenCat) { g -> cat.browseIds(kind, g.id).let { it.rowid.copyOf(it.size) } }
         }
-        val read = { rows: IntArray ->
-            val got = cat.cardsByRow(LongArray(rows.size) { rows[it].toLong() })
-            rows.map { got[it.toLong()] }
+        val read = { rows: IntArray -> readCards(cat, rows) }
+        val row = { ids: IntArray -> HomeNewestLogic.row(ids, NEW_ROW, { lanes(ids) }, read, keep) { it.added } }
+        // T-715: the viewer's languages only, while there are enough shown titles in them
+        val own = LangFirstLogic.limit(pref, cat.langCounts(kind, null, hidden), NEW_ROW)
+        if (own.isNotEmpty()) row(BrowseDbLogic.onlyLangs(rows, every, cat.lidsOf(own))).let { if (it.size >= NEW_ROW) return it }
+        return row(every)
+    }
+
+    /** The filters of the rows of Home: shown titles, hub rule, parental control ([noAdult]), private categories. */
+    private fun rowFilter(noAdult: Boolean): (Item) -> Boolean {
+        val shown = PlaylistStore.shownFilter()
+        val priv = PrivateCats.active
+        return { i -> shown(i) && !HubHide.hides(i) && !(noAdult && ParentalLogic.isAdult(i.group, i.title)) && !(priv && PrivateCats.filter(listOf(i)).isEmpty()) }
+    }
+
+    private fun readCards(cat: Catalog, rows: IntArray): List<Item?> {
+        val got = cat.cardsByRow(LongArray(rows.size) { rows[it].toLong() })
+        return rows.map { got[it.toLong()] }
+    }
+
+    /**
+     * T-716: the row "New releases" of [kind]: the titles of the categories for new releases ([NewReleaseLogic]), latest addition
+     * first, in the viewer's languages; English ones only fill free places. Empty without such a category or a database.
+     */
+    fun newReleases(kind: Kind, noAdult: Boolean): List<Item> {
+        if (PlaylistStore.dbKey == null) return emptyList()
+        val cat = PlaylistStore.catalogNow() ?: return emptyList()
+        val groups = cat.categories(kind).filter { NewReleaseLogic.isNew(it.name) }
+        if (groups.isEmpty()) return emptyList()
+        val hide = cat.lidsOf(cat.hiddenLangs(PlaylistStore.hiddenNow))
+        val rows = BrowseDbLogic.Rows(groups.sumOf { it.count })
+        for (g in groups) cat.browseIds(kind, g.id).let { r ->
+            for (i in 0 until r.size) if (r.lid[i] !in hide) rows.add(r.rowid[i], r.tgrp[i], r.rankNew[i], r.mkid[i], r.lid[i], r.dup[i])
         }
-        return HomeNewestLogic.row(ids, NEW_ROW, lanes, read, keep) { it.added }
+        val pref = LangVersions.pref()
+        val datedBelow = (CatalogLogic.rankBase(kind, cat.count(Kind.MOVIE)) + cat.counts.dated(kind)).toInt()
+        val ids = BrowseDbLogic.select(rows, kind == Kind.MOVIE, pref.mapNotNull { cat.langIds[it] }.toIntArray(), BrowseDbLogic.Order.NEW, datedBelow, categoryOnly = true)
+        val keep = rowFilter(noAdult)
+        val out = ArrayList<Item>(NEW_ROW)
+        for (langs in listOf(pref.toSet(), setOf("en") - pref.toSet())) {
+            val part = BrowseDbLogic.onlyLangs(rows, ids, cat.lidsOf(langs))
+            for (block in part.toList().chunked(NEW_ROW * 2)) {
+                for (i in readCards(cat, block.toIntArray())) if (i != null && keep(i) && out.size < NEW_ROW) out.add(i)
+                if (out.size >= NEW_ROW) return out
+            }
+        }
+        return out
     }
 
     /**
@@ -192,7 +234,11 @@ internal object HomeDb {
         val newM = if (keptNew != null) keptNew.newM else newest(Kind.MOVIE, noAdult)
         step()
         val newS = if (keptNew != null) keptNew.newS else newest(Kind.SERIES, noAdult)
-        return Lists(topM, topS, trendItems, newM ?: emptyList(), newS ?: emptyList(), genM, genS)
+        step()
+        val relM = if (keptNew != null) keptNew.relM else newReleases(Kind.MOVIE, noAdult)
+        step()
+        val relS = if (keptNew != null) keptNew.relS else newReleases(Kind.SERIES, noAdult)
+        return Lists(topM, topS, trendItems, newM ?: emptyList(), newS ?: emptyList(), genM, genS, relM, relS)
             .also { last = Entry(WeakReference(key), filters, inputs, it, newFor.takeIf { newM != null && newS != null }) }
     }
 

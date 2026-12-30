@@ -1,0 +1,51 @@
+// Laboratory for T-713 and T-714 (docs/audit/small-devices-2026-12-30.md), not part of the app. Needs ShortListLab.kt.txt beside it.
+// PERF_LIST = an M3U file on this computer; prints times and counts only, never a title or an address.
+package com.ipvio.stream
+
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
+
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [33])
+class PerfLab : ShortListLab() {
+    private fun used(): Long { repeat(3) { System.gc(); Thread.sleep(30) }; val r = Runtime.getRuntime(); return (r.totalMemory() - r.freeMemory()) / 1_000_000 }
+    private fun <T> t(n: String, times: Int = 1, b: suspend () -> T): T {
+        var r: T? = null; val l = ArrayList<Long>()
+        repeat(times) { val s = System.nanoTime(); r = run { b() }; l.add((System.nanoTime() - s) / 1_000_000) }
+        println("PERF $n: ${l.joinToString(" ")} ms, heap ${used()} MB"); return r!!
+    }
+    @Test fun all() {
+        val f = File(System.getenv("PERF_LIST"))
+        val sock = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        thread(isDaemon = true) { while (true) { val s = sock.accept(); thread(isDaemon = true) { runCatching { s.use {
+            val r = it.getInputStream().bufferedReader(); val p = r.readLine(); while (r.readLine().isNotEmpty()) Unit
+            val o = it.getOutputStream()
+            if (".m3u" in p) { o.write("HTTP/1.1 200 X\r\nContent-Length: ${f.length()}\r\nConnection: close\r\n\r\n".toByteArray()); f.inputStream().use { i -> i.copyTo(o) } }
+            else o.write("HTTP/1.1 404 X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); o.flush() } } } } }
+        val url = "http://127.0.0.1:${sock.localPort}/list.m3u"
+        println("PERF start heap ${used()} MB, max ${Runtime.getRuntime().maxMemory() / 1_000_000}")
+        start(url); General.init(ctx); General.setLang(ctx, "fr")
+        t("first load") { PlaylistStore.load(ctx, url, false, ask = false) }
+        println("PERF shown ${shown()} db ${PlaylistStore.dbKey != null}")
+        for (x in ctx.filesDir.listFiles().orEmpty()) println("PERF file ${x.name.substringAfterLast('_').takeLast(14)} ${x.length() / 1000} KB")
+        fun skipped() = Diag.history.count { "list unchanged" in it.second }
+        val db = ctx.filesDir.listFiles().orEmpty().first { it.name.endsWith(".db") }
+        fun bin() = ctx.filesDir.listFiles().orEmpty().filter { it.name.startsWith("pl_") && it.name.endsWith(".bin") }.sumOf { it.length() } / 1000
+        val read = PlaylistStore::class.java.declaredMethods.first { it.name.startsWith("readCache") }.also { it.isAccessible = true }
+        println("PERF readCache " + read.parameterTypes.joinToString { it.simpleName })
+        fun start(n: String) { t("$n: read stored list, ${bin()} KB", 3) { checkNotNull(read.invoke(PlaylistStore, ctx, url, emptySet<String>())) }; t("$n: Home data", 4) { catReqFor(ctx, 2) }; println("PERF $n shown ${shown()}") }
+        start("whole window")
+        var at = db.lastModified()
+        t("same list again, languages never chosen") { PlaylistStore.load(ctx, url, false, ask = false) }
+        println("PERF skipped ${skipped()} database rewritten ${db.lastModified() != at}")
+        start("small window")
+        LangFilter.set(ctx, emptySet()); at = db.lastModified()
+        t("same list again, languages chosen", 2) { PlaylistStore.load(ctx, url, false, ask = false) }
+        println("PERF skipped ${skipped()} database rewritten ${db.lastModified() != at}")
+    }
+}

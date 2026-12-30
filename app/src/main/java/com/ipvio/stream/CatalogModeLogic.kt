@@ -78,6 +78,12 @@ object CatalogModeLogic {
     /** T-288: does this list (real counts of the shown languages, [vodTotal] null = unknown) get the small start window? */
     fun smallStart(vodTotal: Int?, weak: Boolean = false): Boolean = weak || (vodTotal != null && vodTotal > SMALL_START_LIMIT)
 
+    /**
+     * T-714: a list whose number of titles is not known yet ([vodTotal] null) on a device with [slowCores] gets the small start
+     * window. Before, a new installation there kept and stored every title until the next start. Later loads know the number.
+     */
+    fun smallFirstLoad(vodTotal: Int?, slowCores: Boolean): Boolean = slowCores && vodTotal == null
+
     /** T-288: does the window hold every title? Only for a list that fits memory ([holdsAll]) and is not a [smallStart] list. */
     fun wholeWindow(holdsAll: Boolean, vodTotal: Int?, weak: Boolean = false): Boolean = holdsAll && !smallStart(vodTotal, weak)
 
@@ -187,14 +193,25 @@ object CatalogModeLogic {
     /** T-301: heap size (MB) up to which a device counts as weak for [leanLoad]. */
     const val LEAN_HEAP_MB = 256L
 
+    /** T-715: the other languages keep one place in this many of a window that is too small for every title. */
+    const val OTHERS_PART = 4
+
     class Window(
         budget: Long, private val refs: Set<String>, private val hidden: Set<String> = emptySet(),
         /**
          * T-108 (F34): false = only count the titles, keep none (a reload while a list is shown: the window is then chosen
          * from the finished database, so the parse never holds a second list in memory).
          */
-        private val keep: Boolean = true
+        private val keep: Boolean = true,
+        /**
+         * T-715: the viewer's languages. When not everything fits, their titles go first: the other languages together keep at most
+         * one place in [OTHERS_PART] (more only while the own languages do not fill the rest). They stay in the database. Before,
+         * only the date counted: 561 of 3,000 movies were French on a French TV.
+         */
+        private val first: Set<String> = emptySet()
     ) {
+        /** T-716: which categories hold new releases. */
+        private val names = NewReleaseLogic.Names()
         private val vodBytes = (budget * WINDOW_SHARE).toLong()
         private val caps = longArrayOf((vodBytes * MOVIE_SHARE).toLong(), (vodBytes * (1.0 - MOVIE_SHARE)).toLong())
         private class Held(val item: Item?, val row: Long, val added: Long, val seq: Int, val bytes: Long)
@@ -208,7 +225,26 @@ object CatalogModeLogic {
                 else -> b.seq.compareTo(a.seq)
             }
         }
-        private val heaps = arrayOf(PriorityQueue(1024, order), PriorityQueue(1024, order))
+        /** T-715, T-716: per place of a title ([NewReleaseLogic.rank]) the movies and the series. */
+        private val heaps = Array(8) { PriorityQueue(if (it < 2 || first.isNotEmpty()) 1024 else 1, order) }
+        private fun heap(k: Int, rank: Int) = heaps[k + 2 * rank]
+        private fun size(k: Int): Int = heap(k, 0).size + heap(k, 1).size + heap(k, 2).size + heap(k, 3).size
+
+        /**
+         * Takes out the weakest title of kind [k]: of the other languages (English last), unless they are down to their part (T-715);
+         * then of the viewer's languages, new releases last (T-716).
+         */
+        private fun drop(k: Int): Boolean {
+            val others = heap(k, NewReleaseLogic.REST).size + heap(k, NewReleaseLogic.ENGLISH).size
+            val all = size(k)
+            val low = if (others.toLong() * OTHERS_PART > all) NewReleaseLogic.REST else NewReleaseLogic.OWN
+            val x = heap(k, low); val y = heap(k, low + 1)
+            // without a title in the viewer's languages only the date counts, as before
+            val h = (if (x.isEmpty() || (others == all && y.isNotEmpty() && order.compare(y.peek(), x.peek()) < 0)) y else x).poll() ?: return false
+            used[k] -= h.bytes
+            dropped++
+            return true
+        }
         private val used = LongArray(2)
         private val pinned = ArrayList<Held>()
         private var seq = 0
@@ -223,7 +259,7 @@ object CatalogModeLogic {
             private set
 
         /** Titles kept at the moment (live channels and references included). */
-        val kept: Int get() = pinned.size + heaps[0].size + heaps[1].size
+        val kept: Int get() = pinned.size + size(0) + size(1)
 
         /**
          * F21: the heap is tight while parsing: halve the memory of movies and series in use (and their minimum, down to
@@ -235,11 +271,7 @@ object CatalogModeLogic {
             floor = maxOf(MIN_PER_KIND_TIGHT, floor / 2)
             var out = 0
             for (k in 0..1) {
-                while (used[k] > caps[k] && heaps[k].size > floor) {
-                    val h = heaps[k].poll() ?: break
-                    used[k] -= h.bytes
-                    dropped++; out++
-                }
+                while (used[k] > caps[k] && size(k) > floor) { if (!drop(k)) break; out++ }
             }
             if (out > 0) shrunk++
             return out > 0
@@ -254,7 +286,8 @@ object CatalogModeLogic {
             if (vodOff) return false
             vodOff = true
             var out = 0
-            for (k in 0..1) { out += heaps[k].size; heaps[k].clear(); used[k] = 0L }
+            for (k in 0..1) { out += size(k); used[k] = 0L }
+            heaps.forEach { it.clear() }
             dropped += out
             return out > 0
         }
@@ -271,16 +304,16 @@ object CatalogModeLogic {
         fun offer(i: Item) {
             if (hidden.isNotEmpty() && LangTagLogic.hides(hidden, i.lang, i.kind)) return
             if (cut != null && i.group in cut) return
-            add(i, 0L, i.kind, i.added, i.episodes.size, i.id in refs)
+            add(i, 0L, i.kind, i.added, i.episodes.size, i.id in refs, if (first.isEmpty()) 0 else NewReleaseLogic.rank(i.lang, first, i.kind != Kind.LIVE && names.isNew(i.group)))
         }
 
         /**
          * F10: one row of the database in row order, already of a shown language ([episodes] = its stored episode count,
-         * [ref] = its id is a user reference). Used with [rows]; never mixed with [offer].
+         * [ref] = its id is a user reference, [rank] = its place, [NewReleaseLogic.rank]). Used with [rows]; never mixed with [offer].
          */
-        fun offerRow(row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean) = add(null, row, kind, added, episodes, ref)
+        fun offerRow(row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean, rank: Int = 0) = add(null, row, kind, added, episodes, ref, rank)
 
-        private fun add(i: Item?, row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean) {
+        private fun add(i: Item?, row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean, rank: Int) {
             val s = seq++
             total[kind.ordinal]++
             if (!keep) return
@@ -288,17 +321,13 @@ object CatalogModeLogic {
             if (vodOff) { dropped++; return }   // T-301
             val k = if (kind == Kind.MOVIE) 0 else 1
             val h = Held(i, row, added, s, TITLE_BYTES + EPISODE_BYTES * episodes)
-            heaps[k].add(h); used[k] += h.bytes
-            while (used[k] > caps[k] && heaps[k].size > floor) {
-                val out = heaps[k].poll() ?: break
-                used[k] -= out.bytes
-                dropped++
-            }
+            heap(k, rank).add(h); used[k] += h.bytes
+            while (used[k] > caps[k] && size(k) > floor) if (!drop(k)) break
         }
 
         private fun kept(): List<Held> {
-            val all = ArrayList<Held>(pinned.size + heaps[0].size + heaps[1].size)
-            all.addAll(pinned); all.addAll(heaps[0]); all.addAll(heaps[1])
+            val all = ArrayList<Held>(kept)
+            all.addAll(pinned); heaps.forEach { all.addAll(it) }
             all.sortBy { it.seq }
             return all
         }
@@ -407,9 +436,12 @@ object CatalogModeLogic {
      * F10: the rows a window is chosen from after a language change: row number, kind, date added and episode count of every
      * title in the [hiddenLangs] shown languages, in row order (= parse order). [hiddenLangs] placeholders, passed as text.
      * SQLite 3.9.2: a plain `LEFT JOIN` on the primary key of `episodes`.
+     * T-715: the fifth column is the place of the title's language ([NewReleaseLogic.rank]: 2 = one of [own] languages, 1 = English);
+     * the placeholders of [own] come first. T-716: the sixth column is its category.
      */
-    fun windowSql(hiddenLangs: Int): String =
-        "SELECT i.rowid, i.kind, i.added, e.n FROM item i LEFT JOIN episodes e ON e.series = i.rowid" +
+    fun windowSql(hiddenLangs: Int, own: Int = 0): String =
+        "SELECT i.rowid, i.kind, i.added, e.n, " + (if (own > 0) "CASE WHEN i.lang IN (" + List(own) { "?" }.joinToString(",") + ") THEN 2 WHEN i.lang = 'en' THEN 1 ELSE 0 END" else "0") +
+            ", i.grp FROM item i LEFT JOIN episodes e ON e.series = i.rowid" +
             (if (hiddenLangs > 0) " WHERE i.lang NOT IN (" + List(hiddenLangs) { "?" }.joinToString(",") + ")" else "") +
             " ORDER BY i.rowid"
 

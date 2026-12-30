@@ -257,10 +257,14 @@ fun LiveTab(liveAll: List<Item>, groupsAll: Map<String, List<Item>>, favsAll: Li
         value = if (addTo != null && query.isBlank()) live
             else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { ChannelSearch.filter(live, query) }
     }
+    // T-717: "All channels" in the order of French television for French viewers; made on Home, so it is normally there at once
+    val allSorted by produceState(TntOrder.peek(live) ?: live, IdentityKey(live)) {
+        value = TntOrder.peek(live) ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { TntOrder.get(live) }
+    }
     val rawList = when {
         sel == NEW_CAT -> newChannels
         sel == FAV_CAT -> favs
-        sel == "ALL" -> live
+        sel == "ALL" -> TntOrder.peek(live) ?: allSorted
         sel == "SEARCH" -> searchRes
         sel == "HOME" -> emptyList()
         LiveGenre.isGenreKey(sel) -> genres[sel].orEmpty()

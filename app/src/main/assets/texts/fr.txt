@@ -1,4 +1,4 @@
-3407
+3410
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦L’application demande à TMDB avec votre clé les listes de titres et, pour chaque titre adapté, la classification : au plus {#0} requêtes au début, puis pour les nouveaux titres et l’actualisation. Pour la classification, les numéros TMDB de ces titres sont envoyés, rien d’autre de votre playlist. Le chargement s’exécute en arrière-plan et se met en pause pendant la lecture.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦Un tampon plus grand charge davantage de film à l’avance et évite les saccades sur une connexion faible ; en contrepartie, le démarrage est un peu plus long et la mémoire utilisée plus importante. « Automatique » démarre normalement et agrandit le tampon de lui-même en cas de saccades répétées (actuellement niveau {#0}). S’applique à partir du prochain titre lancé.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Votre bibliothèque contient {#0} films et séries – la limite pour les genres automatiques est de {#1}. Dans Paramètres > Playlists > « Langues des contenus », masquez les langues inutiles. Les genres sont ensuite détectés en arrière-plan.
@@ -534,6 +534,7 @@ Aus Favoriten übernehmen¦Reprendre des favoris
 Aus Senderliste …¦Depuis la liste des chaînes …
 Aus Zwischenablage einfügen¦Coller depuis le presse-papiers
 Aus dem Archiv ansehen¦Regarder en replay
+Aus der Kategorie für Neuheiten deiner Playlist¦De la catégorie « nouveautés » de votre playlist
 Aus einer Datei auf diesem Gerät¦Depuis un fichier sur cet appareil
 Aus meinen Reaktionen lernen¦Apprendre de mes réactions
 Aus welchen Ländern möchtest du etwas sehen?¦De quels pays veux-tu voir des contenus ?
@@ -2037,6 +2038,8 @@ Neuen Code anfordern¦Demander un nouveau code
 Neuer Name:¦Nouveau nom :
 Neuere Jahre¦Années plus récentes
 Neueste Ergebnisse¦Derniers résultats
+Neuheiten · Filme¦Nouveautés · Films
+Neuheiten · Serien¦Nouveautés · Séries
 Nicht belegt¦Non attribuée
 Nicht genug Speicher frei¦Pas assez d’espace libre
 Nicht genug Speicher frei. Der geladene Teil wurde gelöscht.¦Pas assez d’espace libre. La partie téléchargée a été supprimée.

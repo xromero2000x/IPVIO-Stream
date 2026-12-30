@@ -34,7 +34,9 @@ object LiveBundleLogic {
         t = QUALITY.replace(t, " ")
         t = SHIFT.replace(plain(t.lowercase()), " plus$1 ")
         t = t.replace(SEPARATORS, " ").trim()
-        return BEIN.replace(JOIN.replace(t, ""), "beinsport")
+        val r = BEIN.replace(JOIN.replace(t, ""), "beinsport")
+        // T-718: "BEIN SPORTS MAX 4 4K - EVENTS ONLY" is beIN SPORTS MAX 4. Only for beIN: elsewhere "DAZN 3" and "DAZN 3 (ONLY ON LIVE)" may be two feeds
+        return if (r.contains("beinsport")) BEIN_EVENT.replace(r, "") else r
     }
 
     // T-670: one channel written in several ways: "13 EME RUE" and "13EME RUE", "C NEWS" and "CNEWS", "LIGUE 1+ 2" and "LIGUE1 + 2", "Planète" and
@@ -42,10 +44,11 @@ object LiveBundleLogic {
     private val JOIN = Regex("""(?<=[a-z]) (?=[a-z0-9])|(?<=[0-9]) (?=[a-z])""")
     private val SHIFT = Regex("""(?<=\s)\+([1-9])(?![\p{L}0-9])""")
     private val BEIN = Regex("""beinsports(?=[0-9]|max|\b)""")
+    private val BEIN_EVENT = Regex("""(eventsonly|eventonly|onlyonlive|onlyonevents?)$""")
     private val ACCENTS = Regex("[\u0300-\u036F]")
 
     /** Without the accents of Latin letters; other scripts stay as they are. */
-    private fun plain(t: String): String =
+    internal fun plain(t: String): String =
         if (t.all { it.code < 0xC0 }) t
         else java.text.Normalizer.normalize(ACCENTS.replace(java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD), ""), java.text.Normalizer.Form.NFC)
 

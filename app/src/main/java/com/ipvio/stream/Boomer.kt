@@ -133,7 +133,7 @@ private class BoomerData(all: List<Item>, private val hideAdult: Boolean) {
     /** T-519: built with the rest off the main thread; the rows are put together on it. */
     val liveById: Map<String, Item> = live.associateBy { it.id }
     private fun newest(all: List<Item>, k: Kind) =
-        all.asReversed().asSequence().filter { it.kind == k && !(hideAdult && ParentalLogic.isAdult(it.group, it.title)) }.take(20).toList()
+        LangFirstLogic.only(all.asReversed().filter { it.kind == k && !(hideAdult && ParentalLogic.isAdult(it.group, it.title)) }, LangVersions.pref(), 20) { it.lang }.take(20)   // T-715
     val newMovies = newest(all, Kind.MOVIE)
     val newSeries = newest(all, Kind.SERIES)
     fun items(ids: List<String>): List<Item> = ids.mapNotNull { byId[it] }

@@ -106,6 +106,8 @@ private val HOME_BLOCKS = listOf(
     LayoutBlock("wl", "Meine Liste", "Titel, die du dir gemerkt hast"),
     LayoutBlock("histlive", "Zuletzt geschaut · Live TV", "Die zuletzt gesehenen Sender mit aktuellem Programm"),
     LayoutBlock("hist", "Zuletzt geschaut", "Alles, was du zuletzt gestartet hast"),
+    LayoutBlock("relm", "Neuheiten · Filme", "Aus der Kategorie für Neuheiten deiner Playlist"),   // T-716
+    LayoutBlock("rels", "Neuheiten · Serien", "Aus der Kategorie für Neuheiten deiner Playlist"),
     LayoutBlock("newm", "Neue Filme", "Zuletzt hinzugefügte Filme"),
     LayoutBlock("topm", "Beste Filme", "Die am besten bewerteten Filme"),
     LayoutBlock("news", "Neue Serien", "Zuletzt hinzugefügte Serien"),

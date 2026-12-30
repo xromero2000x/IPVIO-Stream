@@ -23,7 +23,9 @@ object DevicePerf {
     var profile by mutableStateOf(DevicePerfLogic.profile(DevicePerfLogic.AUTO, 1))
         private set
     private var tier = 1
-    private var slowCores = false
+    /** T-705: only slow cores, looked up once per start. */
+    var slowCores = false
+        private set
     private var looked = false
 
     /** No animations, background picture, slideshow bar, poster preview or focus shadow ("Weak device"). */
