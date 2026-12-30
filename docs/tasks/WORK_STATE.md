@@ -1,3 +1,9 @@
+## UPDATE 2026-12-30 - Audit: Live TV without interruptions (no app code changed)
+
+- `docs/audit/live-no-interruption-2026-12-30.md`, laboratories `docs/testing/AirLab.kt.txt` and `LiveStopLab.kt.txt` (new), `LiveLab.kt.txt` (server can be extended).
+- Proposal T-722 (lasting channel source with a quiet reserve) **waits for the owner's approval**. Not device tested.
+- Next free: T-722, B-1023, TESTING T576, ADR 0015.
+
 ## UPDATE 2026-12-30 - T-721: movies and episodes are loaded ahead on the storage (goes into main)
 
 - `docs/tasks/T-721-movies-load-ahead.md`, ADR 0014, B-1022, audit `docs/audit/movie-stops-2026-12-30.md` (third part). Approved by the repository owner; live TV not touched.

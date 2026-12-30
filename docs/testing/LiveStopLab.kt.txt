@@ -1,0 +1,103 @@
+// Laboratory for the audit "no stop in Live TV" (30 Dec 2026), not part of the app: the real player screen, a server that sends like a provider and fails like one.
+// Copy as LiveStopLab.kt next to LiveLab.kt.txt and PictureLab.kt.txt. LIVE_DIR as in LiveLab. Every stop of the picture is printed with its length.
+package com.ipvio.stream
+
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import java.io.File
+import java.net.Socket
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * A channel has one clock: a new connection gets the last [back] seconds at once and then what is on air. Seconds count from the first connection.
+ * [cut] = each connection ends after so many seconds; [mute] = the first connection stays open and sends nothing from then on; [hiccup] = every [every] s nothing for so
+ * long, then the missing part at once; [lost] = the same without the missing part; [free] = one connection per account, counted so many ms longer.
+ */
+class AirServer(file: File, val back: Double, val cut: Double = 0.0, val mute: Double = 0.0, val hiccup: Double = 0.0, val every: Double = 12.0, val lost: Boolean = false, val free: Long = -1) : LiveServer(file) {
+    @Volatile var from = 0L; var ends = 0.0; private val count = java.util.concurrent.atomic.AtomicInteger()
+    fun air() = if (from == 0L) 0.0 else (System.nanoTime() - from) / 1e9
+    override fun serve(s: Socket) {
+        val r = s.getInputStream().bufferedReader(); val line = r.readLine() ?: return; while (true) { val l = r.readLine() ?: return; if (l.isEmpty()) break }
+        if ("player_api" in line) { head(s, 200, 2, "application/json"); s.getOutputStream().write("{}".toByteArray()); return }
+        if (from == 0L) from = System.nanoTime()
+        val busy = free >= 0 && open.get() > 0; val n = count.incrementAndGet(); val t0 = air()
+        log.add("%.1f s%s".format(t0, if (busy) " REFUSED" else "")); if (busy) { head(s, 458, 0, "text/plain"); return }
+        open.incrementAndGet()
+        try {
+            head(s, 200, -1, "video/mp2t"); val o = s.getOutputStream(); val per = file.length() / 85.0; val a = java.io.RandomAccessFile(file, "r")
+            var at = ((t0) * per).toLong() / 188 * 188; a.seek(at); val buf = ByteArray(1316)   // the file runs [back] seconds ahead of the clock
+            while (true) {
+                val now = air()
+                if (cut > 0 && now - t0 >= cut) return
+                if (mute > 0 && n == 1 && now >= mute) { Thread.sleep(100); s.getOutputStream().flush(); if (now > 80) return; continue }
+                val quiet = hiccup > 0 && now > every && now % every < hiccup
+                if (quiet) { Thread.sleep(20); continue }
+                if (lost && hiccup > 0 && now > every && at < now * per) { at = (now * per).toLong() / 188 * 188; a.seek(at) }
+                if (at > (now + back) * per) { Thread.sleep(10); continue }
+                val k = a.read(buf); if (k < 0) return; o.write(buf, 0, k); at += k
+            }
+        } finally { Thread.sleep(maxOf(free, 0)); open.decrementAndGet() }
+    }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+abstract class LiveStopLab : LiveLab() {
+    private var told = false; private val stops = java.util.Collections.synchronizedList(ArrayList<String>()); private var since = 0L; private var server: AirServer? = null; private var least = Long.MAX_VALUE
+    override fun after(n: Int) {
+        if (told) return; val p = RemoteHub.player as? ExoPlayer ?: return; told = true
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        p.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                val now = System.nanoTime()
+                if (state == Player.STATE_READY) { if (since != 0L) stops.add("%.1f s at %.1f".format((now - since) / 1e9, server!!.air() - (now - since) / 1e9)); since = 0L } else if (since == 0L) since = now
+            } })
+        val look = object : Runnable { override fun run() { least = minOf(least, p.totalBufferedDuration); h.postDelayed(this, 250) } }; h.postDelayed(look, 250)
+    }
+    protected fun air(name: String, s: AirServer, keys: Int = 13, buffer: Boolean = false) {
+        server = s; val app = org.robolectric.RuntimeEnvironment.getApplication()
+        if (buffer) { LiveSettings.init(app); LiveSettings.setTimeshift(app, true) }
+        go(name, s, "", w(keys), two = false)
+        if (since != 0L) stops.add("%.1f s and still".format((System.nanoTime() - since) / 1e9))
+        println("SHOT RESULT $name: stops $stops; least ahead $least ms; connections ${s.log}")
+    }
+}
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopSteadyTest : LiveStopLab() { @Test fun shot() = air("Steady", AirServer(f("good-join.ts"), back = 3.0)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopHiccup2Test : LiveStopLab() { @Test fun shot() = air("Hiccup2", AirServer(f("good-join.ts"), back = 1.5, hiccup = 2.5)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopHiccup4Test : LiveStopLab() { @Test fun shot() = air("Hiccup4", AirServer(f("good-join.ts"), back = 3.0, hiccup = 4.0)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopLostTest : LiveStopLab() { @Test fun shot() = air("Lost", AirServer(f("good-join.ts"), back = 3.0, hiccup = 4.0, every = 25.0, lost = true)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopCutTest : LiveStopLab() { @Test fun shot() = air("Cut", AirServer(f("good-join.ts"), back = 3.0, cut = 15.0)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopCutThinTest : LiveStopLab() { @Test fun shot() = air("CutThin", AirServer(f("good-join.ts"), back = 1.0, cut = 15.0)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopCutOneTest : LiveStopLab() { @Test fun shot() = air("CutOne", AirServer(f("good-join.ts"), back = 3.0, cut = 20.0, free = 2_000)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopCutFastTest : LiveStopLab() { @Test fun shot() = air("CutFast", AirServer(f("good-join.ts"), back = 3.0, cut = 7.0)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopMuteTest : LiveStopLab() { @Test fun shot() = air("Mute", AirServer(f("good-join.ts"), back = 3.0, mute = 15.0)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopMuteOneTest : LiveStopLab() { @Test fun shot() = air("MuteOne", AirServer(f("good-join.ts"), back = 3.0, mute = 15.0, free = 2_000)) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopMuteBufferTest : LiveStopLab() { @Test fun shot() = air("MuteBuffer", AirServer(f("good-join.ts"), back = 3.0, mute = 15.0), buffer = true) }
+
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = "fr-w960dp-h540dp-land-television-xhdpi", shadows = [WeakCodec::class])
+class LiveStopHiccupBufferTest : LiveStopLab() { @Test fun shot() = air("HiccupBuffer", AirServer(f("good-join.ts"), back = 3.0, hiccup = 4.0), buffer = true) }
