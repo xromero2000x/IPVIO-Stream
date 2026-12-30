@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - Audit: speed and size, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/optimisation-2026-12-30.md`, no app code. Proposals T-709 (texts of one language only), T-710 (no x86 libraries), T-711 (held arrows), T-712 (last picture between channels): not approved. T-688 still open.
+- Next free: T-713, B-1014, TESTING T567, ADR 0014.
+
 ## UPDATE 2026-12-30 - T-703 and T-708 go into `main`
 
 - The repository owner ordered the merge after the entries below. No release, version stays 1.5.8. Not device tested yet: B-1012 and B-1013 (Hitachi 65HAK5751, Xiaomi Mi Box S first generation).
