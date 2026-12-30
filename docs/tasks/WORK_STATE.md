@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - Audit: other functions on the Hitachi 65HAK5751, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/other-functions-hitachi-2026-12-30.md`: seven findings (HF-01 to HF-07), read in the code, nothing changed. Proposals T-703 to T-707: not approved.
+- Next free: T-708, B-1009, TESTING T562, ADR 0014.
+
 ## UPDATE 2026-12-30 - T-689, T-690, T-692 and T-694 to T-702 go into `main`
 
 - The repository owner ordered the merge after the entries below. No release, version stays 1.5.8. Nothing of it is device tested yet: first the speed test on the Hitachi 65HAK5751 (B-1008), then B-1003 to B-1007.
