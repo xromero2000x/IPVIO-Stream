@@ -30,6 +30,7 @@ abstract class XiaomiTvLab {
     private fun video(n: String, mime: String, w: Int, h: Int, level: Int, vararg p: Int) = codec("tv.$n.decoder", MediaFormat.createVideoFormat(mime, w, h), *p, level = level)
     private fun audio(n: String, mime: String) = codec("tv.$n.decoder", MediaFormat.createAudioFormat(mime, 48000, 6), 1)
 
+    protected open val memoryMb = 1_950L
     protected fun tv(mpeg4: Boolean) {
         video("avc", "video/avc", 3840, 2160, PL.AVCLevel51, PL.AVCProfileBaseline, PL.AVCProfileMain, PL.AVCProfileHigh)
         video("hevc", "video/hevc", 3840, 2160, PL.HEVCMainTierLevel51, PL.HEVCProfileMain, PL.HEVCProfileMain10, PL.HEVCProfileMain10HDR10)
@@ -38,7 +39,7 @@ abstract class XiaomiTvLab {
         if (mpeg4) video("mpeg4", "video/mp4v-es", 1920, 1080, PL.MPEG4Level5, PL.MPEG4ProfileSimple, PL.MPEG4ProfileAdvancedSimple)
         for ((n, m) in listOf("ac3" to "audio/ac3", "eac3" to "audio/eac3", "joc" to "audio/eac3-joc", "dts" to "audio/vnd.dts", "mp3" to "audio/mpeg", "flac" to "audio/flac", "aac" to "audio/mp4a-latm", "vorbis" to "audio/vorbis", "opus" to "audio/opus")) audio(n, m)
         val am = RuntimeEnvironment.getApplication().getSystemService(android.app.ActivityManager::class.java)
-        shadowOf(am).setMemoryInfo(android.app.ActivityManager.MemoryInfo().apply { totalMem = 1_950L * 1024 * 1024; availMem = 700L * 1024 * 1024 })
+        shadowOf(am).setMemoryInfo(android.app.ActivityManager.MemoryInfo().apply { totalMem = memoryMb * 1024 * 1024; availMem = memoryMb * 36 / 100 * 1024 * 1024 })
     }
 
     protected fun one(f: File): String {
@@ -81,3 +82,10 @@ class XiaomiTvLabLarge : XiaomiTvLab() { @Test fun run() = go("large", false) { 
 class XiaomiTvLabOld : XiaomiTvLab() { @Test fun run() = go("old", false) { it.name[0] in "2345" } }
 @RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [34], qualifiers = TV4K)
 class XiaomiTvLabMpeg4 : XiaomiTvLab() { @Test fun run() = go("mpeg4", true) { "xvid" in it.name || "mpeg4" in it.name || "div3" in it.name } }
+
+// The reference TV of the owner, Hitachi 65HAK5751: Android 9 as shops state it. Its processor, memory and decoders are not published: assumed are 1.5 GB and no decoder for MPEG-4.
+abstract class ReferenceTvLab : XiaomiTvLab() { override val memoryMb = 1_450L }
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [28], qualifiers = TV4K)
+class ReferenceTvLabNew : ReferenceTvLab() { @Test fun run() = go("ref-new", false) { it.name[0] in "01" } }
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [28], qualifiers = TV4K)
+class ReferenceTvLabOld : ReferenceTvLab() { @Test fun run() = go("ref-old", false) { it.name[0] in "2345" } }

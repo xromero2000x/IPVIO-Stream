@@ -1,7 +1,7 @@
 ## UPDATE 2026-12-30 - Picture decoder inside the app (T-692, T-695 up to 720p), branch `claude/vigilant-sagan-xy0u0z`
 
 - XviD, DivX 3, WMV, WMA in AVI and H.264 with 10 bit up to 720p are decoded in the app: `docs/tasks/T-692-own-picture-decoder.md`, ADR 0013, library in `native/picture-decoder/`. 5,042 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-689 and T-690.
-- The repository owner wants an entry-level TV as the reference device: TCL 65C715 (four Cortex-A55 at 1.1 GHz, 2 GB, Android TV 9).
+- **Reference device** (repository owner, 30 Dec 2026): Hitachi 65HAK5751, the app must work on it. 4K, Dolby Vision, HDR10, HLG, Android TV 9 as shops state it; processor, memory and decoders are not published, reviews call the processor weak. Assume 1.5 GB and four slow cores until the TV itself says more (Settings > Diagnostics). Second one: TCL 65C715 (four Cortex-A55 at 1.1 GHz, 2 GB, Android TV 9). Simulated in `docs/testing/XiaomiTvLab.kt.txt`, classes `ReferenceTvLab*` (Android 9, 1.45 GB, no MPEG-4 decoder): 37 of 38 films show a picture, `.wmv` does not.
 - Not ordered: 10 bit in Full HD, T-694 (H.264 4K). Next free: T-696, B-1005, TESTING T558, ADR 0014.
 
 ## UPDATE 2026-12-30 - Audit: H.264 4K, H.264 10 bit, XviD, DivX 3, WMV, branch `claude/vigilant-sagan-xy0u0z`
