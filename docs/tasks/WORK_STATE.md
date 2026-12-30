@@ -1,3 +1,7 @@
+## UPDATE 2026-12-30 - Audit: H.264 4K, H.264 10 bit, XviD, DivX 3, WMV, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/rare-picture-formats-2026-12-30.md`, no app code. Proposals, not approved: T-694 (H.264 4K: ask the limits first, trouble kept apart from HEVC), T-692 (small picture decoder inside the app for XviD, DivX 3, WMV), T-695 (H.264 10 bit with it). Next free: T-696, B-1004, TESTING T557.
+
 ## UPDATE 2026-12-30 - Audit: the player on a Xiaomi TV A Pro 43 2025, branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/audit/player-xiaomi-tv-2026-12-30.md`, laboratory `docs/testing/XiaomiTvLab.kt.txt`, no app code. Proposals T-691 (list of decoders in Diagnostics), T-692 (XviD in the app, only if a test on the TV fails), T-693 (Dolby Vision profile 7): not approved. Next free: T-694, B-1004, TESTING T557.
