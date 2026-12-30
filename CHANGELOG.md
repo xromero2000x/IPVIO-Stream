@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Live TV: a channel whose picture runs is no longer changed to a smaller quality. Only stops you can see count: three within two minutes, or two while the data keeps arriving too slowly. A quality you picked in the player menu, in the menu of a channel, in the search or on the phone stays; a message names the smaller one. The app still acts when no picture comes or when it stands. Another quality now opens after the old connection has closed, for subscriptions with one connection (T-720). Not device tested.
 - Live TV in French works like a set-top box: it opens on the numbered channel list with the cursor on the channel watched last. 1 is TF1, 30 Canal+, 51 beIN 1, 81 DAZN 1; the number is the same in the categories, the player and the TV guide, and typing it on the remote opens the channel. Channel names are shown without country mark and signs. "Start" and "Multi view" stand at the end of the column (T-719). Not device tested.
 - Live TV in French: in "All channels" Canal+ is followed by beIN, Ligue 1+, RMC Sport, Eurosport and DAZN, then the other channels by theme. Channels that only carry events, round-the-clock channels and channels of other languages come last. beIN MAX channels no longer appear twice (T-718). Not device tested.
 - Live TV in French: "All channels" starts with the national channels by their number (TF1, France 2, France 3 ...), then Canal+, then all others. The channel list in the player and the TV guide show the same order (T-717). Not device tested.

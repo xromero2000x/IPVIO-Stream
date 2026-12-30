@@ -89,7 +89,10 @@ class LiveWaitLogicTest {
         assertEquals(0L, c.take())
         c.zapped(10_000)
         assertEquals(ZapCalm.REST_MS, c.take())
-        assertEquals("another version or Try again", 0L, c.take())
+        assertEquals("Try again", 0L, c.take())
+        c.version()
+        assertEquals("T-720: another version", ZapCalm.VERSION_REST_MS, c.take())
+        assertEquals(0L, c.take())
         c.zapped(10_600)
         assertEquals(ZapCalm.SERIES_REST_MS, c.take())
     }

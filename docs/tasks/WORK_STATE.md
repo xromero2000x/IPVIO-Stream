@@ -1,3 +1,10 @@
+## UPDATE 2026-12-30 - T-720: a channel that plays is left alone (coded, not merged)
+
+- Only visible stops change a channel's quality; a version the viewer picked stays; one second of rest before another version. `docs/tasks/T-720-leave-a-playing-channel-alone.md`, B-1021.
+- Checks: 5,128 JVM tests, 0 failed, 3 skipped; debug and bench builds; check scripts clean. Real player screen in Robolectric with a local server (`LiveLab`): picked version stays on a slow line and with a slow decoder, is left at the second standing picture; automatic change at the second stop, no refusal by a server with one connection. **Not device tested.**
+- T-719 and T-720 wait for the owner's yes to go into `main`.
+- Next free: T-721, B-1022, TESTING T575, ADR 0014.
+
 ## UPDATE 2026-12-30 - Audit: the app leaves a 4K channel by itself (no app code changed)
 
 - `docs/audit/live-switching-2026-12-30.md`. Proposal T-720, **waiting for approval**. T-719 is not merged yet.

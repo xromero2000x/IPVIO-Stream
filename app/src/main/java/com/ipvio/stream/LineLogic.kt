@@ -40,6 +40,11 @@ object LineLogic {
     const val COUNT = 3
     const val WINDOW_MS = 10 * 60_000L
 
+    /** T-720: a channel: this many stops the viewer sees within [LIVE_WINDOW_MS], or [LIVE_STEADY] of them while data keeps arriving too slowly. */
+    const val LIVE_STOPS = 3
+    const val LIVE_STEADY = 2
+    const val LIVE_WINDOW_MS = 2 * 60_000L
+
     /** Longest pause in days before a larger version is tried again. */
     const val MAX_PAUSE = 8
 
@@ -151,9 +156,10 @@ class ReserveWatch {
 
     /**
      * One look. [aheadMs] = loaded and not yet played; [plays] = playback runs, otherwise it waits for data; [loading] = the player is asking for more
-     * (false = it has enough); [speed] = playback speed.
+     * (false = it has enough); [speed] = playback speed. T-720: [live] = a channel. It is sent in real time, so little is loaded ahead although all is
+     * well: only stops the viewer sees count there.
      */
-    fun look(nowMs: Long, aheadMs: Long, plays: Boolean, loading: Boolean, speed: Float): Verdict {
+    fun look(nowMs: Long, aheadMs: Long, plays: Boolean, loading: Boolean, speed: Float, live: Boolean = false): Verdict {
         val ms = nowMs - at
         val first = at == 0L || ms <= 0L || ms > 5 * LineLogic.LOOK_MS
         val before = ahead
@@ -170,6 +176,7 @@ class ReserveWatch {
         if (plays && aheadMs >= LineLogic.FILLED_MS) filled = true
         val parts = parts()
         if (!low || !loading) return if (parts.size == LineLogic.PARTS && parts.all { it > LineLogic.PLENTY }) { looks.clear(); Verdict.PLENTY } else Verdict.NONE
+        if (live) return if (stopped) liveStop(nowMs, parts) else Verdict.NONE
         val counts = filled || stopped
         filled = false
         // soon after the start only two parts are known; with a stop they are proof enough, so the first stop is not wasted
@@ -183,6 +190,18 @@ class ReserveWatch {
         if (times.size < LineLogic.COUNT) return Verdict.NONE
         times.clear()
         return Verdict.AGAIN
+    }
+
+    /** T-720: the picture of a channel has just stopped. A gap in which nothing arrives at all says nothing about the speed. */
+    private fun liveStop(nowMs: Long, parts: List<Double>): Verdict {
+        if (gap()) return Verdict.NONE
+        times.removeAll { nowMs - it > LineLogic.WINDOW_MS }
+        times.add(nowMs)
+        val slow = parts.size >= LineLogic.PARTS - 1 && parts.all { it < LineLogic.TOO_LITTLE && it > LineLogic.NOTHING }
+        val v = if (slow && times.size >= LineLogic.LIVE_STEADY) Verdict.STEADY
+            else if (times.count { nowMs - it <= LineLogic.LIVE_WINDOW_MS } >= LineLogic.LIVE_STOPS) Verdict.AGAIN else Verdict.NONE
+        if (v != Verdict.NONE) { times.clear(); looks.clear() }
+        return v
     }
 
     /** How much of what is played arrived, in the last parts of the loading time, the latest first; fewer than three = not known yet. */

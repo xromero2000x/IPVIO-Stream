@@ -978,7 +978,7 @@ private fun AppContent() {
         General.startupHandled = true
         top = null; trail.clear(); browse = null; cats = null; adding = false
         when (it.kind) {
-            Kind.LIVE -> { ZapContext.list = emptyList(); ZapContext.key = null; start(it, it.title, it.url) }
+            Kind.LIVE -> { LivePicked.add(it.url); ZapContext.list = emptyList(); ZapContext.key = null; start(it, it.title, it.url) }
             Kind.MOVIE -> {
                 // Already started? Then continue where you left off (as on the TV)
                 val we = WatchStore.entries.firstOrNull { w -> w.itemId == it.id && !w.next }

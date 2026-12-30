@@ -1,6 +1,6 @@
 # Audit: the app leaves a 4K channel by itself (30 Dec 2026)
 
-Asked by the repository owner: a channel that plays well must not be disturbed. Seen on a TV: some seconds after a 4K channel starts, the app goes to Full HD; loading circle or "Connection stalled". Read at `56598f6b`. No app code changed. **T-720 is a proposal and waits for approval.** Which message stood on the screen is not known, so which case it was on that TV is **unverified**.
+Asked by the repository owner: a channel that plays well must not be disturbed. Seen on a TV: some seconds after a 4K channel starts, the app goes to Full HD; loading circle or "Connection stalled". Read at `56598f6b`. No app code changed. **T-720 was approved and coded on the same day.** Which message stood on the screen is not known, so which case it was on that TV is **unverified**.
 
 ## What changes the stream of a channel (default settings)
 

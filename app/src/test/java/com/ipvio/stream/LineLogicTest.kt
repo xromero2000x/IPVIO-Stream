@@ -11,7 +11,7 @@ class LineLogicTest {
     private val day = 20_816L
 
     /** A player that is fed [rate] (seconds of film per second) and holds at most [room] seconds. The verdicts with their second. */
-    private fun play(seconds: Int, start: Double = 3.0, room: Double = 1e9, speed: Double = 1.0, rate: (Int) -> Double): List<Pair<Int, Verdict>> {
+    private fun play(seconds: Int, start: Double = 3.0, room: Double = 1e9, speed: Double = 1.0, live: Boolean = false, rate: (Int) -> Double): List<Pair<Int, Verdict>> {
         val w = ReserveWatch().apply { opened() }
         var ahead = start; var plays = true; var full = false
         val out = ArrayList<Pair<Int, Verdict>>()
@@ -19,7 +19,7 @@ class LineLogicTest {
             if (ahead >= room) full = true else if (ahead < room / 2) full = false
             if (!full) ahead += rate(s) else Unit
             if (plays) { ahead -= speed; if (ahead <= 0) { ahead = 0.0; plays = false } } else if (ahead >= 4) plays = true
-            val v = w.look(10_000L + s * 1_000L, (ahead * 1000).toLong(), plays, !full, speed.toFloat())
+            val v = w.look(10_000L + s * 1_000L, (ahead * 1000).toLong(), plays, !full, speed.toFloat(), live)
             if (v != Verdict.NONE) out += s to v
         }
         return out
@@ -53,6 +53,33 @@ class LineLogicTest {
         assertEquals(Verdict.AGAIN, r.first().second)
         assertTrue("third time: $r", r.first().first in 240..280)
         assertTrue("every six minutes is not often", play(3_600, start = 8.0) { val s = it % 360; if (s < 14) 0.4 else 1.03 }.isEmpty())
+    }
+
+    // T-720
+
+    @Test fun aChannelWhosePictureNeverStopsIsLeftAlone() {
+        // two or three seconds of picture at a time and little loaded ahead: each of these changed the version within a minute before
+        for (lump in 2..3) for (start in listOf(3.0, 3.4, 4.0)) {
+            val feed: (Int) -> Double = { if (it % lump == 0) lump.toDouble() else 0.0 }
+            assertTrue("lumps of $lump s, $start s ahead", play(3_600, start = start, live = true, rate = feed).isEmpty())
+        }
+        // eight seconds of half the data every three minutes: nobody sees it
+        assertTrue(play(3_600, start = 6.0, live = true) { val s = it % 180; if (s < 8) 0.5 else if (s < 20) 1.4 else 1.0 }.isEmpty())
+        assertTrue("slightly too slow, before the first stop", play(45, start = 4.0, live = true) { 0.94 }.isEmpty())
+    }
+
+    @Test fun aChannelThatStopsAgainAndAgainGetsHelp() {
+        val slow = play(120, start = 4.0, live = true) { 0.7 }
+        assertEquals("$slow", Verdict.STEADY, slow.first().second)
+        assertTrue("not at the first stop, but at the second: $slow", slow.first().first in 20..60)
+        // a line that jumps up and down: slow for 12 of 30 seconds, a stop each time
+        val again = play(300, start = 4.0, live = true) { val s = it % 30; if (s < 12) 0.4 else 1.12 }
+        assertTrue("$again", again.isNotEmpty() && again.first().first in 35..80)
+    }
+
+    @Test fun rareStopsAndGapsOfTheServerChangeNoChannel() {
+        assertTrue("a stop every five minutes", play(3_600, start = 4.0, live = true) { val s = it % 300; if (s < 12) 0.4 else 1.1 }.isEmpty())
+        assertTrue("nothing at all for eight seconds, three times in two minutes", play(600, start = 4.0, live = true) { val s = it % 40; if (s < 8) 0.0 else 1.25 }.isEmpty())
     }
 
     @Test fun aMovieThatLoadsMuchFasterShowsPlenty_alsoAtDoubleSpeed() {
@@ -137,6 +164,8 @@ class LineLogicTest {
     @Test fun textsAreTranslated_andDiagnosticsNamesNothing() {
         I18nCore.load(DictT678)
         for (t in listOf("Internetverbindung", LINE_HELP, LINE_LEARNED, LINE_TOO_SLOW)) for (l in 1..15) assertFalse("$l $t", I18nCore.translate(t, l) == t)
+        I18nCore.load(DictT720)
+        for (l in 1..15) assertFalse("$l", I18nCore.translate(LINE_SMALLER, l) == LINE_SMALLER)
         assertEquals("Line: data arrives slower than it is played (steady), rank 3 to 2", LineLogic.line(true, 3, 2))
         assertEquals("Line: data arrives slower than it is played (again and again), rank 3, no smaller version", LineLogic.line(false, 3, 0))
     }
