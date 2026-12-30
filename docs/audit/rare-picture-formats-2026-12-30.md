@@ -53,7 +53,7 @@ Per format:
 
 - **T-692, XviD, DivX, DivX 3, WMV up to 720p: always the decoder inside the app**, also when the device names one. It costs nearly nothing, looks the same on every TV, and the wrong picture nobody can detect (RP-04) cannot happen. Larger: device first, app when it fails. The names of WMV are added to the AVI and MKV readers. A file `.wmv` itself stays unreadable (none in the list).
 - **T-694, H.264 4K:** the limits of the decoder are asked before the first picture. Stated too large and a smaller version exists: taken at once instead of after 15 s of stutter. No smaller one: tried, as today, then the message. The memory of trouble is kept apart for H.264 and HEVC (RP-02). No decoding in the app.
-- **T-695, H.264 10 bit** (needs T-692): another version first (8 bit is light). None: decoder inside the app, never the 8-bit decoder. Full HD: when it is too slow, pictures nothing depends on are left out, then the message. Devices with 1.5 GB or less: up to 720p only, a Full HD picture of this kind needs much memory.
+- **T-695, H.264 10 bit** (needs T-692): another version first (8 bit is light). None: decoder inside the app, never the 8-bit decoder. Full HD: when it is too slow, pictures nothing depends on are left out (measured here: 14 % instead of 27 %), then the message. Devices with 1.5 GB or less: up to 720p only, a Full HD picture of this kind needs much memory.
 
 Order: T-694 (small, no library), T-692, T-695. T-691 (list of decoders in Diagnostics) helps to prove all three.
 
@@ -61,6 +61,6 @@ Order: T-694 (small, no library), T-692, T-695. T-691 (list of decoders in Diagn
 
 - A new native library: approval needed (CLAUDE.md section 6). FFmpeg is LGPL, which fits GPL-3. The build script and the exact source version belong into the repository.
 - Changing between the decoder in the app and that of the device on the same screen surface can fail on some devices; the surface has to be made anew on a change. Must be tested on a TV.
-- Damaged files reach C code: limits for size, no crash of the whole app is guaranteed. Only the few formats named are built in.
+- Damaged files reach C code: the size is limited, but a crash of the whole app cannot be ruled out. Only the few formats named are built in.
 - Speed on a real TV is not measured. The checks for slow, frozen and hanging pictures stay in force for the new decoder too.
 - With the setting "Switch automatically on problems" off, versions are not changed, as today.
