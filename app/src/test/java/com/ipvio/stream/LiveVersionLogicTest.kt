@@ -115,4 +115,23 @@ class LiveVersionLogicTest {
         h.shown = true; h.look(2_000, true, 0)
         assertFalse(h.watching)
     }
+
+    // T-720
+    @Test fun theVersionTheViewerWants() {
+        assertTrue("4K on a TV whose rows open Full HD", LiveVersionLogic.wanted(false, true, 7, LiveVersionLogic.FULL_HD))
+        assertFalse("the row chose it", LiveVersionLogic.wanted(false, true, 5, LiveVersionLogic.FULL_HD))
+        assertFalse("a strong device: the row chose 4K", LiveVersionLogic.wanted(false, true, 7, LiveVersionLogic.NO_LIMIT))
+        assertTrue("picked in a menu", LiveVersionLogic.wanted(true, true, 7, LiveVersionLogic.NO_LIMIT))
+        assertTrue("one row for each version", LiveVersionLogic.wanted(false, false, 4, LiveVersionLogic.NO_LIMIT))
+    }
+
+    @Test fun pickedVersions_areForgottenWhenTheAppHadToLeaveThem() {
+        LivePicked.add("t720-a")
+        assertTrue("t720-a" in LivePicked)
+        LivePicked.drop("t720-a")
+        assertFalse("t720-a" in LivePicked)
+        repeat(150) { LivePicked.add("t720-$it") }
+        assertFalse("t720-0" in LivePicked); assertTrue("t720-149" in LivePicked)
+        repeat(150) { LivePicked.drop("t720-$it") }
+    }
 }

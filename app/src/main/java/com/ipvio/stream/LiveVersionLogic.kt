@@ -27,6 +27,12 @@ object LiveVersionLogic {
     /** The version for the row: the best one up to [limit]; when all are larger, the smallest of them. [sorted] = best first, not empty. */
     fun pick(sorted: List<Item>, limit: Int): Item = sorted.firstOrNull { rank(it) <= limit } ?: sorted.last().let { l -> sorted.first { rank(it) == rank(l) } }
 
+    /**
+     * T-720: whether the viewer wants this very version. [picked] = taken in a menu, in the search or on the phone; [bundled] = rows stand for all versions of
+     * a channel; [rank] above [limit] = no row opens it by itself. Such a version is not replaced as long as its picture runs.
+     */
+    fun wanted(picked: Boolean, bundled: Boolean, rank: Int, limit: Int): Boolean = picked || !bundled || rank > limit
+
     private fun rank(i: Item) = LiveBundleLogic.rank(i.title, i.quality)
 
     /** A version of the channel in the player: [Variant.label] starts with its quality and holds the name. */
@@ -85,4 +91,15 @@ class LatePictures {
     /** Since [mark]: pictures were dropped, or came late on average. A new decoder (smaller numbers) says nothing. */
     fun late(droppedNow: Int, offsetUs: Long, offsets: Int): Boolean =
         droppedNow > dropped || (offsets > count && offsetUs - offset < 0L)
+}
+
+/** T-720: versions of channels the viewer picked, until the app is closed. Memory only: the addresses hold the login. Main thread only. */
+object LivePicked {
+    private const val MAX = 100
+    private val urls = LinkedHashSet<String>()
+
+    fun add(url: String) { urls.remove(url); urls.add(url); if (urls.size > MAX) urls.remove(urls.first()) }
+    /** The app had to leave this version, because no picture came. */
+    fun drop(url: String) { urls.remove(url) }
+    operator fun contains(url: String): Boolean = url in urls
 }

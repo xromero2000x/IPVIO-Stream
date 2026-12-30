@@ -164,15 +164,16 @@ fun ChannelOverlay(
     // Own channel lists (created in the Live TV area with the menu key)
     val myLists = ChannelLists.lists.toList()
     val curList = ChannelLists.byKey(chanCat)
-    val chanList = remember(chanCat, favItems, liveAll, curList, curList?.ids?.size, groups) {
+    val chanList = remember(chanCat, favItems, liveAll, curList, curList?.ids?.size, groups, ChannelNumbers.now) {
         when {
             chanCat == FAV_CAT -> favItems
-            chanCat == "ALL" -> TntOrder.get(liveAll)   // T-717
+            // T-717; T-719: with channel numbers one row per channel, as in Live TV
+            chanCat == "ALL" -> TntOrder.get(liveAll).let { l -> if (ChannelNumbers.now != null && General.bundleLive) LiveBundleLogic.cached(l, PlaybackPrefs.liveLimit(ctx))?.list ?: l else l }
             curList != null -> ChannelListLogic.resolve(curList, byId)
             else -> groups[chanCat].orEmpty()
         }
     }
-    val startIdx = remember(chanList, curId) { chanList.indexOfFirst { it.id == curId } }
+    val startIdx = remember(chanList, curId) { LiveVersionLogic.rowOf(chanList, curId, if (chanCat == "ALL" && ChannelNumbers.now != null && General.bundleLive) curItem else null) }
     val ls = rememberLazyListState()
     LaunchedEffect(chanCat) { ls.scrollToItem(maxOf(startIdx - 2, 0)) }
     val fc = focusedCh ?: curItem
@@ -300,7 +301,7 @@ fun ChannelOverlay(
             ) {
                 itemsIndexed(chanList, contentType = { _, _ -> "ch" }) { i, it ->
                     ChannelRow(
-                        it, it.id == curId, clock,
+                        it, i == startIdx || it.id == curId, clock,
                         (if (i == startIdx || (startIdx < 0 && i == 0)) Modifier.focusRequester(chanFocus) else Modifier)
                             .then(if (chanCat == FAV_CAT) rowFocus.target(it.id) else Modifier),
                         onFocus = { onFocusedCh(it); jumpScope.launch { holdJump(ls, i) } },
@@ -415,14 +416,16 @@ private fun ChannelRow(item: Item, current: Boolean, clock: LiveClock, modifier:
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            val name = channelName(item, dropQuality = false)   // T-719: the quality has no mark of its own here
+            if (ChannelNumbers.now != null) ChannelNumberText(channelNumber(item), if (f) Color.White else Accent2, CHANNEL_NUMBER_WIDTH)
             LogoPlate(Modifier.size(42.dp).clip(RoundedCornerShape(DS.RadiusXs)), DS.Overlay1) {
                 val glogo = Xmltv.logoFor(item)   // T-153: guide logo as fallback
                 if (glogo != null) AsyncImage(glogo, null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
-                else Text(raw = true, text = item.title.take(2).uppercase(), color = PT.T2, fontSize = DS.TextBody, fontWeight = FontWeight.Bold)
+                else Text(raw = true, text = name.take(2).uppercase(), color = PT.T2, fontSize = DS.TextBody, fontWeight = FontWeight.Bold)
             }
             ChannelRowLines(
                 item, epg, nowE, PLAYER_ROW, if (current && !f) Accent2 else Color.White, if (f) Color.White else PT.T2,
-                Modifier.weight(1f).padding(bottom = DS.EdgeProgress), if (current) FontWeight.Bold else FontWeight.SemiBold
+                Modifier.weight(1f).padding(bottom = DS.EdgeProgress), if (current) FontWeight.Bold else FontWeight.SemiBold, name = name
             ) {
                 if (Catchup.version >= 0 && Catchup.has(item)) AppIcon(AIcon.Catchup, if (f) Color.White else Accent2, size = PLAYER_ROW.icon.dp)
                 if (DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, if (f) Color.White else PT.Gold, size = PLAYER_ROW.icon.dp)

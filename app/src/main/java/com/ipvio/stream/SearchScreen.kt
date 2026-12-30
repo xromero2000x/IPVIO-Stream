@@ -653,7 +653,7 @@ fun SearchScreen(
                         }
                     }
                 } else {
-                    val openS: (Item) -> Unit = { i -> AppSettings.addSearch(ctx, q); onOpen(i) }
+                    val openS: (Item) -> Unit = { i -> AppSettings.addSearch(ctx, q); if (i.kind == Kind.LIVE) LivePicked.add(i.url); onOpen(i) }
                     if (searching) item {
                         LoadingLine("Suche …", Modifier.padding(horizontal = sk(64), vertical = sk(32)))
                     } else if (selectedEmpty) {

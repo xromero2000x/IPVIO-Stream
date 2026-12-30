@@ -1,3 +1,21 @@
+## UPDATE 2026-12-30 - T-720: a channel that plays is left alone (coded, not merged)
+
+- Only visible stops change a channel's quality; a version the viewer picked stays; one second of rest before another version. `docs/tasks/T-720-leave-a-playing-channel-alone.md`, B-1021.
+- Checks: 5,128 JVM tests, 0 failed, 3 skipped; debug and bench builds; check scripts clean. Real player screen in Robolectric with a local server (`LiveLab`): picked version stays on a slow line and with a slow decoder, is left at the second standing picture; automatic change at the second stop, no refusal by a server with one connection. **Not device tested.**
+- T-719 and T-720 go into `main` with the owner's yes of 30 Dec 2026 (no release, the version stays).
+- Next free: T-721, B-1022, TESTING T575, ADR 0014.
+
+## UPDATE 2026-12-30 - Audit: the app leaves a 4K channel by itself (no app code changed)
+
+- `docs/audit/live-switching-2026-12-30.md`. Proposal T-720, **waiting for approval**. T-719 is not merged yet.
+- Next free: T-721, B-1021, TESTING T574, ADR 0014.
+
+## UPDATE 2026-12-30 - Live TV like a set-top box: numbered channels (T-719), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-719-numbered-live-tv.md`, approved by the repository owner (proposal A). 5,123 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; entry, categories and digits seen in Robolectric pictures. Not device tested. Not merged.
+- Waiting for a decision: smaller app (no x86 libraries, compressed native libraries, lossless pictures).
+- Next free: T-720, B-1021, TESTING T574, ADR 0014.
+
 ## UPDATE 2026-12-30 - Audit part 2 and T-713 to T-718 go into main
 
 - Ordered by the repository owner. Merged through `dev`. No release: version unchanged. "Not merged" in the entries below is out of date. Not device tested.

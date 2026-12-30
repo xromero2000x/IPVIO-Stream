@@ -765,8 +765,9 @@ private fun GuideRow(
                     if (glogo != null) AsyncImage(glogo, null, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)
                     else Text(raw = true, text = ch.title.take(2).uppercase(), color = Tok.TextLow, fontSize = DS.TextSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
+                if (ChannelNumbers.now != null) channelNumber(ch).let { n -> if (n > 0) Text(raw = true, text = n.toString(), color = if (f) Color.White else Accent2, fontSize = DS.TextBody, fontWeight = FontWeight.Bold, style = TNUM, maxLines = 1) }   // T-719
                 Text(
-                    ch.title, color = if (current && !f) Accent2 else Tok.TextHi, fontSize = DS.TextSmall, lineHeight = 17.sp,
+                    channelName(ch, dropQuality = false), color = if (current && !f) Accent2 else Tok.TextHi, fontSize = DS.TextSmall, lineHeight = 17.sp,
                     fontWeight = if (current) FontWeight.Bold else FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
             }

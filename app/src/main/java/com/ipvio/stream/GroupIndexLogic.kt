@@ -102,12 +102,13 @@ object LiveCatLayoutLogic {
      * @param multiPlaylist more than one playlist: first row chooses the playlist
      * @param hasRecordings the recordings row exists
      * @param hasNew there are channels the provider added (T-632)
+     * @param numbered T-719: like a set-top box, all channels first; the start page, Multi view and "new list" come last
      * @param sort the user's category order ([CatOrder.sorted] for Live TV)
      */
     fun build(
         genreKeys: Collection<String>, genresOn: Boolean, catFavs: List<String>, hidden: List<String>,
         groups: Map<String, Any?>, allGroupKeys: Collection<String>, ownListKeys: List<String>,
-        multiPlaylist: Boolean, hasRecordings: Boolean, sort: (List<String>) -> List<String>, hasNew: Boolean = false
+        multiPlaylist: Boolean, hasRecordings: Boolean, sort: (List<String>) -> List<String>, hasNew: Boolean = false, numbered: Boolean = false
     ): Layout {
         val hiddenSet = HashSet(hidden)
         val genreRows = if (genresOn) genreKeys.filter { it !in hiddenSet } else emptyList()
@@ -115,6 +116,12 @@ object LiveCatLayoutLogic {
         val orderKeys = (genreRows + favCats + groups.keys.toList()).distinct()
         val moveKeys = (orderKeys + allGroupKeys.toList()).distinct()
         val anyHiddenShown = hidden.any { it in groups || it in genreKeys }
+        if (numbered) {
+            val rows = (if (multiPlaylist) listOf("PL") else emptyList()) + listOf("ALL", FAV_CAT, "GUIDE", "SEARCH") +
+                (if (hasRecordings) listOf("REC") else emptyList()) + ownListKeys + (if (hasNew) listOf(NEW_CAT) else emptyList()) +
+                sort(orderKeys).filter { it !in hiddenSet } + listOf("HOME", "MULTI", "NEW") + (if (anyHiddenShown) listOf("HIDDEN") else emptyList())
+            return Layout(orderKeys, moveKeys, rows, anyHiddenShown)
+        }
         val names = (if (multiPlaylist) listOf("PL") else emptyList()) + listOf("HOME", "GUIDE", "SEARCH", "MULTI", FAV_CAT) +
             (if (hasRecordings) listOf("REC") else emptyList()) + ownListKeys + listOf("NEW", "ALL") +
             (if (hasNew) listOf(NEW_CAT) else emptyList()) +
