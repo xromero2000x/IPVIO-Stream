@@ -66,16 +66,19 @@ fun VodDownloadButton(item: Item, url: String, h: Int) {
         if (why == null) AppToast.show(ctx, Lang.tr("Download gestartet: {0}").replace("{0}", item.title))
     }
 
+    // T-703: first how much it takes and how much stays free
+    fun ask(variant: String?) = DownloadAsk.open(listOf(DownloadLogic.keyFor(item)), listOf(variant ?: url)) { start(variant) }
+
     // HLS: load the master playlist and offer its qualities; a single file or a media playlist starts at once
     fun prepare() {
-        if (!HlsLogic.isHls(url)) { start(null); return }
+        if (!HlsLogic.isHls(url)) { ask(null); return }
         busy = true
         scope.launch {
             val text = EpgNet.fetch(StreamHeaderLogic.clean(url))   // T-379a
             busy = false
             if (text == null) { message = "Die Playlist konnte nicht geladen werden."; return@launch }
             val v = HlsLogic.variants(text, StreamHeaderLogic.clean(url))
-            if (v.isEmpty()) start(null) else { variants = v; picking = true }
+            if (v.isEmpty()) ask(null) else { variants = v; picking = true }
         }
     }
 
@@ -105,7 +108,7 @@ fun VodDownloadButton(item: Item, url: String, h: Int) {
             variants.forEachIndexed { i, v ->
                 PillButton(v.label, if (i == 0) Modifier.fillMaxWidth().focusRequester(first) else Modifier.fillMaxWidth(), raw = true) {
                     picking = false
-                    start(v.uri)
+                    ask(v.uri)
                 }
             }
             PillButton("Abbrechen", Modifier.fillMaxWidth()) { picking = false }
@@ -445,31 +448,36 @@ private fun DownloadRow(
 fun episodeDownloadItem(item: Item, ep: Episode): Item =
     DownloadLogic.episodeItem(item, ep.season, ep.num, item.title + " S" + ep.season + "E" + ep.num)
 
-/** Menu key on an episode (T-052a): starts its download in the best quality, after the one-time notice. False = refused, with the reason on screen. */
-fun startEpisodeDownload(c: Context, item: Item, ep: Episode, url: String, announce: Boolean = true): Boolean {
-    val msg = when {
-        !noticeAccepted(c) -> "Bestätige erst den Hinweis bei einem Film."
-        !DownloadLogic.supported(url) -> "Dieser Stream lässt sich nicht herunterladen."
-        !DownloadLogic.hasRoom(DownloadStore.freeBytes(c)) -> "Nicht genug freier Speicher für einen Download."
-        else -> null
-    }
-    if (msg != null) {
-        AppToast.show(c, Lang.tr(msg), true)
-        return false
-    }
-    DownloadStore.startBest(c, episodeDownloadItem(item, ep), url)
-    // Short confirmation for a single episode; batches show one message for all (see announceQueued)
-    if (announce) {
-        val title = episodeDownloadItem(item, ep).title
-        AppToast.show(c, Lang.tr("Download gestartet: {0}").replace("{0}", title))
+/** Why an episode cannot be downloaded (German key), or null. */
+private fun refusal(c: Context, url: String): String? = when {
+    !noticeAccepted(c) -> "Bestätige erst den Hinweis bei einem Film."
+    !DownloadLogic.supported(url) -> "Dieser Stream lässt sich nicht herunterladen."
+    else -> null
+}
+
+/**
+ * Menu key on an episode (T-052a): asks with the size and the free space (T-703), then starts its download in the best quality. The one-time
+ * notice must have been accepted. False = refused, with the reason on screen.
+ */
+fun startEpisodeDownload(c: Context, item: Item, ep: Episode, url: String): Boolean {
+    refusal(c, url)?.let { AppToast.show(c, Lang.tr(it), true); return false }
+    val dl = episodeDownloadItem(item, ep)
+    DownloadAsk.open(listOf(DownloadLogic.keyFor(dl)), listOf(url)) {
+        DownloadStore.startBest(c, dl, url)
+        AppToast.show(c, Lang.tr("Download gestartet: {0}").replace("{0}", dl.title))
     }
     return true
 }
 
-/** T-592: several episodes at once. The message counts the queued ones; when all were refused, the reason stays on screen. */
+/** T-592: several episodes at once, one question for all (T-703). The message counts the queued ones; when all were refused, the reason stays on screen. */
 internal fun startEpisodeDownloads(c: Context, item: Item, eps: List<Episode>, urlOf: (Episode) -> String) {
-    val queued = eps.count { startEpisodeDownload(c, item, it, urlOf(it), announce = false) }
-    if (queued > 0) announceQueued(c, queued)
+    val all = eps.map { episodeDownloadItem(item, it) to urlOf(it) }
+    val good = all.filter { refusal(c, it.second) == null }
+    if (good.isEmpty()) { all.firstOrNull()?.let { AppToast.show(c, Lang.tr(refusal(c, it.second)!!), true) }; return }
+    DownloadAsk.open(good.map { DownloadLogic.keyFor(it.first) }, good.map { it.second }) {
+        good.forEach { DownloadStore.startBest(c, it.first, it.second) }
+        announceQueued(c, good.size)
+    }
 }
 
 /** One short message for a whole batch, so many queued episodes do not stack up as separate pop-ups. */

@@ -71,6 +71,13 @@ object DownloadStore {
     /** T-592: the HTTP code of a failure, if there was one. */
     private val failedCode: MutableMap<String, Int> = ConcurrentHashMap()
 
+    /** T-703: sizes asked before the start, until the engine knows the length itself. */
+    private val asked: MutableMap<String, Long> = ConcurrentHashMap()
+    /** T-703: removed because the storage was getting full, the engine is still deleting; then [dropped]: listed as failed until a retry, a removal or a restart. */
+    private val noRoom: MutableSet<String> = Collections.synchronizedSet(HashSet())
+    private val dropped: MutableSet<String> = Collections.synchronizedSet(HashSet())
+    private var spaceWatch: kotlinx.coroutines.Job? = null
+
     /** T-592: downloads that changed while [loaded] reads the index: what the engine or the user said last wins. */
     private val touched: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
@@ -112,6 +119,9 @@ object DownloadStore {
     private const val PLAYING_WAIT_MS = 1_000L
     /** T-613: how often it looks whether the download service may be started for the waiting downloads. */
     private const val RESUME_WAIT_MS = 2_000L
+    /** T-703: how often the free space is looked at while something loads, and how long the sizes are asked before a start. */
+    private const val SPACE_MS = 3_000L
+    private const val SIZE_WAIT_MS = 12_000L
 
     /**
      * T-084: the places the downloads can be stored: the app folder on the internal storage and on each SD card or USB stick
@@ -325,6 +335,8 @@ object DownloadStore {
         progress.clear()
         failedOnes.clear()
         failedCode.clear()
+        noRoom.clear()
+        dropped.clear()
         touched.clear()
         autoRemoving.clear()
         autoRemoved = 0
@@ -333,6 +345,88 @@ object DownloadStore {
 
     /** Free bytes on the download storage. */
     fun freeBytes(c: Context): Long = runCatching { folder(c).apply { mkdirs() }.usableSpace }.getOrDefault(0L)
+
+    /** T-703: true when the downloads go to an SD card or a USB stick, so the storage of the app itself is not touched. */
+    private fun onCard(c: Context): Boolean = runCatching { !android.os.Environment.isExternalStorageEmulated(baseDir(c)) }.getOrDefault(false)
+
+    /** T-703: the expected size of a download about to start. */
+    fun expect(id: String, bytes: Long) { asked[id] = bytes }
+
+    /** T-703: how much the titles [ids] at [urls] take and how much stays free. Asks the provider for a few sizes, one after the other, and gives up after a while. */
+    suspend fun room(c: Context, ids: List<String>, urls: List<String>): DownloadSpaceLogic.Room {
+        val app = c.applicationContext
+        val sizes = Collections.synchronizedList(ArrayList<Long>())
+        val job = bg.launch {
+            for (i in DownloadSpaceLogic.toAsk(urls.size)) {
+                val n = sizeOf(app, StreamHeaderLogic.clean(urls[i]))
+                if (!kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]!!.isActive || n <= 0L) break
+                sizes.add(n)
+            }
+        }
+        try { withTimeoutOrNull(SIZE_WAIT_MS) { job.join() } } finally { job.cancel() }
+        val reserved = withContext(Dispatchers.Main) {
+            mine(manager(app).currentDownloads).filter { !it.isTerminalState && plain(it) !in ids }
+                .sumOf { DownloadSpaceLogic.rest(it.contentLength, asked[plain(it)] ?: 0L, it.bytesDownloaded) }
+        }
+        val (free, card) = withContext(Dispatchers.IO) { freeBytes(app) to onCard(app) }
+        return DownloadSpaceLogic.room(sizes.toList(), ids.size, free, reserved, card).also {
+            Diag.note("Download size: ${ids.size} title(s), ${it.need shr 20} MB, free ${free shr 20} MB, waiting ${reserved shr 20} MB, ${it.verdict}")
+        }
+    }
+
+    /** The length the server names for [url]: the same request as the download itself, closed before the film is read. 0 = not known. Blocks. */
+    private fun sizeOf(app: Context, url: String): Long {
+        if (HlsLogic.isHls(url) || DownloadLogic.isDash(url)) return 0L
+        val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(6_000).setReadTimeoutMs(6_000)
+        val src = PlayerUaHttp.wrap(http) { PlayerUaHttp.sources(app) }.createDataSource()
+        return try {
+            val n = src.open(DataSpec(Uri.parse(url)))
+            DownloadSpaceLogic.size(n, src.responseHeaders.entries.firstOrNull { it.key.equals("Content-Type", true) }?.value?.firstOrNull())
+        } catch (e: Exception) { 0L } finally { runCatching { src.close() } }
+    }
+
+    /** T-703: looks at the free space as long as something loads. Main thread. */
+    private fun watchSpace(c: Context, m: DownloadManager) {
+        if (spaceWatch?.isActive == true) return
+        spaceWatch = ui.launch {
+            while (manager === m) {
+                if (loading(m) == null) break
+                val (free, card) = withContext(Dispatchers.IO) { freeBytes(c) to onCard(c) }
+                if (manager !== m) break
+                loading(m)?.let { d ->
+                    val stop = if (plain(d) in noRoom) DownloadSpaceLogic.Stop.NO else DownloadSpaceLogic.stop(free, d.contentLength, d.bytesDownloaded, card)
+                    if (stop != DownloadSpaceLogic.Stop.NO) {
+                        Diag.note("Download ${d.request.id.take(40)}: stopped, free ${free shr 20} MB, length ${d.contentLength shr 20} MB, $stop")
+                        dropForRoom(c, d, holdRest = stop == DownloadSpaceLogic.Stop.FULL)
+                    }
+                }
+                delay(SPACE_MS)
+            }
+        }
+    }
+
+    private fun loading(m: DownloadManager): Download? = mine(m.currentDownloads).firstOrNull { it.state == Download.STATE_DOWNLOADING }
+
+    /** T-703: takes a download off the storage and says why. [holdRest] = the waiting ones are paused, or each would fill the storage again. */
+    private fun dropForRoom(c: Context, d: Download, holdRest: Boolean) {
+        val id = plain(d)
+        noRoom.add(id)
+        val m = manager(c)   // told directly: the engine runs, and starting the service from the background could be refused
+        if (holdRest) mine(m.currentDownloads).filter { it.state == Download.STATE_QUEUED && plain(it) != id }.forEach { m.setStopReason(it.request.id, PAUSE_REASON) }
+        m.removeDownload(d.request.id)
+        val title = runCatching { String(d.request.data ?: ByteArray(0), Charsets.UTF_8) }.getOrDefault("")
+        AppToast.show(c, Lang.tr("Download fehlgeschlagen: {0}").replace("{0}", title) + " · " + Lang.tr(DownloadFailureLogic.NO_ROOM), true)
+    }
+
+    /** T-703: the part is deleted. The title stays in the list as failed, with the reason, so that it can be seen later and repeated. */
+    private fun droppedNow(d: Download) {
+        val id = plain(d)
+        dropped.add(id)
+        failedOnes[id] = Download(d.request, Download.STATE_FAILED, d.startTimeMs, System.currentTimeMillis(), -1L, Download.STOP_REASON_NONE, Download.FAILURE_REASON_UNKNOWN)
+        failedWhy[id] = Lang.tr(DownloadFailureLogic.NO_ROOM)
+        progress[id] = FAILED
+        version++
+    }
 
     @Synchronized
     fun manager(c: Context): DownloadManager {
@@ -362,8 +456,10 @@ object DownloadStore {
                 Diag.note("Download ${download.request.id.take(40)}: state ${download.state}, known ${manager.currentDownloads.size}")
                 if (!mine(download)) return
                 touched.add(plain(download))
+                if (download.state != Download.STATE_REMOVING) dropped.remove(plain(download))
                 if (download.state == Download.STATE_FAILED) failed(app, download, finalException) else { failedWhy.remove(plain(download)); failedCode.remove(plain(download)) }
                 update(download)
+                if (download.state == Download.STATE_DOWNLOADING) watchSpace(app, manager)   // T-703
             }
             override fun onDownloadRemoved(manager: DownloadManager, download: Download) {
                 Diag.note("Download ${download.request.id.take(40)}: removed from the engine, state ${download.state}")
@@ -376,6 +472,8 @@ object DownloadStore {
                 failedOnes.remove(plain(download))
                 doneIds.remove(download.request.uri.toString())
                 removed(app, download)
+                asked.remove(plain(download))
+                if (noRoom.remove(plain(download))) droppedNow(download)
             }
         })
         holdOthers(m)
@@ -389,7 +487,13 @@ object DownloadStore {
     private fun failed(c: Context, d: Download, error: Exception?) {
         val chain = generateSequence<Throwable>(error) { it.cause }.take(8).toList()
         val code = chain.firstNotNullOfOrNull { (it as? HttpDataSource.InvalidResponseCodeException)?.responseCode }
-        val why = Lang.tr(DownloadFailureLogic.reason(code, chain.map { it.message.orEmpty() })).replace("{0}", code?.toString().orEmpty())
+        val reason = DownloadFailureLogic.reason(code, chain.map { it.message.orEmpty() })
+        if (reason == DownloadFailureLogic.NO_SPACE) {   // T-703: the part would keep the storage full
+            Diag.note("Download ${d.request.id.take(40)}: storage full")
+            if (plain(d) !in noRoom) dropForRoom(c, d, holdRest = true)
+            return
+        }
+        val why = Lang.tr(reason).replace("{0}", code?.toString().orEmpty())
         failedWhy[plain(d)] = why
         if (code != null) failedCode[plain(d)] = code else failedCode.remove(plain(d))
         val title = runCatching { String(d.request.data ?: ByteArray(0), Charsets.UTF_8) }.getOrDefault("")
@@ -505,7 +609,7 @@ object DownloadStore {
         // T-379a: the address without a playlist header suffix (the cache key is the address the player plays); downloads send no playlist headers
         val src = StreamHeaderLogic.clean(variantUrl ?: url)
         if (!DownloadLogic.supported(src)) return DownloadFailureLogic.NOT_STARTED
-        if (!DownloadLogic.hasRoom(freeBytes(c))) return DownloadFailureLogic.NO_SPACE
+        if (freeBytes(c) < DownloadSpaceLogic.keep(onCard(c))) return DownloadFailureLogic.NO_SPACE
         val id = DownloadLogic.keyFor(item)
         progress[id] = 0
         // No custom cache key: the cache key is the address, so the player finds the download by the address it plays.
@@ -623,6 +727,11 @@ object DownloadStore {
         Diag.note("Download ${id.take(40)}: removed by the user")
         val c0 = c.applicationContext
         val rec = doneList(c0).firstOrNull { it.id == id }
+        noRoom.remove(id)
+        if (dropped.remove(id)) {   // T-703: the engine has nothing of it any more
+            failedOnes.remove(id); failedWhy.remove(id); progress.remove(id); version++
+            return
+        }
         val eid = engineId(c0, id)   // T-626: never the download of another profile
         touched.add(id)
         if (rec != null) {

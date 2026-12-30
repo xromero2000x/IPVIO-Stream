@@ -24,7 +24,7 @@ Android TV 9, four slow cores, 1.5 to 2 GB of memory, 8 GB of storage. The pictu
 
 ## Proposals
 
-**T-704, T-705 and T-706 were ordered and are in the code** (`docs/tasks/T-704-standby-slow-cores-film-rate.md`). T-703 and T-707 are not approved.
+**T-704, T-705 and T-706 were ordered and are in the code** (`docs/tasks/T-704-standby-slow-cores-film-rate.md`). T-703 was ordered later the same day and is in the code (`docs/tasks/T-703-download-free-space.md`). T-707 is not approved.
 
 | Task | Solves | How | Risk |
 |---|---|---|---|
