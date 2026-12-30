@@ -68,12 +68,12 @@ Needed power, 4.8 Mbit/s: 3.9 today, 2.9 with both (32 bit); 3.7 today, 2.3 with
 
 Below about 2.8 in 32 bit nothing shows every picture. There only an evenly thinned picture (FL-04), another version of the film, or a file in HEVC helps.
 
-## Proposals (none approved)
+## Proposals (approved and done on 30 Dec 2026: `docs/tasks/T-698-smooth-on-weak-tv.md`)
 
 | Task | Change | Gain | Risk |
 |---|---|---|---|
 | T-698 | Eight pictures ahead where memory allows, four otherwise | FL-01 | small; 25 MB more while such a film plays |
-| T-699 | Take over the prototype (`docs/testing/h264-10bit-more.h.txt`), 32 and 64 bit, with comparison tests as for `fast32/` | FL-02 | small; same pictures proven, new library build |
+| T-699 | Take over the prototype (now in `native/picture-decoder/fast32/`), 32 and 64 bit, with comparison tests as for `fast32/` | FL-02 | small; same pictures proven, new library build |
 | T-700 | Remember the step of a format until the app closes; a step between `PLAIN` and `HALF` that drops only as many pictures as needed | FL-03, FL-04 | small; memory only, nothing stored |
 | T-701 | Decoder threads one level below sound and remote | FL-05 | small; to be watched on the device |
 | T-702 | Speed test in Diagnostics: decodes a few seconds of a built-in clip and shows pictures per second and the decoders of the TV (takes up T-691) | the only proof for the Hitachi, ten seconds, without a film | new row in Diagnostics, about 1 MB in the app |

@@ -1,6 +1,6 @@
 /*
- * T-697: every fast function against the plain one of FFmpeg, with random values, all block sizes, all positions and odd places in memory.
- * Built statically for armeabi-v7a like check.c and run with qemu-arm (README.md). Prints one line; anything but "0 differences" is a fault.
+ * T-697, T-699: every fast function against the plain one of FFmpeg, with random values, all block sizes, all positions and odd places in memory.
+ * Built statically for armeabi-v7a and arm64-v8a like check.c and run with qemu (README.md). Prints one line; anything but "0 differences" is a fault.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,6 +67,36 @@ static void hevc(int depth) {
     }
 }
 
+/* The transforms as the standard writes them; the ones of FFmpeg contain the fast part at build time */
+static void turn4(int32_t *v, int s) {
+    const int a = v[0] + v[2 * s], b = v[0] - v[2 * s], c = (v[s] >> 1) - v[3 * s], d = v[s] + (v[3 * s] >> 1);
+    v[0] = a + d; v[s] = b + c; v[2 * s] = b - c; v[3 * s] = a - d;
+}
+static void turn8(int32_t *v, int s) {
+#define I(k) v[(k) * s]
+    const int a0 = I(0) + I(4), a2 = I(0) - I(4), a4 = (I(2) >> 1) - I(6), a6 = (I(6) >> 1) + I(2), b0 = a0 + a6, b2 = a2 + a4, b4 = a2 - a4, b6 = a0 - a6;
+    const int a1 = I(5) - I(3) - I(7) - (I(7) >> 1), a3 = I(1) + I(7) - I(3) - (I(3) >> 1), a5 = I(7) - I(1) + I(5) + (I(5) >> 1), a7 = I(3) + I(5) + I(1) + (I(1) >> 1);
+    const int b1 = (a7 >> 2) + a1, b3 = a3 + (a5 >> 2), b5 = (a3 >> 2) - a5, b7 = a7 - (a1 >> 2);
+    I(0) = b0 + b7; I(7) = b0 - b7; I(1) = b2 + b5; I(6) = b2 - b5; I(2) = b4 + b3; I(5) = b4 - b3; I(3) = b6 + b1; I(4) = b6 - b1;
+}
+static void transform(const H264DSPContext *f, int n, int to) {
+    static int32_t __attribute__((aligned(16))) one[64], two[64];
+    const int kind = rand() % 3;
+    begin();
+    for (int i = 0; i < n * n; i++) one[i] = two[i] = kind == 0 ? rand() % 65536 - 32768 : rand() % (kind == 1 ? 9 : 3) ? 0 : rand() % 4096 - 2048;
+    (n == 4 ? f->idct_add : f->idct8_add)(b + to, (int16_t *) two, ROW);
+    one[0] += 32;
+    for (int i = 0; i < n; i++) n == 4 ? turn4(one + i, 4) : turn8(one + i, 8);
+    for (int i = 0; i < n; i++) n == 4 ? turn4(one + n * i, 1) : turn8(one + n * i, 1);
+    /* the rows of the coefficients are the columns of the picture */
+    for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) {
+        uint16_t *o = (uint16_t *) (a + to + y * ROW) + x; const int v = *o + (one[x * n + y] >> 6);
+        *o = v < 0 ? 0 : v > 1023 ? 1023 : v;
+    }
+    for (int i = 0; i < n * n; i++) if (two[i]) { wrong++; break; }
+    end("h264 transform", n, kind, 0);
+}
+
 static void h264(void) {
     H264QpelContext c, f; H264ChromaContext cc, cf; H264DSPContext dc, df;
     av_force_cpu_flags(0); ff_h264qpel_init(&c, 10); ff_h264chroma_init(&cc, 10); ff_h264dsp_init(&dc, 10, 1);
@@ -114,12 +144,20 @@ static void h264(void) {
         (avg ? cc.avg_h264_chroma_pixels_tab : cc.put_h264_chroma_pixels_tab)[0](a + to, s, ROW, h, x, y);
         (avg ? cf.avg_h264_chroma_pixels_tab : cf.put_h264_chroma_pixels_tab)[0](b + to, s, ROW, h, x, y);
         end("h264 color", 8, x, y);
+        begin();
+        (avg ? cc.avg_h264_chroma_pixels_tab : cc.put_h264_chroma_pixels_tab)[1](a + to, s, ROW, h, x, y);
+        (avg ? cf.avg_h264_chroma_pixels_tab : cf.put_h264_chroma_pixels_tab)[1](b + to, s, ROW, h, x, y);
+        end("h264 color", 4, x, y);
     }
     for (int n = 0; n < 60; n++) {
         const int alpha = rand() % 256, beta = rand() % 19;
         int8_t tc[4]; for (int i = 0; i < 4; i++) tc[i] = rand() % 27 - 1;
         begin(); dc.v_loop_filter_luma(a + to, ROW, alpha, beta, tc); df.v_loop_filter_luma(b + to, ROW, alpha, beta, tc); end("h264 edge lying", 16, alpha, beta);
         begin(); dc.h_loop_filter_luma(a + to, ROW, alpha, beta, tc); df.h_loop_filter_luma(b + to, ROW, alpha, beta, tc); end("h264 edge standing", 16, alpha, beta);
+        for (int i = 0; i < 4; i++) tc[i]++;   /* as the decoder does for the colours: 0 = no smoothing, never less */
+        begin(); dc.v_loop_filter_chroma(a + to, ROW, alpha, beta, tc); df.v_loop_filter_chroma(b + to, ROW, alpha, beta, tc); end("h264 color edge lying", 8, alpha, beta);
+        begin(); dc.h_loop_filter_chroma(a + to, ROW, alpha, beta, tc); df.h_loop_filter_chroma(b + to, ROW, alpha, beta, tc); end("h264 color edge standing", 8, alpha, beta);
+        transform(&df, 4, to); transform(&df, 8, to);
     }
 }
 

@@ -21,6 +21,9 @@ class AppPictureLoad {
     @Volatile private var url: String? = null
     private val step = AtomicReference<AppPictureLogic.Step?>()
 
+    /** T-700: shared by all players, so that the next title starts where the last one ended up. */
+    val steps: AppPictureLogic.StepMemory get() = STEPS
+
     val taken: Boolean get() = url != null
     fun takeOver(forUrl: String) { url = forUrl }
     fun opens(newUrl: String?) { if (url != newUrl) url = null }
@@ -30,6 +33,8 @@ class AppPictureLoad {
     fun tell(s: AppPictureLogic.Step) = step.set(s)
     /** What was told since the last question, or null. */
     fun news(): AppPictureLogic.Step? = step.getAndSet(null)
+
+    private companion object { val STEPS = AppPictureLogic.StepMemory() }
 }
 
 /** T-692, T-694: questions to the decoders of the device. Not on every frame: each one walks through the list of decoders. */

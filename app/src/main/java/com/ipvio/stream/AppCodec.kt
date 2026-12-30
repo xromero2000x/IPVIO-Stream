@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import android.os.Process
 import android.view.Surface
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
@@ -29,6 +30,26 @@ object AppCodec {
 
     /** True once after [broke]: the title is worth another try with the decoders of the device. */
     fun justBroke(): Boolean = news.getAndSet(false)
+
+    /**
+     * T-701: below the sound and the main thread, above everything else. The picture may lag, the remote and the sound may not.
+     * [open] makes the threads of the decoder, and they take over the priority of the thread that calls it: the playback thread has the one of the sound.
+     */
+    private const val PRIORITY = Process.THREAD_PRIORITY_DISPLAY
+
+    /** The calling thread works for the picture from now on. */
+    fun behind() { runCatching { Process.setThreadPriority(PRIORITY) } }
+
+    /** [open] on a thread of its own with the priority of [behind]. Waits for it. */
+    fun openBehind(kind: Int, extra: ByteArray?, threads: Int, widthOrChannels: Int, heightOrRate: Int, blockAlign: Int, bitRate: Int): Long {
+        var p = 0L
+        val t = Thread({ behind(); p = runCatching { open(kind, extra, threads, widthOrChannels, heightOrRate, blockAlign, bitRate) }.getOrDefault(0L) }, "app-decoder-open")
+        t.start()
+        var stopped = false
+        while (true) try { t.join(); break } catch (e: InterruptedException) { stopped = true }
+        if (stopped) Thread.currentThread().interrupt()
+        return p
+    }
 
     // Not internal: Kotlin would change the names that the library looks for
     external fun version(): String

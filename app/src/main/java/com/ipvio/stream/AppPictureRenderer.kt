@@ -27,6 +27,7 @@ class AppPictureRenderer(private val ctx: Context, joiningMs: Long, handler: Han
     private var decoder: AppPictureDecoder? = null
     private var screen: Any? = null
     private var relief = AppPictureLogic.Relief()
+    private var kind = ""
 
     /** Pictures in a row that did not reach the screen, although there is one. */
     private var unseen = 0
@@ -43,8 +44,14 @@ class AppPictureRenderer(private val ctx: Context, joiningMs: Long, handler: Han
     }
 
     override fun createDecoder(format: Format, cryptoConfig: CryptoConfig?): AppPictureDecoder {
-        relief = AppPictureLogic.Relief()
-        return AppPictureDecoder(format).also { decoder = it; load.began() }
+        kind = load.steps.kind(format.sampleMimeType, NoPictureLogic.tenBit(format.codecs, format.colorInfo?.lumaBitdepth ?: 0), format.width, format.height, format.frameRate)
+        relief = load.steps.relief(kind)
+        val (free, low) = Mem.free(ctx)
+        return AppPictureDecoder(format, AppPictureLogic.ahead(format.width, format.height, free, low)).also {
+            decoder = it; load.began()
+            // T-700: this kind was too heavy before: lighter from the first picture, and the page looks for a smaller version at once
+            if (relief.step != AppPictureLogic.Step.ALL) { it.relieve(relief.use); load.tell(relief.step) }
+        }
     }
 
     /** The old screen is given back before anything else uses it: only one decoder can hold it. */
@@ -63,7 +70,11 @@ class AppPictureRenderer(private val ctx: Context, joiningMs: Long, handler: Han
 
     override fun onProcessedOutputBuffer(presentationTimeUs: Long) {
         super.onProcessedOutputBuffer(presentationTimeUs)
-        if (relief.look(decoderCounters.renderedOutputBufferCount, decoderCounters.droppedBufferCount)) { decoder?.relieve(relief.step); load.tell(relief.step) }
+        val before = relief.step
+        if (!relief.look(decoderCounters.renderedOutputBufferCount, decoderCounters.droppedBufferCount)) return
+        decoder?.relieve(relief.use)
+        load.steps.keep(kind, relief)
+        if (relief.step > before) load.tell(relief.step)
     }
 
     override fun releaseDecoder() { super.releaseDecoder(); if (decoder != null) load.ended(); decoder = null; unseen = 0 }
@@ -77,8 +88,8 @@ internal inline fun <reified T> room(n: Int): Array<T> = arrayOfNulls<T>(n) as A
 
 /** One stream in the native decoder. Decodes on its own thread; [draw] and [leaveScreen] belong to the playback thread. */
 @OptIn(UnstableApi::class)
-class AppPictureDecoder(private val format: Format) :
-    SimpleDecoder<DecoderInputBuffer, VideoDecoderOutputBuffer, DecoderException>(room(8), room(4)) {
+class AppPictureDecoder(private val format: Format, ahead: Int = AppPictureLogic.AHEAD_LITTLE) :
+    SimpleDecoder<DecoderInputBuffer, VideoDecoderOutputBuffer, DecoderException>(room(8), room(ahead)) {
     private val mime = format.sampleMimeType
     private val made = ArrayList<VideoDecoderOutputBuffer>()
     private val out = LongArray(6)
@@ -86,7 +97,8 @@ class AppPictureDecoder(private val format: Format) :
     private var bad = 0
     @Volatile private var light = 0
     private var lightNow = 0
-    private val native: Long = AppCodec.open(AppPictureLogic.kind(mime) ?: -1, extra(format), AppPictureLogic.threads(mime, Runtime.getRuntime().availableProcessors()),
+    private var calmed = false
+    private val native: Long = AppCodec.openBehind(AppPictureLogic.kind(mime) ?: -1, extra(format), AppPictureLogic.threads(mime, Runtime.getRuntime().availableProcessors()),
         maxOf(format.width, 0), maxOf(format.height, 0), 0, 0)
 
     init {
@@ -103,11 +115,12 @@ class AppPictureDecoder(private val format: Format) :
 
     /** Less work from now on. No picture is left out where the times go by the order: they would no longer fit. */
     fun relieve(step: AppPictureLogic.Step) {
-        light = minOf(step.ordinal, if (times == null) 2 else 1)
-        Diag.note("App decoder: " + NoPictureLogic.format(mime) + " ${format.width}x${format.height} is slow here, step " + step.name)
+        light = minOf(step.ordinal, if (times == null) AppPictureLogic.Step.HALF.ordinal else AppPictureLogic.Step.PLAIN.ordinal)
+        Diag.note("App decoder: " + NoPictureLogic.format(mime) + " ${format.width}x${format.height}, step " + step.name)
     }
 
     override fun decode(inputBuffer: DecoderInputBuffer, outputBuffer: VideoDecoderOutputBuffer, reset: Boolean): DecoderException? {
+        if (!calmed) { calmed = true; AppCodec.behind() }
         if (reset) { AppCodec.flush(native); times?.clear(); bad = 0 }
         if (light != lightNow) { lightNow = light; AppCodec.light(native, light) }
         val data = inputBuffer.data ?: return DecoderException("No data")

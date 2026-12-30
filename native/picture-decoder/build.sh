@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds libipviocodec.so (T-692) for the app: ./build.sh <folder of the Android NDK r27c> [abi ...]. Result: app/src/main/jniLibs/<abi>/.
 # "host" as abi builds one for the tests on a computer, into the work folder. WORK = work folder (default: a new one).
-# T-697: fast32/ holds fast code for 32 bit ARM that FFmpeg lacks; it goes into the sources once, after unpacking.
+# T-697, T-699: fast32/ holds fast code for ARM that FFmpeg lacks; it goes into the sources once, after unpacking.
 # The version of FFmpeg and its checksum stand here, so everybody can build the same library again (LGPL).
 set -euo pipefail
 VERSION=n9.0.2

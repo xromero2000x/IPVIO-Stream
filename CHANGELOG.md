@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- H.264 with 10 bit in Full HD, decoded by the app: runs smoothly on weaker TVs than before (more pictures ready ahead, faster code for 32 and 64 bit). When the device is still too slow, the app leaves out about one picture in four before it goes down to half, and remembers that for the next title until it is closed. The sound, the remote and the menus go first (T-698 to T-701). Not device tested.
+- Settings > Diagnostics: "Test speed" shows in about ten seconds how fast the app decodes heavy movies on this device. The report also names the hardware and which formats the decoders of the device take (T-702). Not device tested.
 - When the decoder of the TV fails on a title or a channel, or the TV has none for it, the app now decodes the picture itself: H.264, HEVC, VP9 and MPEG-2 up to Full HD on ARM devices. The TV always comes first. HDR is shown with normal colors then (T-696). Not device tested.
 - H.264 with 10 bit in Full HD: another version of the title first, else the app decodes it. When the device is too slow the app simplifies the picture step by step, takes a smaller version, or says clearly that it does not work here (T-695). Not device tested.
 - Movies in 4K with H.264 that the TV does not support: the smaller version is played at once instead of a black picture first. Such a movie no longer counts against 4K movies in HEVC (T-694). Not device tested.

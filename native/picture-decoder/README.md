@@ -12,11 +12,11 @@ Needs Linux, `curl`, `make` and the Android NDK r27c. FFmpeg is downloaded; vers
 ./build.sh /path/to/android-ndk-r27c
 ```
 
-## Fast code for 32 bit ARM (T-697)
+## Fast code for ARM (T-697, T-699)
 
-FFmpeg has no NEON code for 10 bit on 32 bit ARM, nor for the colour planes of HEVC with 8 bit. `fast32/` holds it: `hevc_mc_fast32.c` and `h264_fast32.h`; `apply.py` puts both into the sources after unpacking and stops when these are not as expected. Not covered: the smoothing of edges inside intra blocks and of the colours, weighted prediction. 64 bit ARM needs none of it.
+FFmpeg has no NEON code for 10 bit on 32 bit ARM, nor for the colour planes of HEVC with 8 bit; on 64 bit it lacks most of it for H.264 with 10 bit. `fast32/` holds it: `hevc_mc_fast32.c` and `h264_fast32.h`; `apply.py` puts both into the sources after unpacking and stops when these are not as expected. `h264_fast32.h` serves 32 and 64 bit, the HEVC part 32 bit only. Not covered: the smoothing of edges inside intra blocks, weighted prediction.
 
-`fast32/test.c` compares every function with the plain code: random and extreme values, all block sizes and positions, odd places in memory. Build it statically for `armv7a-linux-androideabi29` with the folders and libraries of the `armeabi-v7a` build and run it with `qemu-arm`; it must say "0 differences". Run it after every change here and after every new FFmpeg version.
+`fast32/test.c` compares every function with the plain code: random and extreme values, all block sizes and positions, odd places in memory. Build it statically for `armv7a-linux-androideabi29` and `aarch64-linux-android29` with the folders and libraries of the two builds and run it with `qemu-arm` and `qemu-aarch64`; it must say "0 differences". Run it after every change here and after every new FFmpeg version.
 
 FFmpeg is used under the LGPL 2.1 or later (no GPL or non-free parts are switched on), text in `licenses/LGPL-2.1_FFmpeg.txt`; the files in `fast32/` have the same licence as FFmpeg; `decoder.c` is GPL-3.0 like the app.
 

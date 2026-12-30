@@ -7087,3 +7087,21 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `PictureMemory.app.h264GaveWay() else PlaybackPrefs.note4kTrouble(ctx)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**, Hitachi 65HAK5751, TCL 65C715): 1. A movie in 4K with H.264 that also exists in 1080p: the smaller one starts within a few seconds, or 4K plays smoothly. 2. A movie in 4K with HEVC: plays in 4K as before, also after step 1 twice. 3. Pick 4K by hand in the player: it stays. 4. Settings > Diagnostics: "larger than the decoder names".
 - Status: **not device tested**. JVM `LargePictureLogicTest`.
+
+### B-1007 A picture too heavy for the decoder of the app gives way gently (T-698 to T-701)
+
+- Expected: while the app decodes, eight pictures wait ahead when memory allows. When pictures come too late the app first drops the smoothing, then about one picture in four, then half, and only at the end says that it does not work here; from the second step on a smaller version is taken when there is one. The next title of the same kind starts with the step that was needed, until the app is closed. Sound, remote and menus stay quick meanwhile.
+- Marker: `relief = load.steps.relief(kind)` in `app/src/main/java/com/ipvio/stream/AppPictureRenderer.kt`
+- Marker: `private const val PRIORITY = Process.THREAD_PRIORITY_DISPLAY` in `app/src/main/java/com/ipvio/stream/AppCodec.kt`
+- Marker: `slowApp >= AppPictureLogic.Step.SOME` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. A movie in H.264 with 10 bit in Full HD, ten minutes: smooth, or evenly a little less smooth after a few seconds; sound without gaps. 2. Open the player menu and move through it meanwhile: it reacts at once. 3. Open a second movie of this kind: no stutter at the start. 4. Settings > Diagnostics, log: "App decoder: ... step".
+- Status: **not device tested**. JVM `AppPictureLogicTest`.
+
+### B-1008 Speed test and decoders in Diagnostics (T-702)
+
+- Expected: Settings > Diagnostics > "Test speed" measures about ten seconds and shows the pictures per second and what that means. Leaving the page ends the test. The report names the hardware, the sizes each decoder of the device takes, and the result. Nothing is stored or sent.
+- Marker: `SpeedTestBox(ctx)` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Marker: `"Decoder des Geräts" to DeviceReport.decoders` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751, TCL 65C715): 1. Settings > Diagnostics > "Test speed": the ring turns, after about ten seconds a number stands there. 2. Start it again and leave the page with Back: the app stays quick. 3. Read "Hardware" and "Decoders of the device" in the report below; "Open on phone" shows the same.
+- Status: **not device tested**. JVM `AppSpeedLogicTest`.
+

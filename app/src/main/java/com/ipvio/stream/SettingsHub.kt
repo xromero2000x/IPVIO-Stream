@@ -1053,6 +1053,9 @@ internal fun diagReportLines(ctx: Context): List<Pair<String, String>> {
         "Titelindex" to (CatalogIndex.state?.let { CatalogIndexLogic.line(it.read, it.all, it.titles, it.leftMs, it.paused, it.complete, Lang::tr) } ?: "–"),
         "Metadaten" to (if (MetaRepo.enabled()) (if (Classifier.running) "lädt ${Classifier.progress}/${Classifier.total}" else "aktiv") else "kein TMDB-Schlüssel"),
         "Arbeitsspeicher" to (Mem.totalMb(ctx).toString() + " MB · " + listOf("wenig", "mittel", "viel")[Mem.tier(ctx)]),
+        "Hardware" to DeviceReport.chip,   // T-702
+        "Decoder des Geräts" to DeviceReport.decoders,
+        "Tempo der App" to (if (AppSpeedTest.state == AppSpeedTest.State.DONE) speedText() else "–"),
         "Letzter Fehler" to err,
         "Fehler seit Start" to Diag.errorCount.toString(),
         "Fehlerübersicht" to Diag.errorSummary(),   // T-379g
@@ -1069,9 +1072,41 @@ internal fun diagReportLines(ctx: Context): List<Pair<String, String>> {
     )
 }
 
+/** T-702: "31 pictures per second", without the verdict. */
+private fun speedText(): String = "%.0f ".format(java.util.Locale.US, AppSpeedTest.perSecond) + Lang.tr("Bilder pro Sekunde")
+
+/** T-702: how fast the app decodes on this device. Leaving the page ends the test. */
+@Composable
+private fun SpeedTestBox(ctx: Context) {
+    val open = remember { java.util.concurrent.atomic.AtomicBoolean(true) }
+    DisposableEffect(Unit) { onDispose { open.set(false) } }
+    SettingBox {
+        PillButton("Tempo testen") {
+            // A thread of its own: its priority is changed
+            if (AppSpeedTest.begin()) Thread({ AppSpeedTest.run(ctx.applicationContext) { open.get() } }, "app-speed-test").start()
+        }
+        when (AppSpeedTest.state) {
+            AppSpeedTest.State.RUNNING -> LoadingLine("Tempo wird gemessen …")
+            AppSpeedTest.State.FAILED -> Text("Der Test ist auf diesem Gerät nicht möglich.", color = DS.Warning, fontSize = 16.sp)
+            AppSpeedTest.State.DONE -> {
+                Text(speedText(), color = Color.White, fontSize = settingsMetrics().rowTitle.sp, fontWeight = FontWeight.SemiBold, raw = true)
+                Hint(when (AppSpeedLogic.verdict(AppSpeedTest.perSecond)) {
+                    AppSpeedLogic.Verdict.SMOOTH -> "Schwere Filme sollten flüssig laufen."
+                    AppSpeedLogic.Verdict.FEWER -> "Schwere Filme laufen, aber mit weniger Bildern."
+                    AppSpeedLogic.Verdict.TOO_SLOW -> "Zu langsam für schwere Filme. Wähle eine andere Version."
+                })
+            }
+            AppSpeedTest.State.NONE -> {}
+        }
+        Hint("Misst etwa zehn Sekunden lang, wie schnell die App schwere Filme selbst entschlüsselt, die der Fernseher nicht abspielen kann (H.264 mit 10 Bit in Full HD).")
+    }
+}
+
 @Composable
 private fun DiagPage(ctx: Context) {
-    val lines = diagReportLines(ctx)
+    var asked by remember { mutableIntStateOf(0) }   // T-702: the page is drawn again when the decoders have answered
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { DeviceReport.fill() }; asked++ }
+    val lines = asked.let { diagReportLines(ctx) }
     val shown = lines.filter { it.first != "Log" || it.second.isNotEmpty() }
     // T-079: the report to the phone; T-134: the address opens the report page itself (PhoneImportLogic.DIAG_PATH)
     var serving by remember { mutableStateOf(false) }
@@ -1092,6 +1127,7 @@ private fun DiagPage(ctx: Context) {
         }
         Hint("Der Bericht enthält keine Adressen, Benutzernamen oder Passwörter. „Bericht kopieren“ legt ihn nur in die Zwischenablage des Fernsehers. Zum Schicken am Handy nutze „Am Handy öffnen“.")
     }
+    SpeedTestBox(ctx)
     // T-102: no "Reload playlist" here any more (the same button is in Settings > Playlists); a running load still shows here
     PlaylistLoadInline()   // T-100
     if (serving) {
@@ -1154,6 +1190,7 @@ private fun DiagPage(ctx: Context) {
 
 /** Text for the phone page (T-055): the last crash report if there is one, then the whole diagnostics report. */
 internal fun phoneDiagReport(ctx: Context): String {
+    if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) DeviceReport.fill()
     // Labels in the language of the TV (T-055); values are the device's own texts
     val crash = ImportFiles.crashText(ctx)?.takeIf { it.isNotBlank() }?.let { Lang.tr("Letzter Absturz") + "\n" + it + "\n\n" } ?: ""
     return crash + diagReportLines(ctx).filter { it.first != "Log" || it.second.isNotEmpty() }.joinToString("\n") { Lang.tr(it.first) + ": " + it.second }

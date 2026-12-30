@@ -1237,7 +1237,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     fun lookForFrozen() {
         // T-697: the decoder inside the app is too slow for this picture: a smaller version, else it goes on with fewer pictures, at the end the message
         val slowApp = built.videoDecoders.app.news()
-        if ((slowApp == AppPictureLogic.Step.HALF || slowApp == AppPictureLogic.Step.TOO_MUCH) && noPicture == null && !PlayerHandover.isPreviewing(player)) {
+        if (slowApp != null && slowApp >= AppPictureLogic.Step.SOME && noPicture == null && !PlayerHandover.isPreviewing(player)) {
             val f = player.videoFormat
             val other = if (cur.live) otherLive(nothing = false) else cur.archive == null && byHand[0] != cur.url && lighterVersion(NoPictureLogic.rank(curQuality(), f?.width ?: 0, f?.height ?: 0))
             if (other) return

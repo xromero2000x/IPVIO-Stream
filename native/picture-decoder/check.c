@@ -55,7 +55,7 @@ int main(int n, char **v) {
     if (fread(e, 1, extra, f) != (size_t) extra) return 1;
     Decoder *d = openDecoder(kind, e, extra, getenv("THREADS") ? atoi(getenv("THREADS")) : 1, a, b, align, rate);
     if (!d) { printf("not opened\n"); return 1; }
-    if (getenv("LIGHT")) d->av->skip_frame = AVDISCARD_NONREF;
+    if (getenv("LIGHT")) { d->light = atoi(getenv("LIGHT")); if (d->light > 2) d->av->skip_frame = AVDISCARD_NONREF; }
     uint8_t *data = malloc(8 << 20);
     int size, pictures = 0, bad = 0;
     long bytes = 0;

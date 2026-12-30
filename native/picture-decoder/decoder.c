@@ -36,6 +36,7 @@ typedef struct Decoder {
     AVCodecContext *av;
     AVPacket *packet;
     AVFrame *held;                 /* came out while the next piece was waiting to go in */
+    int light, turn;               /* what is left out (T-697, T-700); whether the last free picture was */
     /* sound */
     AVFrame *sound;
     uint8_t *pcm;
@@ -104,6 +105,22 @@ fail:
     return NULL;
 }
 
+/** T-700: whether no other picture needs the one in this piece. 0 also when that cannot be read from the first bytes (VP9). */
+static int isFree(const AVCodecContext *av, const uint8_t *p, int size) {
+    for (int i = 0; i + 5 < size; i++) {
+        if (p[i] || p[i + 1] || p[i + 2] != 1) continue;
+        const uint8_t b = p[i + 3];
+        switch (av->codec_id) {
+            case AV_CODEC_ID_H264: if ((b & 31) == 1 || (b & 31) == 5) return !(b & 96); break;
+            case AV_CODEC_ID_HEVC: { const int t = b >> 1 & 63; if (t < 32) return t < 16 && !(t & 1); break; }
+            case AV_CODEC_ID_MPEG2VIDEO: if (!b) return (p[i + 5] >> 3 & 7) == 3; break;
+            default: return 0;
+        }
+        i += 2;
+    }
+    return 0;
+}
+
 /** [data] has AV_INPUT_BUFFER_PADDING_SIZE bytes of room behind [size]. */
 static int sendPiece(Decoder *d, uint8_t *data, int size, int64_t pts) {
     memset(data + size, 0, AV_INPUT_BUFFER_PADDING_SIZE);
@@ -111,6 +128,10 @@ static int sendPiece(Decoder *d, uint8_t *data, int size, int64_t pts) {
     d->packet->size = size;
     d->packet->pts = pts;
     d->packet->dts = AV_NOPTS_VALUE;
+    if (d->light == 2) {   /* every second one of the pictures that nothing else needs */
+        const int leave = isFree(d->av, data, size) && (d->turn = !d->turn);
+        d->av->skip_frame = leave ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+    }
     int r = avcodec_send_packet(d->av, d->packet);
     if (r == AVERROR(EAGAIN)) {
         AVFrame *f = av_frame_alloc();
@@ -409,11 +430,12 @@ CALL(jint, draw)(JNIEnv *env, jobject self, jlong p, jlong frame, jobject surfac
 CALL(void, leaveScreen)(JNIEnv *env, jobject self, jlong p) { (void) self; forgetScreen(env, D(p)); }
 CALL(void, free)(JNIEnv *env, jobject self, jlong frame) { (void) env; (void) self; AVFrame *f = (AVFrame *) (intptr_t) frame; av_frame_free(&f); }
 CALL(void, flush)(JNIEnv *env, jobject self, jlong p) { (void) env; (void) self; av_frame_free(&D(p)->held); avcodec_flush_buffers(D(p)->av); }
-/** 0 = everything; 1 = no smoothing on pictures that no other picture needs; 2 = these are left out: about half the work. */
+/** 0 = everything; 1 = no smoothing on pictures that no other picture needs; 2 = every second one of these is left out; 3 = all of them: about half the work. */
 CALL(void, light)(JNIEnv *env, jobject self, jlong p, jint level) {
     (void) env; (void) self;
     D(p)->av->skip_loop_filter = level > 0 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
-    D(p)->av->skip_frame = level > 1 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+    D(p)->av->skip_frame = level > 2 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+    D(p)->light = level;
 }
 CALL(void, close)(JNIEnv *env, jobject self, jlong p) { (void) self; forgetScreen(env, D(p)); closeScreen(D(p)); closeDecoder(D(p)); }
 

@@ -88,12 +88,27 @@ object AppPictureLogic {
         return if (ratio in 0.25f..4f) Math.round(width * ratio) else width
     }
 
-    /** T-697: what the app leaves out when the pictures come too late. */
+    /** T-698: decoded pictures that wait for their time. */
+    const val AHEAD = 8
+    const val AHEAD_LITTLE = 4
+
+    /**
+     * T-698: with [AHEAD] pictures a heavy spot in the film is over before the picture runs out. One picture with 10 bit takes three bytes per pixel; the
+     * additional ones may use a sixth of [freeBytes], the memory the system has left before it ends apps.
+     */
+    fun ahead(width: Int, height: Int, freeBytes: Long, lowMemory: Boolean): Int {
+        val more = (AHEAD - AHEAD_LITTLE) * 3L * maxOf(width, 0) * maxOf(height, 0)
+        return if (more > 0 && !lowMemory && freeBytes >= more * 6) AHEAD else AHEAD_LITTLE
+    }
+
+    /** T-697, T-700: what the app leaves out when the pictures come too late. The position goes to decoder.c (`light`). */
     enum class Step {
         ALL,
         /** No smoothing of the edges in pictures that no other picture needs: hardly visible. */
         PLAIN,
-        /** These pictures are left out, about every second one. */
+        /** Every second one of these pictures is left out, often one picture in four. */
+        SOME,
+        /** All of these pictures are left out, half of the film or more. */
         HALF,
         /** Still too late: this device cannot show the picture. */
         TOO_MUCH
@@ -101,34 +116,75 @@ object AppPictureLogic {
 
     /**
      * Goes one [Step] down after two windows of [WINDOW] pictures in a row in which a tenth came too late; a jump or a short load alone does not count.
-     * Far too late (four tenths): straight to [Step.HALF], and only then, after that, to [Step.TOO_MUCH]: half a film with small gaps is better than none.
+     * Far too late (four tenths): straight to [Step.SOME]. [Step.TOO_MUCH] only when [Step.HALF] is far too late as well: half a film with small gaps is
+     * better than none. After every step down one window is not judged: the decoder first makes up for what it lags behind, with [Step.HALF] ([use]).
+     *
+     * [start] = the step this kind of picture needed before (T-700). With [mayTry] and after [CALM] windows without a late picture one step up is tried
+     * once: the slow time may have been something else. One bad window takes that back.
      */
-    class Relief {
-        var step = Step.ALL; private set
+    class Relief(start: Step = Step.ALL, private val mayTry: Boolean = false) {
+        var step = start; private set
         private var shown = 0
         private var late = 0
         private var bad = 0
         private var far = 0
+        private var calm = 0
+        private var settling = false
+        private var trying = false
+        /** The one try is over, whatever came out. */
+        var tried = false; private set
 
-        /** True when [step] has just changed. */
+        /** What the decoder is to do now. */
+        val use: Step get() = if (settling && step < Step.HALF) Step.HALF else step
+
+        /** True when [step] or [use] has just changed. */
         fun look(shownPictures: Int, latePictures: Int): Boolean {
-            if (shownPictures < shown || latePictures < late) { shown = shownPictures; late = latePictures; bad = 0; far = 0; return false }
+            if (shownPictures < shown || latePictures < late) { shown = shownPictures; late = latePictures; bad = 0; far = 0; calm = 0; return false }
             val all = shownPictures - shown + latePictures - late
             if (all < WINDOW) return false
             val missed = latePictures - late
+            shown = shownPictures; late = latePictures
+            if (settling) { settling = false; return step < Step.HALF }
             bad = if (missed * 10 >= all) bad + 1 else 0
             far = if (missed * 10 >= all * 4) far + 1 else 0
-            shown = shownPictures; late = latePictures
-            val next = when (step) {
-                Step.ALL -> if (far >= 2) Step.HALF else if (bad >= 2) Step.PLAIN else null
-                Step.PLAIN -> if (bad >= 2) Step.HALF else null
-                Step.HALF -> if (far >= 2) Step.TOO_MUCH else null
-                Step.TOO_MUCH -> null
-            } ?: return false
-            step = next; bad = 0; far = 0
-            return true
+            calm = if (missed == 0) calm + 1 else 0
+            if (trying && bad >= 1) { trying = false; return down(Step.entries[step.ordinal + 1]) }
+            if (mayTry && !tried && calm >= CALM && step in Step.PLAIN..Step.HALF) {
+                tried = true; trying = true; calm = 0
+                step = Step.entries[step.ordinal - 1]
+                return true
+            }
+            if (calm >= CALM) trying = false
+            return when (step) {
+                Step.ALL -> if (far >= 2) down(Step.SOME) else bad >= 2 && down(Step.PLAIN)
+                Step.PLAIN -> bad >= 2 && down(Step.SOME)
+                Step.SOME -> bad >= 2 && down(Step.HALF)
+                Step.HALF -> far >= 2 && down(Step.TOO_MUCH)
+                Step.TOO_MUCH -> false
+            }
+        }
+
+        private fun down(to: Step): Boolean { step = to; settling = to != Step.TOO_MUCH; bad = 0; far = 0; calm = 0; return true }
+    }
+
+    /** T-700: the step each kind of picture needed, until the app is closed. Nothing is stored. Every player has a playback thread of its own. */
+    class StepMemory {
+        private val steps = HashMap<String, Step>()
+        private val tried = HashSet<String>()
+
+        /** Pictures of one kind cost about the same: format, depth, size and speed. */
+        fun kind(mime: String?, deep: Boolean, width: Int, height: Int, rate: Float): String =
+            mime + (if (deep) " 10" else " 8") + (if (width.toLong() * height > SMALL) " large" else " small") + (if (rate > 31f) " fast" else "")
+
+        @Synchronized fun relief(kind: String): Relief = Relief(steps[kind] ?: Step.ALL, kind in steps && kind !in tried)
+        @Synchronized fun keep(kind: String, r: Relief) {
+            if (r.tried) tried += kind
+            val s = minOf(r.step, Step.HALF)
+            if (s == Step.ALL) steps.remove(kind) else steps[kind] = s
         }
     }
 
     const val WINDOW = 50
+    /** Windows without a late picture before a step up is tried, about 25 seconds of a film. */
+    const val CALM = 12
 }

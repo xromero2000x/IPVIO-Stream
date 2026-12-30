@@ -72,19 +72,75 @@ class AppPictureLogicTest {
         assertTrue(AppPictureLogic.deepProfile("video/avc", 16, listOf(8, 16))); assertFalse(AppPictureLogic.deepProfile("video/avc", 16, listOf(1, 2, 8)))
     }
 
+    /** Feeds one window: [late] of 50 pictures come too late. */
+    private class Feed(val r: AppPictureLogic.Relief) {
+        private var shown = 0; private var lost = 0
+        fun window(late: Int): Boolean { shown += 50 - late; lost += late; return r.look(shown, lost) }
+    }
+
     @Test
-    fun lessWorkStepByStep() {
-        val r = AppPictureLogic.Relief()
-        assertFalse(r.look(30, 20)); assertFalse("a good window in between", r.look(80, 20)); assertFalse(r.look(120, 30)); assertTrue(r.look(160, 40)); assertEquals(Step.PLAIN, r.step)
-        assertFalse(r.look(200, 50)); assertTrue(r.look(240, 60)); assertEquals(Step.HALF, r.step)
-        assertFalse(r.look(280, 70)); assertFalse("small gaps are not the end", r.look(320, 80)); assertFalse(r.look(340, 110)); assertTrue(r.look(360, 140)); assertEquals(Step.TOO_MUCH, r.step)
-        assertFalse(r.look(360, 240)); assertFalse(r.look(360, 340))
+    fun twoBadWindowsGoOneStepDownAndTheNextOneIsForCatchingUp() {
+        val r = AppPictureLogic.Relief(); val f = Feed(r)
+        assertFalse(r.look(10, 5))
+        assertFalse(f.window(10)); assertFalse("a good window in between", f.window(0)); assertFalse(f.window(5)); assertTrue(f.window(5)); assertEquals(Step.PLAIN, r.step)
+        assertEquals("first it makes up for the lag", Step.HALF, r.use)
+        assertTrue("this window is not judged, however bad", f.window(50)); assertEquals(Step.PLAIN, r.step); assertEquals(Step.PLAIN, r.use)
+        assertFalse(f.window(6)); assertTrue(f.window(6)); assertEquals(Step.SOME, r.step)
+        assertTrue(f.window(30)); assertEquals(Step.SOME, r.use); assertFalse(f.window(6)); assertTrue(f.window(6)); assertEquals(Step.HALF, r.step)
+        assertFalse(f.window(50)); assertFalse(f.window(10)); assertFalse("small gaps are not the end", f.window(10)); assertFalse(f.window(30)); assertTrue(f.window(30))
+        assertEquals(Step.TOO_MUCH, r.step); assertFalse(f.window(50)); assertFalse(f.window(50)); assertEquals(Step.TOO_MUCH, r.use)
     }
 
     @Test
     fun farTooSlowSkipsAStepAndAJumpStartsAnew() {
-        val r = AppPictureLogic.Relief(); assertFalse(r.look(25, 25)); assertTrue(r.look(50, 50)); assertEquals(Step.HALF, r.step)
+        val r = AppPictureLogic.Relief(); assertFalse(r.look(25, 25)); assertTrue(r.look(50, 50)); assertEquals(Step.SOME, r.step); assertEquals(Step.HALF, r.use)
         val n = AppPictureLogic.Relief(); assertFalse(n.look(40, 10)); assertFalse("counters begin anew", n.look(0, 0)); assertFalse(n.look(40, 10)); assertTrue(n.look(80, 20))
+    }
+
+    @Test
+    fun theNextTitleOfThisKindStartsWhereTheLastOneEndedUp() {
+        val m = AppPictureLogic.StepMemory()
+        val deep = m.kind("video/avc", true, 1920, 1080, 24f)
+        val first = m.relief(deep); assertEquals(Step.ALL, first.step)
+        val f = Feed(first); f.window(25); assertTrue(f.window(25)); m.keep(deep, first)
+        assertEquals(Step.SOME, m.relief(deep).step); assertEquals("no catching up at the start", Step.SOME, m.relief(deep).use)
+        for (other in listOf(m.kind("video/avc", false, 1920, 1080, 24f), m.kind("video/avc", true, 1280, 720, 24f), m.kind("video/hevc", true, 1920, 1080, 24f), m.kind("video/avc", true, 1920, 1080, 50f)))
+            assertEquals(other, Step.ALL, m.relief(other).step)
+        assertEquals("a film without a stated speed is one with 24", deep, m.kind("video/avc", true, 1920, 1080, -1f))
+        val end = AppPictureLogic.Relief(Step.HALF); val e = Feed(end); e.window(50); assertTrue(e.window(50)); assertEquals(Step.TOO_MUCH, end.step); m.keep(deep, end)
+        assertEquals("the next film gets its chance", Step.HALF, m.relief(deep).step)
+    }
+
+    @Test
+    fun aStepUpIsTriedOnceAndTakenBackAfterOneBadWindow() {
+        val m = AppPictureLogic.StepMemory(); val k = "x"
+        val first = AppPictureLogic.Relief(); val a = Feed(first); a.window(25); a.window(25); m.keep(k, first)
+        for (i in 1..40) a.window(0)
+        assertEquals("not in the title that was slow", Step.SOME, first.step)
+        val r = m.relief(k); val f = Feed(r)
+        for (i in 1 until AppPictureLogic.CALM) assertFalse(f.window(0))
+        assertTrue(f.window(0)); assertEquals(Step.PLAIN, r.step); m.keep(k, r)
+        assertTrue(f.window(6)); assertEquals(Step.SOME, r.step); m.keep(k, r)
+        for (i in 1..40) f.window(0)
+        assertEquals(Step.SOME, r.step)
+        val later = m.relief(k); val l = Feed(later); for (i in 1..40) l.window(0); assertEquals("once until the app is closed", Step.SOME, later.step)
+    }
+
+    @Test
+    fun aGoodTryStays() {
+        val r = AppPictureLogic.Relief(Step.PLAIN, true); val f = Feed(r)
+        for (i in 1..AppPictureLogic.CALM) f.window(0)
+        assertEquals(Step.ALL, r.step)
+        for (i in 1..AppPictureLogic.CALM) f.window(0)
+        assertFalse("later on one bad window is not enough", f.window(6)); assertEquals(Step.ALL, r.step)
+    }
+
+    @Test
+    fun morePicturesAheadWhereMemoryAllows() {
+        val mb = 1024L * 1024
+        assertEquals(8, AppPictureLogic.ahead(1920, 1080, 200 * mb, false)); assertEquals(4, AppPictureLogic.ahead(1920, 1080, 100 * mb, false))
+        assertEquals("a small picture needs little", 8, AppPictureLogic.ahead(1280, 720, 100 * mb, false))
+        assertEquals(4, AppPictureLogic.ahead(1920, 1080, 2000 * mb, true)); assertEquals("size not known", 4, AppPictureLogic.ahead(-1, -1, 2000 * mb, false))
     }
 
     @Test
