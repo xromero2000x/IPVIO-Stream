@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - T-709 and T-711 go into `main`
+
+- The repository owner ordered the merge after the entry below. No release, version stays 1.5.8. Not device tested yet: B-1014 and B-1015 on the Hitachi 65HAK5751.
+- Next free: T-713, B-1016, TESTING T569, ADR 0014.
+
 ## UPDATE 2026-12-30 - Texts of one language at the start, held arrows (T-709, T-711), branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-709-ready-texts.md`, `docs/tasks/T-711-held-arrows-rows.md`. 5,091 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged.
