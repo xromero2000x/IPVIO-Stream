@@ -23,14 +23,14 @@ import org.robolectric.shadows.ShadowMediaCodec
 import org.robolectric.shadows.ShadowMediaCodecList
 
 /** Channels at /u/p/NUMBER without an ending. [status] != 200 = refusal; [text] = an answer that is no video; else [file] at [speed] times real time after [burst] seconds at once. */
-class LiveServer(val file: File, val status: Int = 200, val text: String? = null, val burst: Double = 3.0, @Volatile var speed: Double = 1.0, val one: Boolean = false, val leave: Long = 0, val small: File? = null, /** [status] and [text] end this long after the first request */ val until: Long = Long.MAX_VALUE) {
+open class LiveServer(val file: File, val status: Int = 200, val text: String? = null, val burst: Double = 3.0, @Volatile var speed: Double = 1.0, val one: Boolean = false, val leave: Long = 0, val small: File? = null, /** [status] and [text] end this long after the first request */ val until: Long = Long.MAX_VALUE) {
     @Volatile var first = 0L
     val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")); val t0 = System.currentTimeMillis()
     val log = java.util.Collections.synchronizedList(ArrayList<String>()); val open = java.util.concurrent.atomic.AtomicInteger(); val guide = java.util.concurrent.atomic.AtomicInteger(); @Volatile var refused = 0; @Volatile var gapUntil = 0L
     fun url(n: Int) = "http://127.0.0.1:${ss.localPort}/u/p/$n"
     init { thread(isDaemon = true) { while (true) { val s = runCatching { ss.accept() }.getOrNull() ?: break; thread(isDaemon = true) { runCatching { serve(s) }; runCatching { s.close() } } } } }
-    private fun head(s: Socket, code: Int, len: Int, type: String) = s.getOutputStream().write("HTTP/1.1 $code X\r\n${if (len >= 0) "Content-Length: $len\r\n" else ""}Content-Type: $type\r\nConnection: close\r\n\r\n".toByteArray())
-    private fun serve(s: Socket) {
+    protected fun head(s: Socket, code: Int, len: Int, type: String) = s.getOutputStream().write("HTTP/1.1 $code X\r\n${if (len >= 0) "Content-Length: $len\r\n" else ""}Content-Type: $type\r\nConnection: close\r\n\r\n".toByteArray())
+    protected open fun serve(s: Socket) {
         val r = s.getInputStream().bufferedReader(); val first = r.readLine() ?: return; while (true) { val l = r.readLine() ?: return; if (l.isEmpty()) break }
         if ("player_api" in first) { guide.incrementAndGet(); head(s, 200, 2, "application/json"); s.getOutputStream().write("{}".toByteArray()); return }   // the guide question, no stream
         val busy = one && open.get() > 0

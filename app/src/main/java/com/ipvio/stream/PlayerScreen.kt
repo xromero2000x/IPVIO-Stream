@@ -267,6 +267,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         built.gate.title(if (own) cur.url else null, address)
         // T-721: loaded ahead on the storage: a file from a server, no list of parts (HLS, DASH), no channel, no catch-up
         val film = !cur.live && cur.archive == null && address.startsWith("http", true) && !HlsLogic.isHls(address) && !DownloadLogic.isDash(address)
+        // T-722: a channel as one stream (MPEG-TS over http); a list of parts and an address of a portal, valid only briefly, as before
+        built.line.channel(LiveLineLogic.address(playUrl, cur.live && cur.archive == null, StalkerLogic.isItem(cur.url)))
         reserveNote()
         built.reserve?.allowed = PlaybackPrefs.filmReserve
         built.reserve?.title(if (film) cur.url else null, address)
@@ -281,6 +283,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val link = remember { longArrayOf(0L, 0L, 0L, 0L) }   // T-669: [2] and [3] = bytes and answers before it
     val refill = remember { LiveRefill() }   // T-667
     val calm = remember { ZapCalm() }   // T-668
+    val gentle = remember { QuietReserve() }   // T-723
+    val joinsSeen = remember { intArrayOf(0) }
     /** Answers in a row since the channel was opened: [0] refused by the provider (T-668), [1] nothing sent (T-669). */
     val answers = remember { intArrayOf(0, 0) }
     val hlsTried = remember { arrayOf("") }   // T-669: address opened anew as an HLS list
@@ -1333,9 +1337,30 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         p.tooSlow((player.bufferedPosition - player.currentPosition).coerceAtLeast(0L))?.let { slowAsked.add(cur.url); slowAsk = it }
     }
 
+    /**
+     * T-723: a channel plays at 97 % until some seconds are ahead ([QuietReserve]). Only where nobody chose a speed and the sound is decoded; not with the rewind
+     * buffer, two pictures, radio, or a list of parts (HLS has its own distance to the live picture). Anything else gets the usual speed back.
+     */
+    fun quietSpeed() {
+        val now = player.playbackParameters.speed
+        val fits = PlaybackPrefs.liveReserve && cur.live && cur.archive == null && speedIdx == 2 && second == null && built.sound.plain && !LiveTimeshift.active &&
+            player.currentManifest == null && player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO) && !PlayerHandover.isPreviewing(player)
+        if (!fits) {
+            // Between two channels the sound is not known yet: the speed stays, so that the next one starts without a change
+            if (QuietReserve.quiet(now) && (!cur.live || !PlaybackPrefs.liveReserve || readyOnce)) player.setPlaybackSpeed(1f)
+            return
+        }
+        if (built.line.joins != joinsSeen[0]) { joinsSeen[0] = built.line.joins; if (joinsSeen[0] > 0) gentle.fault() }
+        if (!player.isPlaying) return
+        val want = gentle.speed(android.os.SystemClock.elapsedRealtime(), aheadMs(), player.isLoading)
+        if (want != now) { player.setPlaybackSpeed(want); Diag.note(QuietReserve.line(want != 1f, aheadMs())) }
+    }
+
     /** T-678: how much is loaded ahead, once a second. Not looked at: a pause, the background, a retry, two pictures, catch-up, radio, files on the device. */
     fun lookAtLine() {
         lookAtReserve()
+        if (cur.live) built.line.ahead(aheadMs())   // T-722
+        quietSpeed()
         val state = player.playbackState
         val waits = state == Player.STATE_BUFFERING
         val watched = PlaybackPrefs.line != LineLogic.FAST && PlaybackPrefs.autoFallback && readyOnce && cur.archive == null && second == null && foreground &&
@@ -1533,7 +1558,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     return
                 }
                 // R-05: the queued copy of T-267 could not open (a panel that frees the old connection late): a live end, not a dead link
-                if (LiveCopyLogic.errorIsLiveEnd(liveNow, player.hasNextMediaItem(), e.errorCode)) {
+                // T-722: not "too many connections", which was asked again every 0.8 s: that has its own pauses (T-668)
+                if (!LiveRecoverLogic.connectionLimit(status) && LiveCopyLogic.errorIsLiveEnd(liveNow, player.hasNextMediaItem(), e.errorCode)) {
                     liveEnds = LiveRecoverLogic.nextEnds(liveEnds, readyBefore, System.currentTimeMillis())
                     if (liveEnds <= LiveRecoverLogic.MAX_ENDS) {
                         Diag.note(LiveCopyLogic.copyErrorNote())
@@ -1651,6 +1677,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 ) {
                     val now = System.currentTimeMillis()
                     stalls = StallLogic.add(stalls, now)
+                    gentle.fault()   // T-723
                     if (StallLogic.tooMany(stalls, now)) {
                         bufSession[1] = 1L
                         // Automatic: enlarge the buffer for the next playback (slow internet)
@@ -1936,6 +1963,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         slowAsk = null   // T-721
         tsSplice.on = cur.live && cur.archive == null
         tsSplice.title = !cur.live && cur.archive == null   // T-664
+        built.sound.on = tsSplice.on; gentle.restart(); joinsSeen[0] = 0   // T-723
+        if (!cur.live && QuietReserve.quiet(player.playbackParameters.speed)) player.setPlaybackSpeed(1f)
         if (!cur.live && cur.archive == null) FilmRate.opened(findActivity(ctx), built.filmRate) { readyOnce }   // T-706
         readyOnce = false; stalls = emptyList()
         stuck = false; stallWatch.fill(0L); jump[0] = 0L; quiet.alive(System.currentTimeMillis())
@@ -2529,7 +2558,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
 
         if ((AppSettings.clockOn || AppSettings.endOverlayOn) && !controls && panel == Panel.NONE) POverlays(posNow, durNow) { SPEEDS[speedIdx] }
-        if (techOn) PTechOverlay(player)
+        if (techOn) PTechOverlay(player) { (aheadMs() - (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)).coerceAtLeast(0L) }
 
         // ---------------------------------------------------------------- Skip & next episode
         val seg0 = activeSeg?.takeIf { segVisible || controls }

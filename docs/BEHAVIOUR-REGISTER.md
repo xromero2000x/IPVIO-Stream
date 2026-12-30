@@ -2488,7 +2488,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `val liveCopy = LiveCopy(player, h)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `fun tooFast(` in `app/src/main/java/com/ipvio/stream/LiveCopyLogic.kt`
 - Test steps (**not device tested**, Fire TV and Android TV): 1. Playlist with plain `.ts` live addresses and "Rewind live TV" off. Open a live channel and keep it for 30 minutes on a provider that ends streams now and then (or restart the provider's proxy, or kill the connection on the router): the picture continues without a blip or a jump to "now"; Diagnostics shows the `Live: continued …` line. 2. Account with one connection: press Up/Down ten times quickly, then leave a channel playing for 10 minutes: no "maximum connections" error and no second connection in the provider panel at any time. 3. Provider restart (connection refused for 10 s): the buffer plays out, then the loading circle, then the picture returns by itself; no error text unless it lasts for long. 4. Up/Down, the channel list, the guide, quality menu, "Back to live", catch-up show, movie, episode: all start as before; the channel name, the clock and the stats overlay stay right after a continue. 5. "Rewind live TV" on: no copy (no `Live: continued` line), the old reconnect as before. 6. HLS channel and a Stalker channel: as before. 7. Home key for 20 s, return: the channel reconnects as before. 8. (R-05, **not device tested**; mock provider of T-236 if possible) End the stream and answer the next open once with HTTP 403: the channel continues after about a second, Diagnostics shows "Live: the queued copy could not open, reconnecting like after an end of the stream", the channel is not marked as a dead link and no other source is tried. Expected (R-05): an I/O error of the queued copy is handled like an end of the stream (reconnect after 0.8 s, counted with the ends in a row), not as a failed channel.
-- Marker: `if (LiveCopyLogic.errorIsLiveEnd(liveNow, player.hasNextMediaItem(), e.errorCode)) {` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `LiveCopyLogic.errorIsLiveEnd(liveNow, player.hasNextMediaItem(), e.errorCode)) {` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Status: not device tested. JVM test `LiveCopyLogicTest` 27/27 run with the bundled Kotlin 2.0.21 compiler and JUnit 4.13.2. `LiveCopy` and its wiring in `PlayerScreen` are not compiled here (no Android SDK; CI builds them): **unverified**. That the copy opens only after the end of the first stream is read in the Media3 1.11.1 sources (`MediaPeriodQueue.shouldLoadNextMediaPeriod`, `ProgressiveMediaPeriod.onLoadCompleted`), not measured on a device.
 
 ### B-277 Calm root: a list change recomposes only the screen that shows the list (T-263)
@@ -2505,7 +2505,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 - Expected: while a live channel from a plain stream address (MPEG-TS, no length) plays, a jump of the stream's timestamps (an encoder restart, a provider switching its source) no longer freezes the picture. A time more than 1.5 s back for video (1 s for audio), or more than 5 s ahead of the newest sample, is moved so that the stream continues right after the newest sample; picture and sound get the same shift and stay in step. Settings > Diagnostics shows `Live TS: timestamps jumped -14.0 s on video, continued`. A stream without such a jump is read exactly as before (only the sample times are looked at, never the bytes). Never for movies, episodes, catch-up shows, files with a known length, HLS and DASH. The state belongs to one connection: the queued copy of B-276 starts clean. Seconds that a provider resends after a reconnect are not dropped (they play again), see TECH-DEBT row 23.
 - Marker: `class TsSpliceExtractor(` in `app/src/main/java/com/ipvio/stream/TsSpliceExtractor.kt`
-- Marker: `fun map(t: Track, rawUs: Long): Long` in `app/src/main/java/com/ipvio/stream/TsSpliceLogic.kt`
+- Marker: `fun map(t: Track, readUs: Long, holesUs: Long = 0L): Long` in `app/src/main/java/com/ipvio/stream/TsSpliceLogic.kt`
 - Marker: `tsSplice.on = cur.live && cur.archive == null` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `TsSpliceExtractor.Factory(AviIndexExtractor.Factory(CuelessMkvExtractor.Factory(files)), tsSplice, dtsInTs)` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Test steps (**not device tested**, Fire TV and Android TV): 1. Plain `.ts` live channels, "Rewind live TV" off. Watch a channel from a provider that switches sources or restarts encoders (a Tuliprox failover group, or a stream that is restarted by hand) for an hour: at a source switch the picture keeps moving with the sound, no still picture while the sound plays; Diagnostics shows a `Live TS: timestamps jumped ...` line per jump. 2. Healthy channels for 30 minutes (SD, HD, an HEVC one, a radio-like stream with audio only, a channel with two audio languages): no `Live TS:` line, picture and lip sync as before, channel zapping as fast as before. 3. Movie, episode and catch-up show (also `.ts` files): start, seek, skip as before; no `Live TS:` line. 4. HLS channel: as before. 5. "Rewind live TV" on, pause for a minute, resume, rewind: no stutter or jump at the pause and resume. 6. Provider ends the stream (B-276): the copy continues without a `Live TS:` line at the join. 7. A recording and its replay: as before.
@@ -3577,7 +3577,7 @@ _Since T-650 only after `adb shell setprop log.tag.StartPerf D` (B-972)._
 - Marker: `fun buildMainPlayer(ctx: Context): BuiltPlayer` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `class BuiltPlayer(` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `NonIdrHlsMediaSourceFactory(` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
-- Marker: `PlayerSync.wrap(SoftAudio.factory(ctx, videoDecoders))` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `PlayerSync.wrap(SoftAudio.factory(ctx, videoDecoders, sound))` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `val built = remember { PlayerHandover.obtain(ctx, req) }` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**): see `docs/tasks/T-342b-timing-and-player-build.md`, "Test steps" (part B).
 - Status: not device tested. Pure move; CI compiles it. Since b3/b4 `buildMainPlayer` also stores the fresh track selection and a settings signature in `BuiltPlayer` and `PlayerScreen` gets its player from `PlayerHandover.obtain` (B-394, B-395); the build itself is unchanged.
@@ -7241,7 +7241,7 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Expected: 3. A connection that ends, or a server that sends nothing for a while, is not seen as long as the reserve lasts. After a visible stop 15, then 30, then 60 s are loaded first, on a line that is too slow twice that. 4. A jump back or ahead inside the reserve goes on at once and needs no connection when picture and sound lie there.
 - Expected: 5. The server sends less than 95 % of the need while the viewer waits: after 12 s, once per title, "This title arrives more slowly than it plays." with "Load ahead" (at most 9 minutes), "Watch now", "Other source" (when there is one) and "Download" (when possible). Never in Simple Mode.
 - Expected: 6. Everything is deleted when the title or the player closes, and in the background. Any trouble with the storage switches the reserve off for this title; the movie plays on. 7. Live TV, catch-up, HLS, DASH and downloaded titles never use it. 8. "Load movies and series ahead" in the player settings switches it off from the next title on; it is on by default.
-- Marker: `ReserveDataSource(net.createDataSource(), reserve)` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `ReserveDataSource(LiveDataSource(net::createDataSource, line)` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
 - Marker: `built.reserve?.title(if (film) cur.url else null, address)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `film = !cur.live && cur.archive == null)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `if (e.errorCode in 3000..3999) built.reserve?.drop()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
@@ -7249,3 +7249,27 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `ToggleRow(RESERVE_ON, RESERVE_HELP` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
 - Test steps (**not device tested**, Hitachi 65HAK5751): 1. The movie that stopped every 20 to 40 seconds: 30 minutes without a stop; the light part of the time bar grows to about 10 minutes. 2. After five minutes unplug the network for one minute: the movie plays on. 3. Jump ahead by 30 s ten times, by 40 minutes, and back: the picture comes each time. 4. An episode to its end: the next one starts. 5. Go to Home for a minute and back. 6. Leave the movie: the free space of the TV is as before. 7. Two evenings of films: no stutter that was not there before. 8. Settings > Diagnostics: a line "Reserve: movie needs ...". 9. Live TV: everything as before.
 - Status: **not device tested**. JVM `FilmReserveTest`, `FilmReserveLogicTest`; `docs/testing/StutterLab.kt.txt`, `docs/testing/ReserveLab.kt.txt`.
+
+### B-1023 A channel gets its next connection behind the picture (T-722)
+
+- Expected: 1. A channel that has shown its picture plays on when the server closes, breaks or goes silent, as long as something is ahead. No loading circle, no seconds twice. When seconds are missing, the picture jumps ahead instead of standing.
+- Expected: 2. Never two connections at a time; the old one is closed first. A refusal is asked again after 0.5, 1, 1, 1.5 s and so on, for at most 12 s; then messages, longer pauses and other sources as before.
+- Expected: 3. Before the first picture, with HLS, portals and catch-up nothing changed. Leaving a silent channel closes its connection at once.
+- Marker: `ReserveDataSource(LiveDataSource(net::createDataSource, line) { tsSplice.holesUs = 0L }, reserve)` in `app/src/main/java/com/ipvio/stream/PlayerBuild.kt`
+- Marker: `built.line.channel(LiveLineLogic.address(` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (!line.started || !join.ts)` in `app/src/main/java/com/ipvio/stream/LiveReader.kt`
+- Marker: `if (!LiveRecoverLogic.connectionLimit(status) &&` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. TF1 for 30 minutes: no circle, sound and picture together. 2. After five minutes take the network cable out for 3 s: no stop. 3. For 20 s: the circle, then the channel comes back by itself. 4. Twenty quick changes of channel: no "too many connections". 5. Settings > Diagnostics: lines "Live: new connection behind the picture".
+- Status: **not device tested**. JVM `TsJoinTest`, `LiveReaderTest`; `docs/testing/AirLab.kt.txt`.
+
+### B-1024 A channel builds a small reserve (T-723)
+
+- Expected: 1. A channel starts as fast as before and plays at 97 % until 6 s are ahead (8 s after a fault), at most 5 minutes; then the usual speed. It slows down again only below 3 s.
+- Expected: 2. The TV does not change its rate for it (no black screen), the voice keeps its pitch, no click at the change.
+- Expected: 3. Not with the rewind buffer, two pictures, HLS, catch-up, a speed the viewer chose, tunneling or undecoded sound. Movies always play at the speed the viewer chose. "Small reserve for Live TV" in the player settings switches it off at once.
+- Marker: `ToggleRow(QUIET_ON, QUIET_HELP` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`
+- Marker: `fun s(v: Float) = if (QuietReserve.quiet(v)) 1f else v` in `app/src/main/java/com/ipvio/stream/PlayerSync.kt`
+- Marker: `if (QuietReserve.quiet(it)) 1f else it` in `app/src/main/java/com/ipvio/stream/FrameRateProbe.kt`
+- Marker: `if (!cur.live && QuietReserve.quiet(player.playbackParameters.speed)) player.setPlaybackSpeed(1f)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. A French channel with the technical info on: the buffer grows to about 6 s within 3 minutes and stays. 2. No black screen, no click, a normal voice; also with music. 3. Then a movie: normal speed. 4. A channel with 5.1 on a receiver: as before. 5. Switch off: the buffer stays at 1 to 3 s.
+- Status: **not device tested**. JVM `QuietReserveTest`; `docs/testing/AirLab.kt.txt`.
