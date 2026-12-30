@@ -3,6 +3,8 @@
 Ordered by the repository owner: think of the worst case for each format, find a solution without a question to the viewer, propose it. **No app code changed, nothing approved.** Read at `bc888aaa`, with T-689 and T-690.
 Follows `player-xiaomi-tv-2026-12-30.md`.
 
+Measured again for ARM the same day: `h264-4k-and-10bit-2026-12-30.md` replaces the estimates for H.264 here.
+
 ## Cause
 
 The app decodes sound itself when the device cannot (FFmpeg), but never the picture: the bundled library holds sound decoders only, and the picture class in it is an empty shell (read in the library). Without a decoder of the device there is only another version or the message.
