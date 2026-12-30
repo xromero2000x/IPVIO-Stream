@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - T-689, T-690, T-692 and T-694 to T-702 go into `main`
+
+- The repository owner ordered the merge after the entries below. No release, version stays 1.5.8. Nothing of it is device tested yet: first the speed test on the Hitachi 65HAK5751 (B-1008), then B-1003 to B-1007.
+- Next free: T-703, B-1009, TESTING T562, ADR 0014.
+
 ## UPDATE 2026-12-30 - The decoder of the app on a weak TV, speed test (T-698 to T-702), branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-698-smooth-on-weak-tv.md`. 5,059 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-689, T-690 and T-692 to T-697.
