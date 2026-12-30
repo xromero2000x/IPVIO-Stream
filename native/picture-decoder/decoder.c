@@ -193,14 +193,18 @@ static int decodeSound(Decoder *d, uint8_t *data, int size) {
 
 /* ---- screen ---- */
 
+/*
+ * n = half a line of an interlaced picture, else 0: two lines are mixed, so moving edges have no comb.
+ * The three places are worked out here and not in the fragment shader: older GPUs (Mali-400 and Mali-450) calculate there with 16 bit, which moves
+ * places in a Full HD picture by up to half a column and makes it softer. A place that goes to the texture as it is keeps its full precision (T-708).
+ */
 static const char *VERTEX =
-    "attribute vec2 p; varying vec2 t;"
-    "void main() { gl_Position = vec4(p, 0.0, 1.0); t = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); }";
-/* n = half a line of an interlaced picture, else 0: two lines are mixed, so moving edges have no comb */
+    "attribute vec2 p; uniform vec2 n; varying vec2 t, above, below;"
+    "void main() { gl_Position = vec4(p, 0.0, 1.0); t = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); above = t - n; below = t + n; }";
 #define FRAGMENT_HEAD \
     "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n" \
-    "varying vec2 t; uniform sampler2D y, u, v; uniform mat3 m; uniform vec3 o; uniform vec2 n; uniform float w;" \
-    "vec3 color() { return m * (vec3((texture2D(y, t - n).r + texture2D(y, t + n).r) * 0.5, texture2D(u, t).r, texture2D(v, t).r) - o); }"
+    "varying vec2 t, above, below; uniform sampler2D y, u, v; uniform mat3 m; uniform vec3 o; uniform float w;" \
+    "vec3 color() { return m * (vec3((texture2D(y, above).r + texture2D(y, below).r) * 0.5, texture2D(u, t).r, texture2D(v, t).r) - o); }"
 static const char *FRAGMENT = FRAGMENT_HEAD "void main() { gl_FragColor = vec4(color(), 1.0); }";
 /* HDR on a normal screen: PQ (w = 1) or HLG (w = 0) to light, 1.0 = 203 nits, the brightest part pressed together, BT.2020 to BT.709 */
 static const char *FRAGMENT_HDR = FRAGMENT_HEAD

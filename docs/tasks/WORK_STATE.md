@@ -1,3 +1,9 @@
+## UPDATE 2026-12-30 - Sharp picture from the app decoder on older GPUs (T-708), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-708-sharp-picture-old-gpu.md`. 5,088 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-703.
+- Next step: the owner tests B-1012 and B-1013 (Xiaomi Mi Box S first generation, Hitachi 65HAK5751), then decides about `main`. Not approved: T-707.
+- Next free: T-709, B-1014, TESTING T567, ADR 0014.
+
 ## UPDATE 2026-12-30 - A download never fills the storage (T-703), branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-703-download-free-space.md`. 5,085 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged.

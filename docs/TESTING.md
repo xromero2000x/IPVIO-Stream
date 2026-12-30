@@ -562,4 +562,5 @@ Unit tests cannot cover these. Each needs a test step for the maintainer after a
 | T563 | TVs with 2 GB and slow cores (T-705): `SlowCpuLogicTest`, `DevicePerfLogicTest`. Device steps: B-1010 | exists; run with Gradle; not device tested |
 | T564 | Movies at the rate of the film (T-706): `FilmRateLogicTest`; by hand `FilmRateLab*` in `docs/testing/FilmLab.kt.txt`. Device steps: B-1011 | exists; run with Gradle; not device tested |
 | T565 | Free space before and during a download (T-703): `DownloadSpaceLogicTest`; the real engine and the windows by hand `docs/testing/DownloadLab.kt.txt`. Device steps: B-1012 | exists; run with Gradle; not device tested |
+| T566 | Places in the picture of the app decoder on older GPUs (T-708): `PictureShaderTest` (source and both libraries). Device steps: B-1013 | exists; run with Gradle; not device tested |
 | T548 | Standing picture with sound (T-677): `FrozenPictureLogicTest` (detection, no false alarm, steps, count, decoder choice), `NoPictureLogicTest`; by hand the `Freeze*` tests of `docs/testing/LiveLab.kt.txt` and `PictureLab.kt.txt`. Device steps: B-994 | exists; run with Gradle; not device tested |

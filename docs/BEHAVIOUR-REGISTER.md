@@ -7141,3 +7141,11 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `fun ask(variant: String?) = DownloadAsk.open(` in `app/src/main/java/com/ipvio/stream/DownloadUi.kt`
 - Test steps (**not device tested**, Hitachi 65HAK5751): 1. Open a movie, "Download": after a moment the window names the size and what stays free. Back or "Cancel": nothing starts. 2. "Download" in the window: it starts, the button shows the percentage. 3. Start a second movie while the first one loads: the window counts the first one. 4. A movie larger than the free space: refused, only "Close". 5. A season: the size is estimated. 6. With a provider that does not name the size and little storage: the download ends by itself, the page Downloads shows the reason, the space is free again. 7. The first movie still plays without a network.
 - Status: **not device tested**. JVM `DownloadSpaceLogicTest`; the real download engine by hand `docs/testing/DownloadLab.kt.txt`.
+
+### B-1013 The picture of the app decoder is sharp on older GPUs (T-708)
+
+- Expected: a movie decoded by the app shows the same fine detail on a device with a Mali-400 or Mali-450 as on others. The places in the picture are worked out in the vertex shader, never in the fragment shader.
+- Marker: `above = t - n; below = t + n;` in `native/picture-decoder/decoder.c`
+- Marker: `texture2D(y, above).r + texture2D(y, below).r` in `native/picture-decoder/decoder.c`
+- Test steps (**not device tested**, Xiaomi Mi Box S first generation): 1. Play a Full HD movie that the app decodes (H.264 with 10 bit; "Diagnostics" names the decoder). Credits and hair are as sharp on the right side as on the left. 2. An old XviD movie: colors and picture as before. 3. The same on the Hitachi 65HAK5751: nothing changed.
+- Status: **not device tested**. JVM `PictureShaderTest`.

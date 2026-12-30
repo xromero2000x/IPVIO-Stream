@@ -112,6 +112,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-680, T-682 | page about playback problems | several presses are one jump, OK jumps at once; the title pauses when another app or the voice assistant needs the sound |
 | T-677 | page about playback problems | Picture freezes, sound goes on: the app opens the stream anew by itself; the new message and what to do |
 | T-669 | page about playback problems | New message "This channel is not sending anything at the moment": event channels, the app looks again for about 4 minutes |
+| T-708 | none | Nothing to operate |
 | T-667 | none | Nothing to operate |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.
