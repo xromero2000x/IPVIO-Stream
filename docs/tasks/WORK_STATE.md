@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - Movie stops traced to the learned pause of T-648 (no app code changed)
+
+- `docs/audit/movie-stops-2026-12-30.md` (last part), `docs/testing/GateLab.kt.txt`. Hidden since T-721, which is in `main`. A small follow-up (T-724) waits for the owner's approval.
+- Next free: T-725, B-1025, TESTING T578, ADR 0016.
+
 ## UPDATE 2026-12-30 - T-722 and T-723: a channel does not stop when its server does (goes into main)
 
 - `docs/tasks/T-722-hidden-reconnect.md`, `docs/tasks/T-723-quiet-reserve.md`, ADR 0015, B-1023, B-1024. Approved by the repository owner ("code both").

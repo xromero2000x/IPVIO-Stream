@@ -87,3 +87,16 @@ Approved by the repository owner on 30 Dec 2026. The whole way of a movie and an
 **Real player screen** (`docs/testing/ReserveLab.kt.txt`, Robolectric): a server that sends nothing for 25 s is not seen; five jumps ahead and one back; ten minutes of standby; the question on a slow server with both answers.
 
 **Not checked:** a TV. How fast the storage of the Hitachi is, and how it lasts, is unverified.
+
+## Correction: the learned pause of T-648 made the stops (30 Dec 2026, after a question of the owner)
+
+The owner saw the buffer rise to 20 s and fall to about 1 s, which did not happen before. MS-02 above called the learned pause only "possible" and the first table did not test it alone. Measured now with `docs/testing/GateLab.kt.txt` (TV with little memory, a provider that once refused a connection and took it back after 12 s, 75 s each):
+
+| Server | before T-648 | T-648 to T-720 (28 to 30 Dec) | T-721 and later |
+|---|---|---|---|
+| closes a connection nobody reads from for 5 s | no stop, 10 to 24 s ahead | **stops at 29 s and 59 s, 24 s ahead falling to 0** | no stop, up to 127 s ahead |
+| ends every connection after 15 s | no stop, 10 to 23 s ahead | no stop, but down to 3 s ahead | no stop, 10 to 34 s ahead |
+
+Cause: after one refusal the app waited the learned time (here 12 s) before **every** further connection, also when nothing would have been refused; the memory holds less. It is a fault of this fork (T-648, 28 Dec). T-721 hides it: the reserve is larger, the loading does not rest, the pause is halved after each accepted connection. **Unverified:** that the provider of the owner behaves like this, and which build was on the TV.
+
+Open, waits for the owner: no learned pause at all when a connection ends by itself while a movie plays; it is then asked for at once, and waited for only after a refusal.
