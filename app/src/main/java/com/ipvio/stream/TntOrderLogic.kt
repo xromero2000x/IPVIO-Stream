@@ -84,10 +84,14 @@ object TntOrderLogic {
     /** Remark of the provider behind the name, as in "CANAL+ SPORT {BK}". */
     private val REMARK = Regex("""\{[^}]*\}""")
 
-    private fun nameOf(title: String): String {
-        val t = if (title.indexOf('{') < 0) title else REMARK.replace(title, " ")
-        return LiveBundleLogic.baseName(MARK.find(t)?.let { t.substring(it.range.last + 1) } ?: t)
+    /** [title] without the country mark. "LCI \u25C9 HD" keeps its name: three letters that are a channel are no country. */
+    internal fun unmark(title: String): String {
+        val m = MARK.find(title) ?: return title
+        return if (m.value.filter { it.isLetter() }.lowercase() in NUMBER) title else title.substring(m.range.last + 1)
     }
+
+    internal fun nameOf(title: String): String =
+        LiveBundleLogic.baseName(unmark(if (title.indexOf('{') < 0) title else REMARK.replace(title, " ")))
 
     /** Place that the name alone decides, or null. */
     private fun named(name: String, title: String): Int? {
@@ -146,6 +150,13 @@ object TntOrderLogic {
      * version in "France HEVC" does not pull a documentary channel out of its theme.
      */
     fun <T> sort(list: List<T>, lang: (T) -> String, title: (T) -> String, group: (T) -> String): List<T> {
+        val at = places(list, lang, title, group)
+        if ((1 until at.size).none { at[it] < at[it - 1] }) return list
+        return list.indices.sortedBy { at[it] }.map { list[it] }
+    }
+
+    /** The place of every channel of [list]. */
+    internal fun <T> places(list: List<T>, lang: (T) -> String, title: (T) -> String, group: (T) -> String): IntArray {
         val groups = HashMap<String, Int?>()
         val names = arrayOfNulls<String>(list.size)
         val best = HashMap<String, Int>()   // name -> strength * STEP + place, the lowest counts
@@ -163,9 +174,7 @@ object TntOrderLogic {
             val v = own ?: cat?.let { STEP + it } ?: (2 * STEP + guess(name, g))
             if (known == null || v < known) best[name] = v
         }
-        val at = IntArray(list.size) { i -> names[i]?.let { best.getValue(it) % STEP } ?: REST }
-        if ((1 until at.size).none { at[it] < at[it - 1] }) return list
-        return list.indices.sortedBy { at[it] }.map { list[it] }
+        return IntArray(list.size) { i -> names[i]?.let { best.getValue(it) % STEP } ?: REST }
     }
 
     private const val STEP = 100_000
@@ -173,16 +182,24 @@ object TntOrderLogic {
     fun active(pref: List<String>): Boolean = "fr" in pref
 }
 
-/** T-717: the sorted lists of the last screens, by list object. */
+/** T-717: the sorted lists of the last screens, by list object; T-719: with their channel numbers. */
 internal object TntOrder {
-    private val cache = LastResults<List<Item>>(max = 3)
+    private val cache = LastResults<ChannelNumberLogic.Result<Item>>(max = 3)
 
-    private fun on(list: List<Item>) = list.size > 1 && TntOrderLogic.active(LangVersions.pref())
+    /** French is one of the viewer's languages: Live TV works like a set-top box (T-719). */
+    fun active(): Boolean = TntOrderLogic.active(LangVersions.pref())
 
-    fun get(list: List<Item>): List<Item> = if (!on(list)) list else cache.get(list) { TntOrderLogic.sort(list, { it.lang }, { it.title }, { it.group }) }
+    private fun on(list: List<Item>) = list.size > 1 && active()
+
+    private fun result(list: List<Item>) = cache.get(list) { ChannelNumberLogic.assign(list, { it.lang }, { it.title }, { it.group }) }
+
+    fun get(list: List<Item>): List<Item> = if (!on(list)) list else result(list).list
 
     /** The result when it is known (or nothing is to be sorted), else null: safe while composing. */
-    fun peek(list: List<Item>): List<Item>? = if (!on(list)) list else cache.peek(list)
+    fun peek(list: List<Item>): List<Item>? = if (!on(list)) list else cache.peek(list)?.list
+
+    /** T-719: the channel numbers of [list], or null when there are none. Off the main thread. */
+    fun numbers(list: List<Item>): ChannelNumberLogic.Numbers<Item>? = if (!on(list)) null else result(list).numbers
 
     fun clear() = cache.clear()
 }

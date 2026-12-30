@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Live TV in French works like a set-top box: it opens on the numbered channel list with the cursor on the channel watched last. 1 is TF1, 30 Canal+, 51 beIN 1, 81 DAZN 1; the number is the same in the categories, the player and the TV guide, and typing it on the remote opens the channel. Channel names are shown without country mark and signs. "Start" and "Multi view" stand at the end of the column (T-719). Not device tested.
 - Live TV in French: in "All channels" Canal+ is followed by beIN, Ligue 1+, RMC Sport, Eurosport and DAZN, then the other channels by theme. Channels that only carry events, round-the-clock channels and channels of other languages come last. beIN MAX channels no longer appear twice (T-718). Not device tested.
 - Live TV in French: "All channels" starts with the national channels by their number (TF1, France 2, France 3 ...), then Canal+, then all others. The channel list in the player and the TV guide show the same order (T-717). Not device tested.
 - New releases first: when the playlist has a category for new releases, Home shows it in the rows "New releases · Movies" and "New releases · Series" above "Recently added", and the banner takes its titles from it (T-716). Not device tested.

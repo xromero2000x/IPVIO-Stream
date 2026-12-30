@@ -239,4 +239,12 @@ class GroupIndexLogicTest {
         assertFalse("Adult" in l.names)
         assertTrue("Adult" in l.moveKeys)
     }
+
+    /** T-719: like a set-top box. The same rows as before, in another order. */
+    @Test fun numberedOrderStartsWithAllChannelsAndKeepsEveryRow() {
+        fun names(numbered: Boolean) = LiveCatLayoutLogic.build(genres.keys, true, listOf("Kids"), listOf("Adult"), groupsAll, groupsAll.keys, listOf("L:1"), true, true, providerSort, true, numbered).names
+        assertEquals(listOf("PL", "ALL", FAV_CAT, "GUIDE", "SEARCH", "REC", "L:1"), names(true).take(7))
+        assertEquals(listOf("HOME", "MULTI", "NEW", "HIDDEN"), names(true).takeLast(4))
+        assertEquals(names(false).sorted(), names(true).sorted())
+    }
 }

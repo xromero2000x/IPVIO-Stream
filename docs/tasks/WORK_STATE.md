@@ -1,3 +1,9 @@
+## UPDATE 2026-12-30 - Live TV like a set-top box: numbered channels (T-719), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-719-numbered-live-tv.md`, approved by the repository owner (proposal A). 5,123 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; entry, categories and digits seen in Robolectric pictures. Not device tested. Not merged.
+- Waiting for a decision: smaller app (no x86 libraries, compressed native libraries, lossless pictures).
+- Next free: T-720, B-1021, TESTING T574, ADR 0014.
+
 ## UPDATE 2026-12-30 - Audit part 2 and T-713 to T-718 go into main
 
 - Ordered by the repository owner. Merged through `dev`. No release: version unchanged. "Not merged" in the entries below is out of date. Not device tested.

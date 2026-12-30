@@ -312,6 +312,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
     val curItem = remember(cur.itemId, liveAll, zapSrc) { liveAll.firstOrNull { it.id == cur.itemId } ?: zapSrc.firstOrNull { it.id == cur.itemId } }
     val curIdx = remember(cur.itemId, zapSrc) { LiveVersionLogic.rowOf(zapSrc, cur.itemId, if (cur.live && General.bundleLive) curItem else null) }   // T-665: also the row of another version
+    val shownNumber = if (ChannelNumbers.now != null) channelNumber(curItem) else if (curIdx >= 0) curIdx + 1 else 0   // T-719
     val groupNow by rememberUpdatedState(curItem?.group)   // T-669: the player listener below was set up with the first channel
     val step = AppSettings.seekStep * 1000L
     val firstFocus = if (cur.live) liveFirst else playBtn
@@ -413,7 +414,12 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     fun commitDigits() {
         val n = digitBuf.toIntOrNull() ?: 0
         digitBuf = ""
-        if (n in 1..zapSrc.size) switchTo(zapSrc[n - 1], zapSrc)
+        // T-719: with channel numbers a number is always the same channel, whatever list is open
+        if (n > 0 && ChannelNumbers.now != null) scope.launch {
+            val hit = ChannelNumbers.find(ctx, n, zapSrc)
+            if (hit != null) switchTo(hit.first, hit.second) else flash = Flash(null, "Kein Kanal mit dieser Nummer")
+        }
+        else if (n in 1..zapSrc.size) switchTo(zapSrc[n - 1], zapSrc)
         else if (n > 0) flash = Flash(null, "Kein Kanal mit dieser Nummer")
     }
 
@@ -2430,7 +2436,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
 
         // Short channel banner when switching
         if (banner && cur.live && !Boomer.enabled && !controls && !showChannels && !showGuide) {
-            LiveBanner(curItem, cur.title, if (curIdx >= 0) curIdx + 1 else 0, epg, Modifier.align(Alignment.BottomStart))
+            LiveBanner(curItem, channelName(curItem, cur.title), shownNumber, epg, Modifier.align(Alignment.BottomStart))
         }
         // The two messages without a retry never reach the error handler, so they end the simple player as well
         if (Boomer.enabled) BoomerPlayerOverlay(
@@ -2508,7 +2514,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     Box(
                         Modifier.align(Alignment.TopStart).fillMaxWidth().playerHead(LIVE_FADE)
                             .padding(start = PT.MarginX, top = PT.MarginY, end = 220.dp, bottom = LIVE_FADE)
-                    ) { LiveInfoBlock(curItem, cur.title, if (curIdx >= 0) curIdx + 1 else 0, epg) }
+                    ) { LiveInfoBlock(curItem, channelName(curItem, cur.title, dropQuality = false), shownNumber, epg) }
                 }
 
                 // Badges top right
@@ -2798,6 +2804,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         // T-375: the TV guide uses the same list (it listed every playlist)
         val overlaySrc = remember(AreaSource.version, PlaylistMode.version, PlaylistStore.sourceNames) { AreaSource.sources(ctx, SectionSourceLogic.SECTION_LIVE) }
         val overlayLive = remember(liveAll, overlaySrc) { PlayerOverlayLists.get(liveAll, overlaySrc) }
+        if (cur.live) LaunchedEffect(IdentityKey(overlayLive)) { ChannelNumbers.use(overlayLive) }   // T-719
         // T-525: the guide's categories, ready before it opens; only once the channel plays and nothing is pressed
         if (cur.live) GuideCatsPrewarm(overlayLive.ifEmpty { liveAll.ifEmpty { zapSrc } }, channel = cur.url, plays = !buffering)
         if (showChannels) {
