@@ -1,4 +1,4 @@
-3411
+3416
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦La app pide a TMDB con tu clave las listas de títulos y, para cada título adecuado, la clasificación por edad: como máximo {#0} solicitudes al principio, después para títulos nuevos y para actualizar. Para la clasificación se envían los números TMDB de esos títulos, nada más de tu lista. La carga se ejecuta en segundo plano y se pausa durante la reproducción.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦Un búfer mayor carga más película por adelantado y evita los tirones con una conexión débil; a cambio el inicio tarda algo más y se usa más memoria. “Automático” empieza con normalidad y amplía el búfer por sí solo si hay tirones repetidos (actualmente nivel {#0}). Se aplica desde el siguiente título que inicies.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Tu biblioteca tiene {#0} películas y series; el límite para los géneros automáticos es {#1}. En Ajustes > Listas > «Idiomas del contenido», oculta los idiomas que no necesites. Después, los géneros se detectan en segundo plano.
@@ -947,6 +947,7 @@ Dieser Stil ist eingestellt.¦Este estilo está activo.
 Dieser Stream enthält keine Untertitel.¦Esta transmisión no tiene subtítulos.
 Dieser Stream lässt sich nicht herunterladen.¦Esta transmisión no se puede descargar.
 Dieser Titel ist beim Anbieter nicht mehr vorhanden.¦Este título ya no existe en el proveedor.
+Dieser Titel kommt langsamer an, als er läuft.¦Este título llega más despacio de lo que se reproduce.
 Dieser Titel verweigert den Zugriff (403). Oft ist er nur in einigen Ländern oder nur auf der Website des Anbieters verfügbar.¦Este título rechaza el acceso (403). A menudo solo está disponible en algunos países o solo en el sitio web del proveedor.
 Dieses Bild hat 10 Bit; dieses Gerät unterstützt das laut eigenen Angaben nicht. Es kann schwarz bleiben oder falsche Farben haben.¦Esta imagen es de 10 bits y el dispositivo indica que no los admite. Puede quedarse en negro o mostrar colores incorrectos.
 Dieses Design ist eingestellt.¦Este diseño está activo.
@@ -1156,6 +1157,7 @@ Es läuft nichts.¦No se está reproduciendo nada.
 Es werden höchstens so viele Einträge gespeichert:¦Se guardan como máximo estas entradas:
 Es werden nicht alle Treffer angezeigt. Grenze die Suche genauer ein – „Alle Treffer“ gilt trotzdem für alle.¦No se muestran todos los resultados. Acota la búsqueda: «Todos los resultados» se aplica igualmente a todos.
 Español¦Español
+Etwa %1 Min. vorladen, dann läuft er mit möglichst wenig Unterbrechung.¦Carga previa de unos %1 min; después se reproduce con las mínimas interrupciones.
 Europa¦Europa
 Ex-YU / Balkan¦Ex-YU / Balkan
 Exportdatei wählen: Letterboxd ZIP oder CSV, MyAnimeList XML. Titel, die in deiner Playlist vorkommen, kommen in Merkliste bzw. Verlauf.¦Elige el archivo de exportación: Letterboxd ZIP o CSV, MyAnimeList XML. Los títulos de tu lista van a la lista para ver o al historial.
@@ -1230,6 +1232,7 @@ Filme und Serien auswählen¦Elegir películas y series
 Filme und Serien auswählen …¦Elegir películas y series …
 Filme und Serien direkt zu den Kategorien¦Películas y series directamente a las categorías
 Filme und Serien dort fortsetzen, wo es aufgehört hat¦Seguir películas y series donde se quedaron
+Filme und Serien vorladen¦Cargar antes películas y series
 Filme und Serien zeigen¦Mostrar películas y series
 Filme und Serien: Kategorien mit Hoch/Runter verschieben, das Menü bleibt offen, neu „Ans Ende verschieben“¦Películas y series: mover categorías con Arriba/Abajo, el menú se queda abierto, nuevo «Mover al final»
 Filme und Serien: auf Wunsch direkt zu den Kategorien (Einstellungen > Allgemein)¦Películas y series: si quieres, directamente a las categorías (Ajustes > General)
@@ -1857,6 +1860,7 @@ Logos und Namen¦Logos y nombres
 Los geht's¦Empezar
 Lustig¦Divertido
 Lädt¦Cargando
+Lädt bis zu 10 Minuten im Voraus auf den Speicher des Geräts (höchstens 600 MB). So läuft der Film weiter, wenn die Verbindung kurz schwach ist. Beim Verlassen wird alles gelöscht.¦Carga hasta 10 minutos por adelantado en el almacenamiento del dispositivo (600 MB como máximo). Así la película sigue cuando la conexión falla un momento. Al salir se borra todo.
 Lädt …¦Cargando …
 Länder¦Países
 Länder werden ergänzt¦Añadiendo países
@@ -2987,6 +2991,7 @@ Vorherige Folge¦Episodio anterior
 Vorherige Sendung¦Programa anterior
 Vorheriger Sender¦Canal anterior
 Voriger Sender¦Canal anterior
+Vorladen¦Cargar antes
 Vorschau¦Vista previa
 Vorschau beim Markieren¦Vista previa al enfocar
 Vorschau im TV-Guide¦Vista previa en la guía de TV

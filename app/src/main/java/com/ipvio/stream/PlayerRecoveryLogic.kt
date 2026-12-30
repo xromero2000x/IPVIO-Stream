@@ -9,7 +9,7 @@ object PlayerRecoveryLogic {
     enum class Stall { WAIT, RECONNECT, GIVE_UP }
 
     /** Buttons of the message box, in their order. */
-    enum class Choice { RETRY, SOURCE, PREVIOUS_CHANNEL, EXTERNAL, SOUND_ONLY, WITHOUT_SOUND, BACK }
+    enum class Choice { RETRY, SOURCE, PREVIOUS_CHANNEL, EXTERNAL, SOUND_ONLY, WITHOUT_SOUND, BACK, /** T-721 */ AHEAD, NOW, DOWNLOAD }
 
     /**
      * Next step for a picture that buffers since [stalledMs] after [tries] reconnects of at most [maxTries]. Live reconnects
@@ -43,6 +43,14 @@ object PlayerRecoveryLogic {
         add(Choice.EXTERNAL)
         add(Choice.SOUND_ONLY)
         add(Choice.BACK)
+    }
+
+    /** T-721: the server sends a film slower than it plays. */
+    fun slowChoices(sources: Int, download: Boolean): List<Choice> = buildList {
+        add(Choice.AHEAD)
+        add(Choice.NOW)
+        if (sources > 1) add(Choice.SOURCE)
+        if (download) add(Choice.DOWNLOAD)
     }
 
     /** T-664: a title without sound that has other sources. */

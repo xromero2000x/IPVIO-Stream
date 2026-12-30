@@ -48,9 +48,10 @@ internal fun PlayerLoading(modifier: Modifier = Modifier, visible: () -> Boolean
 @Composable
 internal fun PlayerMessage(
     text: String, modifier: Modifier = Modifier, icon: AIcon? = AIcon.Warning, detail: String = "", big: Boolean = false,
-    action: (@Composable () -> Unit)? = null, side: (@Composable () -> Unit)? = null
+    action: (@Composable () -> Unit)? = null, side: (@Composable () -> Unit)? = null,
+    /** T-721: room for four buttons side by side. */ wide: Boolean = side != null
 ) = Row(
-    modifier.widthIn(max = if (side != null) 900.dp else 760.dp).playerSurface().padding(horizontal = if (big) 24.dp else 16.dp, vertical = if (big) 18.dp else 11.dp),
+    modifier.widthIn(max = if (wide) 900.dp else 760.dp).playerSurface().padding(horizontal = if (big) 24.dp else 16.dp, vertical = if (big) 18.dp else 11.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (big) 16.dp else 12.dp)
 ) {
     if (icon != null) AppIcon(icon, if (icon == AIcon.Warning) DS.Warning else Accent2, size = if (big) 28.dp else 20.dp)
@@ -61,6 +62,13 @@ internal fun PlayerMessage(
     }
     side?.invoke()
 }
+
+/** T-721: the server sends the film slower than it plays; [minutes] of loading ahead would help. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun SlowServerMessage(minutes: Int, modifier: Modifier = Modifier, buttons: @Composable () -> Unit) = PlayerMessage(
+    SLOW_SERVER, modifier, detail = Lang.tr(SLOW_HELPS).replace("%1", minutes.toString()), big = true, wide = true,
+    action = { androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() } })
 
 /** T-489: the ways out in the message box of a title that is stuck for good; [focus] sits on the first one. */
 @Composable
@@ -74,6 +82,9 @@ internal fun RecoveryButtons(choices: List<PlayerRecoveryLogic.Choice>, focus: F
             PlayerRecoveryLogic.Choice.SOUND_ONLY -> SOUND_ONLY
             PlayerRecoveryLogic.Choice.WITHOUT_SOUND -> WITHOUT_SOUND
             PlayerRecoveryLogic.Choice.BACK -> "Zurück"
+            PlayerRecoveryLogic.Choice.AHEAD -> SLOW_AHEAD
+            PlayerRecoveryLogic.Choice.NOW -> SLOW_NOW
+            PlayerRecoveryLogic.Choice.DOWNLOAD -> SLOW_DOWNLOAD
         }
         PillButton(label, (if (i == 0) Modifier.focusRequester(focus) else Modifier).onFocusChanged { if (it.isFocused) onFocus(i) }) { onChoose(c) }
     }

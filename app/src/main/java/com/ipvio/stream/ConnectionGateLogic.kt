@@ -12,6 +12,8 @@ object ConnectionGateLogic {
     val WAITS_MS = listOf(3_000L, 5_000L, 8_000L, 12_000L, 30_000L)
     /** The learned pause before a further connection is never longer. */
     const val MAX_GAP_MS = 30_000L
+    /** T-721: a learned pause from here on is not shortened again. */
+    const val LONG_GAP_MS = 20_000L
     /** A connection that lasted this long was a real one: the attempts count from the start again. */
     const val STABLE_MS = 5_000L
 
@@ -37,6 +39,8 @@ class ConnectionGate {
     private var closedAt = 0L
     private var gap = 0L
     private var sleepUntil = 0L
+    /** T-721: the learned pause was waited before this connection. */
+    private var paused = false
 
     /** All pauses are used up: the title ends with the message about the connections of the provider. */
     @get:Synchronized
@@ -67,6 +71,7 @@ class ConnectionGate {
     fun pauseMs(now: Long): Long {
         val w = (maxOf(notBefore, if (gap > 0L && closedAt > 0L) closedAt + gap else 0L) - now).coerceAtLeast(0L)
         sleepUntil = if (w > 0L) now + w else 0L
+        if (w > 0L && !refused) paused = true
         return w
     }
 
@@ -78,7 +83,7 @@ class ConnectionGate {
     fun retry(status: Int, now: Long): Boolean {
         if (!ConnectionGateLogic.limitStatus(status) || !answered) return false
         if (round >= ConnectionGateLogic.WAITS_MS.size) { exhausted = true; return false }
-        refused = true
+        refused = true; paused = false
         notBefore = now + ConnectionGateLogic.WAITS_MS[round++]
         return true
     }
@@ -87,7 +92,13 @@ class ConnectionGate {
     @Synchronized
     fun opened(now: Long): Long {
         answered = true; openedAt = now
-        if (!refused) return 0L
+        // T-721: it was accepted at once, so the next one waits half as long; the provider may have had another reason. A pause near the limit stays:
+        // there every refused request may start the time of the provider anew
+        if (!refused) {
+            if (paused && gap < ConnectionGateLogic.LONG_GAP_MS) gap = (gap / 2).let { if (it < 1_000L) 0L else it }
+            paused = false
+            return 0L
+        }
         refused = false; notBefore = 0L
         if (closedAt > 0L) gap = maxOf(gap, minOf(now - closedAt, ConnectionGateLogic.MAX_GAP_MS))
         return gap
