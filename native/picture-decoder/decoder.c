@@ -1,6 +1,6 @@
 /*
  * T-692: the decoder inside the app for pictures (and the sound that belongs to them) that a TV often cannot decode: XviD/DivX, DivX 3, WMV and H.264 with
- * 10 bit; WMA. FFmpeg decodes, OpenGL ES puts the picture on the screen. Called by AppCodec.kt, built by build.sh. GPL-3.0 like the app.
+ * 10 bit; WMA. T-696: also HEVC, VP9, MPEG-2 and H.264, for a TV without a decoder or with one that fails. FFmpeg decodes, OpenGL ES puts the picture on the screen. Called by AppCodec.kt, built by build.sh. GPL-3.0 like the app.
  *
  * OpenGL and not a locked window: closing the EGL surface gives the screen back to the next decoder through public calls only, and the TV's graphics chip
  * does the colours and the scaling.
@@ -29,7 +29,8 @@ enum { OK = 0, NOTHING = 1, BAD_DATA = -1, FAILED = -2 };
 
 static const enum AVCodecID CODECS[] = {
     AV_CODEC_ID_MPEG4, AV_CODEC_ID_MSMPEG4V1, AV_CODEC_ID_MSMPEG4V2, AV_CODEC_ID_MSMPEG4V3, AV_CODEC_ID_WMV1, AV_CODEC_ID_WMV2, AV_CODEC_ID_WMV3,
-    AV_CODEC_ID_VC1, AV_CODEC_ID_H264, AV_CODEC_ID_WMAV1, AV_CODEC_ID_WMAV2, AV_CODEC_ID_WMAPRO };
+    AV_CODEC_ID_VC1, AV_CODEC_ID_H264, AV_CODEC_ID_WMAV1, AV_CODEC_ID_WMAV2, AV_CODEC_ID_WMAPRO,
+    AV_CODEC_ID_HEVC, AV_CODEC_ID_VP9, AV_CODEC_ID_MPEG2VIDEO };
 
 typedef struct Decoder {
     AVCodecContext *av;
@@ -47,7 +48,8 @@ typedef struct Decoder {
     jobject target;                /* the Surface the EGL surface belongs to */
     GLuint program, texture[3];
     int width[3], height[3];
-    GLint matrix, offset;
+    int hdr;                       /* the program is the one for HDR */
+    GLint matrix, offset, line, wave;
     uint8_t *plane;
     size_t planeRoom;
 } Decoder;
@@ -173,10 +175,23 @@ static int decodeSound(Decoder *d, uint8_t *data, int size) {
 static const char *VERTEX =
     "attribute vec2 p; varying vec2 t;"
     "void main() { gl_Position = vec4(p, 0.0, 1.0); t = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); }";
-static const char *FRAGMENT =
-    "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
-    "varying vec2 t; uniform sampler2D y, u, v; uniform mat3 m; uniform vec3 o;"
-    "void main() { gl_FragColor = vec4(m * (vec3(texture2D(y, t).r, texture2D(u, t).r, texture2D(v, t).r) - o), 1.0); }";
+/* n = half a line of an interlaced picture, else 0: two lines are mixed, so moving edges have no comb */
+#define FRAGMENT_HEAD \
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n" \
+    "varying vec2 t; uniform sampler2D y, u, v; uniform mat3 m; uniform vec3 o; uniform vec2 n; uniform float w;" \
+    "vec3 color() { return m * (vec3((texture2D(y, t - n).r + texture2D(y, t + n).r) * 0.5, texture2D(u, t).r, texture2D(v, t).r) - o); }"
+static const char *FRAGMENT = FRAGMENT_HEAD "void main() { gl_FragColor = vec4(color(), 1.0); }";
+/* HDR on a normal screen: PQ (w = 1) or HLG (w = 0) to light, 1.0 = 203 nits, the brightest part pressed together, BT.2020 to BT.709 */
+static const char *FRAGMENT_HDR = FRAGMENT_HEAD
+    "vec3 pq(vec3 e) { vec3 p = pow(e, vec3(1.0 / 78.84375)); return pow(max(p - 0.8359375, 0.0) / (18.8515625 - 18.6875 * p), vec3(1.0 / 0.1593017578125)) * (10000.0 / 203.0); }"
+    "vec3 hlg(vec3 e) { vec3 l = mix(e * e / 3.0, (exp((e - 0.55991073) / 0.17883277) + 0.28466892) / 12.0, step(0.5, e));"
+    " return l * pow(max(dot(l, vec3(0.2627, 0.6780, 0.0593)), 0.0001), 0.2) * (1000.0 / 203.0); }"
+    "void main() { vec3 e = clamp(color(), 0.0, 1.0); vec3 c = w > 0.5 ? pq(e) : hlg(e);"
+    " float b = max(max(c.r, c.g), max(c.b, 0.0001));"
+    " float s = b < 0.6 ? b : 0.6 + 0.4 * (1.0 - exp((0.6 - b) / 1.2));"
+    " c *= s / b;"
+    " c = mat3(1.6605, -0.1246, -0.0182, -0.5876, 1.1329, -0.1006, -0.0728, -0.0083, 1.1187) * c;"
+    " gl_FragColor = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0); }";
 
 static void leaveScreen(Decoder *d) {
     if (d->surface == EGL_NO_SURFACE) return;
@@ -218,10 +233,11 @@ static GLuint shader(GLenum kind, const char *text) {
     return ok ? s : 0;
 }
 
-/** Once per context, with a surface in place. */
-static int openProgram(Decoder *d) {
-    if (d->program) return 1;
-    GLuint v = shader(GL_VERTEX_SHADER, VERTEX), f = shader(GL_FRAGMENT_SHADER, FRAGMENT), p = glCreateProgram();
+/** Once per context and kind of colours, with a surface in place. */
+static int openProgram(Decoder *d, int hdr) {
+    if (d->program && d->hdr == hdr) return 1;
+    if (d->program) { glDeleteTextures(3, d->texture); glDeleteProgram(d->program); d->program = 0; }
+    GLuint v = shader(GL_VERTEX_SHADER, VERTEX), f = shader(GL_FRAGMENT_SHADER, hdr ? FRAGMENT_HDR : FRAGMENT), p = glCreateProgram();
     GLint ok = 0;
     if (!v || !f) return 0;
     glAttachShader(p, v); glAttachShader(p, f);
@@ -235,11 +251,16 @@ static int openProgram(Decoder *d) {
     glUniform1i(glGetUniformLocation(p, "v"), 2);
     d->matrix = glGetUniformLocation(p, "m");
     d->offset = glGetUniformLocation(p, "o");
+    d->line = glGetUniformLocation(p, "n");
+    d->wave = glGetUniformLocation(p, "w");
+    d->hdr = hdr;
     glGenTextures(3, d->texture);
     memset(d->width, 0, sizeof(d->width));
     d->program = p;
     return 1;
 }
+
+static int isHdr(const AVFrame *f) { return f->color_trc == AVCOL_TRC_SMPTE2084 || f->color_trc == AVCOL_TRC_ARIB_STD_B67; }
 
 /** One plane as bytes without gaps; more than 8 bit are rounded. NULL = no memory. */
 static const uint8_t *pack(Decoder *d, const AVFrame *f, int i, int w, int h, int depth) {
@@ -291,11 +312,14 @@ static int paint(Decoder *d, const AVFrame *f, int viewWidth, int viewHeight) {
     /* Old films rarely say which colours they use: HD ones are BT.709, small ones BT.601 */
     const int hd = f->colorspace == AVCOL_SPC_BT709 || (f->colorspace == AVCOL_SPC_UNSPECIFIED && f->height > 576);
     const int full = f->color_range == AVCOL_RANGE_JPEG;
-    const float kr = hd ? .2126f : .299f, kb = hd ? .0722f : .114f, kg = 1 - kr - kb;
+    const int wide = isHdr(f) || f->colorspace == AVCOL_SPC_BT2020_NCL || f->colorspace == AVCOL_SPC_BT2020_CL;
+    const float kr = wide ? .2627f : hd ? .2126f : .299f, kb = wide ? .0593f : hd ? .0722f : .114f, kg = 1 - kr - kb;
     const float l = full ? 1.f : 255.f / 219, c = full ? 1.f : 255.f / 224;
     const float m[9] = { l, l, l, 0, -2 * c * kb * (1 - kb) / kg, 2 * c * (1 - kb), 2 * c * (1 - kr), -2 * c * kr * (1 - kr) / kg, 0 };
     glUniformMatrix3fv(d->matrix, 1, GL_FALSE, m);
     glUniform3f(d->offset, full ? 0.f : 16 / 255.f, 128 / 255.f, 128 / 255.f);
+    glUniform2f(d->line, 0.f, f->flags & AV_FRAME_FLAG_INTERLACED ? .5f / f->height : 0.f);
+    glUniform1f(d->wave, f->color_trc == AVCOL_TRC_SMPTE2084 ? 1.f : 0.f);
     static const GLfloat ALL[] = { -1, -1, 1, -1, -1, 1, 1, 1 };
     glViewport(0, 0, viewWidth, viewHeight);
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, ALL);
@@ -325,7 +349,7 @@ static int draw(JNIEnv *env, Decoder *d, const AVFrame *f, jobject target) {
         LOG("not current: 0x%x", e);
         return FAILED;
     }
-    if (!openProgram(d)) { LOG("no program"); return FAILED; }
+    if (!openProgram(d, isHdr(f))) { LOG("no program"); return FAILED; }
     EGLint w = 0, h = 0;
     eglQuerySurface(d->display, d->surface, EGL_WIDTH, &w);
     eglQuerySurface(d->display, d->surface, EGL_HEIGHT, &h);
@@ -385,8 +409,12 @@ CALL(jint, draw)(JNIEnv *env, jobject self, jlong p, jlong frame, jobject surfac
 CALL(void, leaveScreen)(JNIEnv *env, jobject self, jlong p) { (void) self; forgetScreen(env, D(p)); }
 CALL(void, free)(JNIEnv *env, jobject self, jlong frame) { (void) env; (void) self; AVFrame *f = (AVFrame *) (intptr_t) frame; av_frame_free(&f); }
 CALL(void, flush)(JNIEnv *env, jobject self, jlong p) { (void) env; (void) self; av_frame_free(&D(p)->held); avcodec_flush_buffers(D(p)->av); }
-/** Pictures that no other picture needs are left out: about half the work. */
-CALL(void, light)(JNIEnv *env, jobject self, jlong p, jboolean on) { (void) env; (void) self; D(p)->av->skip_frame = on ? AVDISCARD_NONREF : AVDISCARD_DEFAULT; }
+/** 0 = everything; 1 = no smoothing on pictures that no other picture needs; 2 = these are left out: about half the work. */
+CALL(void, light)(JNIEnv *env, jobject self, jlong p, jint level) {
+    (void) env; (void) self;
+    D(p)->av->skip_loop_filter = level > 0 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+    D(p)->av->skip_frame = level > 1 ? AVDISCARD_NONREF : AVDISCARD_DEFAULT;
+}
 CALL(void, close)(JNIEnv *env, jobject self, jlong p) { (void) self; forgetScreen(env, D(p)); closeScreen(D(p)); closeDecoder(D(p)); }
 
 /** Bytes of sound in this piece, or an error; [takeSound] fetches them. [out]: channels, rate. */

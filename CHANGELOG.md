@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- Old movies and series in XviD, DivX, DivX 3 and WMV (up to 720p) now play on every ARM TV and stick, also when the device has no decoder for them: the app has its own. The same for WMA sound in AVI files and for H.264 with 10 bit up to 720p. The app is about 5.5 MB larger. `.wmv` files, 10 bit in Full HD and H.264 in 4K are as before (T-692, T-695). Not device tested.
+- When the decoder of the TV fails on a title or a channel, or the TV has none for it, the app now decodes the picture itself: H.264, HEVC, VP9 and MPEG-2 up to Full HD on ARM devices. The TV always comes first. HDR is shown with normal colors then (T-696). Not device tested.
+- H.264 with 10 bit in Full HD: another version of the title first, else the app decodes it. When the device is too slow the app simplifies the picture step by step, takes a smaller version, or says clearly that it does not work here (T-695). Not device tested.
+- Movies in 4K with H.264 that the TV does not support: the smaller version is played at once instead of a black picture first. Such a movie no longer counts against 4K movies in HEVC (T-694). Not device tested.
+- The decoder in the app is faster on 32 bit devices, which includes most older TVs and sticks (T-697). The app is about 3 MB larger. Not device tested.
+- Old movies and series in XviD, DivX, DivX 3 and WMV (up to 720p) now play on every ARM TV and stick, also when the device has no decoder for them: the app has its own. The same for WMA sound in AVI files and for H.264 with 10 bit up to 720p. The app is about 5.5 MB larger. `.wmv` files are as before (T-692, T-695). Not device tested.
 - TV guide: it is no longer loaded while a movie or an episode plays, nor beside a channel that already has a guide. It is loaded after the player closes (T-689). Not device tested.
 - Movies and episodes: when many pictures are dropped while the sound goes on, the title is opened anew once at the same place (T-690). Not device tested.
 - Movies and Series: the search bar on the category page now finds titles too, not only categories. From two letters on, "Movies found" and "Series found" stand at the top with their posters, best hit first. The search is still open when you come back from a title (T-687). Not device tested.

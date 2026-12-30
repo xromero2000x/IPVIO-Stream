@@ -34,7 +34,7 @@ static void picture(Decoder *d, const AVFrame *f, const char *name) {
     const EGLint size[] = { EGL_WIDTH, w, EGL_HEIGHT, h, EGL_NONE };
     if (!openContext(d)) { printf("no OpenGL\n"); return; }
     d->surface = eglCreatePbufferSurface(d->display, d->config, size);
-    if (!eglMakeCurrent(d->display, d->surface, d->surface, d->context) || !openProgram(d)) { printf("no screen\n"); return; }
+    if (!eglMakeCurrent(d->display, d->surface, d->surface, d->context) || !openProgram(d, isHdr(f))) { printf("no screen\n"); return; }
     printf("painted: %d\n", paint(d, f, w, h));
     uint8_t *b = malloc((size_t) w * h * 4);
     glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, b);

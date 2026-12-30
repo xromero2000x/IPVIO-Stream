@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds libipviocodec.so (T-692) for the app: ./build.sh <folder of the Android NDK r27c> [abi ...]. Result: app/src/main/jniLibs/<abi>/.
 # "host" as abi builds one for the tests on a computer, into the work folder. WORK = work folder (default: a new one).
+# T-697: fast32/ holds fast code for 32 bit ARM that FFmpeg lacks; it goes into the sources once, after unpacking.
 # The version of FFmpeg and its checksum stand here, so everybody can build the same library again (LGPL).
 set -euo pipefail
 VERSION=n9.0.2
@@ -12,9 +13,9 @@ WORK=${WORK:-$(mktemp -d)}
 mkdir -p "$WORK"
 [ -f "$WORK/ffmpeg.tar.gz" ] || curl -fsSL -o "$WORK/ffmpeg.tar.gz" "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/refs/tags/$VERSION"
 echo "$SHA256  $WORK/ffmpeg.tar.gz" | sha256sum -c -
-[ -d "$WORK/ffmpeg" ] || { mkdir "$WORK/ffmpeg"; tar xzf "$WORK/ffmpeg.tar.gz" -C "$WORK/ffmpeg" --strip-components=1; }
+[ -d "$WORK/ffmpeg" ] || { mkdir "$WORK/ffmpeg"; tar xzf "$WORK/ffmpeg.tar.gz" -C "$WORK/ffmpeg" --strip-components=1; python3 -I "$HERE/fast32/apply.py" "$WORK/ffmpeg"; }
 BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
-DECODERS="mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3 wmv1 wmv2 wmv3 vc1 h264 wmav1 wmav2 wmapro"
+DECODERS="mpeg4 msmpeg4v1 msmpeg4v2 msmpeg4v3 wmv1 wmv2 wmv3 vc1 h264 wmav1 wmav2 wmapro hevc vp9 mpeg2video"
 for abi in "$@"; do
   case $abi in
     armeabi-v7a) cc=$BIN/armv7a-linux-androideabi24-clang; target="--arch=arm --cpu=armv7-a --enable-neon" ;;

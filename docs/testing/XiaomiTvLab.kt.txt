@@ -31,24 +31,29 @@ abstract class XiaomiTvLab {
     private fun audio(n: String, mime: String) = codec("tv.$n.decoder", MediaFormat.createAudioFormat(mime, 48000, 6), 1)
 
     protected open val memoryMb = 1_950L
+    /** T-696: the worst case, a TV that names H.264 up to Full HD and nothing else for pictures. */
+    protected open val only264 = false
     protected fun tv(mpeg4: Boolean) {
+        if (only264) video("avc", "video/avc", 1920, 1080, PL.AVCLevel42, PL.AVCProfileBaseline, PL.AVCProfileMain, PL.AVCProfileHigh) else {
         video("avc", "video/avc", 3840, 2160, PL.AVCLevel51, PL.AVCProfileBaseline, PL.AVCProfileMain, PL.AVCProfileHigh)
         video("hevc", "video/hevc", 3840, 2160, PL.HEVCMainTierLevel51, PL.HEVCProfileMain, PL.HEVCProfileMain10, PL.HEVCProfileMain10HDR10)
         video("av1", "video/av01", 3840, 2160, PL.AV1Level51, PL.AV1ProfileMain8, PL.AV1ProfileMain10); video("vp9", "video/x-vnd.on2.vp9", 3840, 2160, PL.VP9Level51, PL.VP9Profile0, PL.VP9Profile2)
         video("mpeg2", "video/mpeg2", 1920, 1080, PL.MPEG2LevelHL, PL.MPEG2ProfileMain); video("h263", "video/3gpp", 352, 288, PL.H263Level10, PL.H263ProfileBaseline)
         if (mpeg4) video("mpeg4", "video/mp4v-es", 1920, 1080, PL.MPEG4Level5, PL.MPEG4ProfileSimple, PL.MPEG4ProfileAdvancedSimple)
+        }
         for ((n, m) in listOf("ac3" to "audio/ac3", "eac3" to "audio/eac3", "joc" to "audio/eac3-joc", "dts" to "audio/vnd.dts", "mp3" to "audio/mpeg", "flac" to "audio/flac", "aac" to "audio/mp4a-latm", "vorbis" to "audio/vorbis", "opus" to "audio/opus")) audio(n, m)
         val am = RuntimeEnvironment.getApplication().getSystemService(android.app.ActivityManager::class.java)
         shadowOf(am).setMemoryInfo(android.app.ActivityManager.MemoryInfo().apply { totalMem = memoryMb * 1024 * 1024; availMem = memoryMb * 36 / 100 * 1024 * 1024 })
     }
 
-    protected fun one(f: File): String {
+    protected fun one(f: File, taken: Boolean = false): String {
         val c = RuntimeEnvironment.getApplication(); val srv = Server(f, true); val b = buildMainPlayer(c); val p = b.player; var err = ""; var first = -1L; val t0 = System.currentTimeMillis()
         b.loadControl.setOnDemand(true); b.tsSplice.on = false; b.tsSplice.title = true
         p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { err = e.errorCodeName + " " + generateSequence(e as Throwable) { it.cause }.last().toString().take(90) }; override fun onRenderedFirstFrame() { first = System.currentTimeMillis() - t0 } })
         p.setVideoSurface(android.view.Surface(android.graphics.SurfaceTexture(0)))
         fun until(ms: Long, ok: () -> Boolean) { val t = System.currentTimeMillis(); val s = android.os.SystemClock.elapsedRealtime(); while (System.currentTimeMillis() - t < ms && !ok()) {
             val d = System.currentTimeMillis() - t - (android.os.SystemClock.elapsedRealtime() - s); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(d.coerceAtLeast(0))); Thread.sleep(3) } }
+        if (taken) b.videoDecoders.app.takeOver(srv.url + "." + f.extension)
         openStream(p, srv.url + "." + f.extension, 0L)
         until(5_000) { err != "" || (p.playbackState == Player.STATE_READY && p.currentPosition > 1_500) }
         val v = p.videoDecoderCounters; val a = p.audioDecoderCounters
@@ -57,7 +62,7 @@ abstract class XiaomiTvLab {
         val check = NoPictureLogic.check(vs.map { it.isSupported(true) }, false, f.name)
         val tracks = groups.joinToString("; ") { g -> val x = g.getTrackFormat(0); (x.sampleMimeType ?: "?").substringAfter('/') + (x.codecs?.let { "($it)" } ?: "") + (if (x.channelCount > 0) " ${x.channelCount}ch" else "") + (x.language?.let { " $it" } ?: "") +
             (if (g.isTrackSupported(0)) " named" else if (g.isTrackSupported(0, true)) " TRIED" else " NO") + (if (g.isSelected) "*" else "") }
-        val r = "%-32s state %d, at %5d, first picture %5d ms, pictures %3d, sound %3d, %s %s | %s".format(f.name, p.playbackState, p.currentPosition, first, v?.let { it.ensureUpdated(); it.renderedOutputBufferCount } ?: -1, a?.let { it.ensureUpdated(); it.queuedInputBufferCount } ?: -1, check, err, tracks)
+        val r = "%-32s ${if (b.videoDecoders.app.running) "APP" else "tv "} state %d, at %5d, first picture %5d ms, pictures %3d, sound %3d, %s %s | %s".format(f.name, p.playbackState, p.currentPosition, first, v?.let { it.ensureUpdated(); it.renderedOutputBufferCount } ?: -1, a?.let { it.ensureUpdated(); it.queuedInputBufferCount } ?: -1, check, err, tracks)
         p.release(); runCatching { srv.ss.close() }; return r
     }
     /** Dolby Vision, which this TV does not have: which decoder the player takes for the usual kinds, or none. */
@@ -65,10 +70,10 @@ abstract class XiaomiTvLab {
         val f = Format.Builder().setSampleMimeType("video/dolby-vision").setCodecs(k).setWidth(3840).setHeight(2160).build()
         k + " -> " + runCatching { androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getDecoderInfosSoftMatch(androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT, f, false, false).map { it.name } }
     }
-    protected fun go(name: String, mpeg4: Boolean, pick: (File) -> Boolean) {
+    protected fun go(name: String, mpeg4: Boolean, taken: Boolean = false, pick: (File) -> Boolean) {
         tv(mpeg4); val c = RuntimeEnvironment.getApplication(); PlaybackPrefs.init(c); val out = StringBuilder()
         out.append("tier ${Mem.tier(c)}, ${Mem.totalMb(c)} MB, weak ${LiveVersionLogic.weak(DevicePerf.mode, Mem.tier(c), Mem.totalMb(c))}, plain look ${DevicePerf.reduceVisuals}, movie cap ${PlaybackPrefs.cap(c)}, live limit ${PlaybackPrefs.liveLimit(c)}, hevc4k ${DeviceCaps.hevc4k}, height ${DeviceCaps.displayHeight}\n")
-        File(System.getenv("TV_DIR")).listFiles()!!.filter { it.extension != "srt" && pick(it) }.sorted().forEach { f -> out.append(runCatching { one(f) }.getOrElse { "${f.name} FAILED $it" }).append('\n') }
+        File(System.getenv("TV_DIR")).listFiles()!!.filter { it.extension != "srt" && pick(it) }.sorted().forEach { f -> out.append(runCatching { one(f, taken) }.getOrElse { "${f.name} FAILED $it" }).append('\n') }
         if (name == "large") out.append(dolbyVision()).append("\n")
         File(System.getenv("SEEK_OUT"), "tv-$name.txt").writeText(out.toString())
     }
@@ -89,3 +94,10 @@ abstract class ReferenceTvLab : XiaomiTvLab() { override val memoryMb = 1_450L }
 class ReferenceTvLabNew : ReferenceTvLab() { @Test fun run() = go("ref-new", false) { it.name[0] in "01" } }
 @RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [28], qualifiers = TV4K)
 class ReferenceTvLabOld : ReferenceTvLab() { @Test fun run() = go("ref-old", false) { it.name[0] in "2345" } }
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [28], qualifiers = TV4K)
+class WorstTvLab : ReferenceTvLab() { override val only264 = true; @Test fun run() = go("worst", false) { it.name[0] in "01n" } }
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [28], qualifiers = TV4K)
+class WorstTvLabOld : ReferenceTvLab() { override val only264 = true; @Test fun run() = go("worst-old", false) { it.name[0] in "2345" } }
+/** The decoder of the TV failed on every one of these: the app takes over. */
+@RunWith(RobolectricTestRunner::class) @org.robolectric.annotation.Config(sdk = [28], qualifiers = TV4K)
+class TakenOverLab : ReferenceTvLab() { @Test fun run() = go("taken", false, taken = true) { it.name[0] in "01n" } }

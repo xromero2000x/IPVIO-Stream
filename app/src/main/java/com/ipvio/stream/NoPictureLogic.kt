@@ -134,6 +134,11 @@ class PictureMemory {
         var u = instead[id + "|" + url] ?: return null
         while (true) u = instead[id + "|" + u] ?: return u
     }
+    private var h264Trouble = 0
+    /** T-694: a movie in 4K with H.264 had to give way. HEVC in 4K goes on. */
+    @Synchronized fun h264GaveWay() { h264Trouble++ }
+    @Synchronized fun h264Again() { h264Trouble = 0 }
+    @Synchronized fun h264TooHeavy(): Boolean = h264Trouble >= LargePictureLogic.TRIES
     /** True the first time only: a series is told once. */
     @Synchronized fun tell(id: String): Boolean = told.add(id).also { if (told.size > 200) told.remove(told.first()) }
 

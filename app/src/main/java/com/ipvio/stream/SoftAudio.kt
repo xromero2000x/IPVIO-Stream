@@ -75,7 +75,7 @@ object SoftAudio {
         PlaybackPrefs.init(ctx)
         val mode = PlaybackPrefs.soundMode   // T-379c: Automatic = as before
         SoundRescue.app.always = SoundModeLogic.blockPassthrough(mode)
-        return LevelledRenderersFactory(ctx)
+        return LevelledRenderersFactory(ctx, (video as? VideoDecoderSwitch)?.app ?: AppPictureLoad())
             .setMediaCodecSelector(deviceDecoders(video))   // T-655
             .setExtensionRendererMode(
                 when (SoundModeLogic.extension(mode, available(ctx))) {
@@ -91,7 +91,7 @@ object SoftAudio {
      * Same audio sink as Media3's default (DefaultRenderersFactory.buildAudioSink in 1.11.1), plus sound levelling
      * (T-028). The sink is shared by the platform and the FFmpeg audio renderer, so both decoders are covered.
      */
-    private class LevelledRenderersFactory(ctx: Context) : DefaultRenderersFactory(ctx) {
+    private class LevelledRenderersFactory(ctx: Context, private val load: AppPictureLoad) : DefaultRenderersFactory(ctx) {
         override fun buildAudioSink(
             context: Context,
             enableFloatOutput: Boolean,
@@ -108,7 +108,7 @@ object SoftAudio {
         /** T-692: the decoder inside the app stands first; it only names what the device cannot be trusted with ([AppPictureLogic]). */
         override fun buildVideoRenderers(context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector, enableDecoderFallback: Boolean,
             eventHandler: Handler, eventListener: VideoRendererEventListener, allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>) {
-            out.add(AppPictureRenderer(context, allowedVideoJoiningTimeMs, eventHandler, eventListener, mediaCodecSelector))
+            out.add(AppPictureRenderer(context, allowedVideoJoiningTimeMs, eventHandler, eventListener, mediaCodecSelector, load))
             super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
         }
 

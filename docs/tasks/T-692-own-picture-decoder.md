@@ -2,13 +2,13 @@
 
 **Status:** done in code, not device tested. Ordered by the repository owner on 30 Dec 2026 after `docs/audit/rare-picture-formats-2026-12-30.md`.
 
-**Goal:** XviD, DivX 3, WMV (SD and 720p) and H.264 with 10 bit in 720p show a picture on every TV, without a choice for the viewer. Not ordered: 10 bit in Full HD, H.264 in 4K (T-694).
+**Goal:** XviD, DivX 3, WMV (SD and 720p) and H.264 with 10 bit in 720p show a picture on every TV, without a choice for the viewer. 10 bit in Full HD, H.264 in 4K and the other formats: T-694.
 
 **Solution:** ADR 0013. A native library with FFmpeg 9.0.2 (only these formats) and OpenGL ES; a video renderer before the one of the device; a sound renderer for WMA; the AVI and MKV readers name WMV and WMA. When a tenth of the pictures comes too late, those that no other one needs are left out.
 
 **Affected files:** new `native/picture-decoder/`, `app/src/main/jniLibs/`, AppCodec.kt, AppPictureLogic.kt, AppPictureRenderer.kt, AppSoundRenderer.kt, AviWmaTrack.kt; changed SoftAudio.kt, AviSoundLogic.kt, AviPictureTrack.kt, AviIndexExtractor.kt, MkvPictureLogic.kt, NoPictureLogic.kt, PlayerScreen.kt (one line in the error path).
 
-**Reference device** (owner, 30 Dec 2026): TCL 65C715, four Cortex-A55 at 1.1 GHz, 2 GB, Android TV 9. The formats its chip decodes are not published; H.264 with 10 bit is asked for at run time.
+**Reference device** (owner, 30 Dec 2026): Hitachi 65HAK5751 (`docs/tasks/WORK_STATE.md`); second one TCL 65C715, four Cortex-A55 at 1.1 GHz, 2 GB, Android TV 9. The formats its chip decodes are not published; H.264 with 10 bit is asked for at run time.
 
 **Checks**
 

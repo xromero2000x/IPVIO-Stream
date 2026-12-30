@@ -15,7 +15,7 @@ IPVIO Stream itself is licensed under the GNU General Public License v3 (see `LI
 | Kotlin standard library and coroutines (JetBrains) | Apache License 2.0 |
 | JUnit 4 (tests only) | Eclipse Public License 1.0 |
 
-Except for FFmpeg, the libraries are downloaded by Gradle at build time and are not stored in this repository. The source of FFmpeg is https://github.com/FFmpeg/FFmpeg (tag `n9.0.2`), unchanged. Their licence texts are available from the respective projects.
+Except for FFmpeg, the libraries are downloaded by Gradle at build time and are not stored in this repository. The source of FFmpeg is https://github.com/FFmpeg/FFmpeg (tag `n9.0.2`). For 32 bit ARM it is changed: `native/picture-decoder/fast32/` holds the added files (LGPL v2.1 or later) and `apply.py`, which makes the changes; `build.sh` builds the library from it. Their licence texts are available from the respective projects.
 
 ## Fonts
 

@@ -1,9 +1,15 @@
+## UPDATE 2026-12-30 - The app as the net below the decoder of the TV (T-694 to T-697), branch `claude/vigilant-sagan-xy0u0z`
+
+- H.264, HEVC, VP9 and MPEG-2 up to Full HD are decoded in the app when the TV cannot; H.264 with 10 bit in Full HD with steps down; H.264 in 4K gives way at once; fast code for 32 bit: `docs/tasks/T-694-net-for-every-format.md`. 5,050 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-689, T-690 and T-692.
+- Next step: the owner tests on the Hitachi 65HAK5751 (B-1004, B-1005, B-1006), then decides about `main`.
+- Next free: T-698, B-1007, TESTING T560, ADR 0014.
+
 ## UPDATE 2026-12-30 - Picture decoder inside the app (T-692, T-695 up to 720p), branch `claude/vigilant-sagan-xy0u0z`
 
 - XviD, DivX 3, WMV, WMA in AVI and H.264 with 10 bit up to 720p are decoded in the app: `docs/tasks/T-692-own-picture-decoder.md`, ADR 0013, library in `native/picture-decoder/`. 5,042 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-689 and T-690.
-- H.264 with 10 bit in Full HD and in 4K: audit and proposal in `docs/audit/h264-4k-and-10bit-2026-12-30.md` (T-694, second part of T-695, T-696 = net for a TV without any decoder for the format; T-697 = fast code for 32 bit, prototype proven; next free T-698). Waits for approval, no code.
+- H.264 with 10 bit in Full HD and in 4K: audit in `docs/audit/h264-4k-and-10bit-2026-12-30.md` (T-694, second part of T-695, T-696 = net for a TV without any decoder for the format; T-697 = fast code for 32 bit). Approved and in code since then: entry above.
 - **Reference device** (repository owner, 30 Dec 2026): Hitachi 65HAK5751, the app must work on it. 4K, Dolby Vision, HDR10, HLG, Android TV 9 as shops state it; a spare-part listing names it for the board Vestel 17MB170. Not proven (text from the owner, probably from a forum page marked as AI-generated): MediaTek MT5581 or MT5893, four Cortex-A53, 1.5 to 2 GB, 8 GB storage, HEVC and VP9 in 4K. Plan for 1.5 GB, 8 GB storage, four slow cores and no AV1 decoder until the TV itself says more. Second one: TCL 65C715 (four Cortex-A55 at 1.1 GHz, 2 GB, Android TV 9). Simulated in `docs/testing/XiaomiTvLab.kt.txt`, classes `ReferenceTvLab*` (Android 9, 1.45 GB, no MPEG-4 decoder): 37 of 38 films show a picture, `.wmv` does not.
-- Not ordered: 10 bit in Full HD, T-694 (H.264 4K). Next free: T-696, B-1005, TESTING T558, ADR 0014.
+- 10 bit in Full HD and H.264 in 4K: entry above.
 
 ## UPDATE 2026-12-30 - Audit: H.264 4K, H.264 10 bit, XviD, DivX 3, WMV, branch `claude/vigilant-sagan-xy0u0z`
 

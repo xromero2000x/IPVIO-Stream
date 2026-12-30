@@ -39,7 +39,7 @@ object AppCodec {
     external fun leaveScreen(decoder: Long)
     external fun free(picture: Long)
     external fun flush(decoder: Long)
-    external fun light(decoder: Long, on: Boolean)
+    external fun light(decoder: Long, level: Int)
     external fun close(decoder: Long)
     external fun sound(decoder: Long, data: ByteBuffer, size: Int, out: IntArray): Int
     external fun takeSound(decoder: Long, to: ByteBuffer)

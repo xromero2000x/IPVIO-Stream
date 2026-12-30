@@ -15,14 +15,14 @@ import androidx.media3.decoder.VideoDecoderOutputBuffer
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
-import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.video.DecoderVideoRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import java.util.PriorityQueue
 
-/** T-692, T-695: shows the pictures that [AppPictureLogic] leaves to the decoder inside the app. Stands before the renderer of the device. */
+/** T-692, T-695, T-696: shows the pictures that [AppPictureLogic] leaves to the decoder inside the app. Stands before the renderer of the device. */
 @OptIn(UnstableApi::class)
-class AppPictureRenderer(private val ctx: Context, joiningMs: Long, handler: Handler?, listener: VideoRendererEventListener?, private val device: MediaCodecSelector) :
+class AppPictureRenderer(private val ctx: Context, joiningMs: Long, handler: Handler?, listener: VideoRendererEventListener?, private val device: MediaCodecSelector,
+    private val load: AppPictureLoad = AppPictureLoad()) :
     DecoderVideoRenderer(joiningMs, handler, listener, 50) {
     private var decoder: AppPictureDecoder? = null
     private var screen: Any? = null
@@ -35,21 +35,16 @@ class AppPictureRenderer(private val ctx: Context, joiningMs: Long, handler: Han
 
     override fun supportsFormat(format: Format): Int {
         if (AppPictureLogic.kind(format.sampleMimeType) == null || AppPictureLogic.isSound(format.sampleMimeType)) return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_TYPE)
-        val a = AppPictureLogic.answer(format.sampleMimeType, format.codecs, format.colorInfo?.lumaBitdepth ?: 0, format.width, format.height,
-            format.rotationDegrees != 0, format.cryptoType != C.CRYPTO_TYPE_NONE) { deviceCan(format) }
-        if (a == AppPictureLogic.Answer.NO || !AppCodec.available) return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
-        return RendererCapabilities.create(if (a == AppPictureLogic.Answer.YES) C.FORMAT_HANDLED else C.FORMAT_EXCEEDS_CAPABILITIES,
-            RendererCapabilities.ADAPTIVE_NOT_SEAMLESS, RendererCapabilities.TUNNELING_NOT_SUPPORTED)
+        return when (DeviceDecoders.appAnswer(ctx, format, device, load.taken)) {
+            AppPictureLogic.Answer.NO -> RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)
+            AppPictureLogic.Answer.YES -> RendererCapabilities.create(C.FORMAT_HANDLED, RendererCapabilities.ADAPTIVE_NOT_SEAMLESS, RendererCapabilities.TUNNELING_NOT_SUPPORTED)
+            AppPictureLogic.Answer.TRY -> RendererCapabilities.create(C.FORMAT_EXCEEDS_CAPABILITIES, RendererCapabilities.ADAPTIVE_NOT_SEAMLESS, RendererCapabilities.TUNNELING_NOT_SUPPORTED)
+        }
     }
-
-    private fun deviceCan(f: Format): Boolean = runCatching {
-        val all = MediaCodecUtil.getDecoderInfosSoftMatch(device, f, false, false)
-        if (f.sampleMimeType == AppPictureLogic.H264) all.any { it.isFormatSupported(ctx, f) } else all.isNotEmpty()
-    }.getOrDefault(false)
 
     override fun createDecoder(format: Format, cryptoConfig: CryptoConfig?): AppPictureDecoder {
         relief = AppPictureLogic.Relief()
-        return AppPictureDecoder(format).also { decoder = it }
+        return AppPictureDecoder(format).also { decoder = it; load.began() }
     }
 
     /** The old screen is given back before anything else uses it: only one decoder can hold it. */
@@ -68,10 +63,10 @@ class AppPictureRenderer(private val ctx: Context, joiningMs: Long, handler: Han
 
     override fun onProcessedOutputBuffer(presentationTimeUs: Long) {
         super.onProcessedOutputBuffer(presentationTimeUs)
-        if (relief.look(decoderCounters.renderedOutputBufferCount, decoderCounters.droppedBufferCount)) decoder?.relieve()
+        if (relief.look(decoderCounters.renderedOutputBufferCount, decoderCounters.droppedBufferCount)) { decoder?.relieve(relief.step); load.tell(relief.step) }
     }
 
-    override fun releaseDecoder() { super.releaseDecoder(); decoder = null; unseen = 0 }
+    override fun releaseDecoder() { super.releaseDecoder(); if (decoder != null) load.ended(); decoder = null; unseen = 0 }
 
     private companion object { const val MAX_UNSEEN = 50 }
 }
@@ -89,8 +84,8 @@ class AppPictureDecoder(private val format: Format) :
     private val out = LongArray(6)
     private val times = if (AppPictureLogic.timesByOrder(mime)) PriorityQueue<Long>() else null
     private var bad = 0
-    @Volatile private var light = false
-    private var lightNow = false
+    @Volatile private var light = 0
+    private var lightNow = 0
     private val native: Long = AppCodec.open(AppPictureLogic.kind(mime) ?: -1, extra(format), AppPictureLogic.threads(mime, Runtime.getRuntime().availableProcessors()),
         maxOf(format.width, 0), maxOf(format.height, 0), 0, 0)
 
@@ -106,8 +101,11 @@ class AppPictureDecoder(private val format: Format) :
     override fun createOutputBuffer() = VideoDecoderOutputBuffer(::releaseOutputBuffer)
     override fun createUnexpectedDecodeException(error: Throwable) = DecoderException("The app decoder failed", error)
 
-    /** Pictures that no other one needs are left out from now on. Not where the times go by the order: they would no longer fit. */
-    fun relieve() { if (times == null) { light = true; Diag.note("App decoder: too slow for all pictures of " + NoPictureLogic.format(mime)) } }
+    /** Less work from now on. No picture is left out where the times go by the order: they would no longer fit. */
+    fun relieve(step: AppPictureLogic.Step) {
+        light = minOf(step.ordinal, if (times == null) 2 else 1)
+        Diag.note("App decoder: " + NoPictureLogic.format(mime) + " ${format.width}x${format.height} is slow here, step " + step.name)
+    }
 
     override fun decode(inputBuffer: DecoderInputBuffer, outputBuffer: VideoDecoderOutputBuffer, reset: Boolean): DecoderException? {
         if (reset) { AppCodec.flush(native); times?.clear(); bad = 0 }

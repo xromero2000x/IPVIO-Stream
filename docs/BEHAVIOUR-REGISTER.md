@@ -7066,5 +7066,24 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `if (decoder && AppCodec.justBroke())` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `decoder?.leaveScreen(); screen = message` in `app/src/main/java/com/ipvio/stream/AppPictureRenderer.kt`
 - Marker: `if (wma != null) AviWmaTrack(t, wma)` in `app/src/main/java/com/ipvio/stream/AviIndexExtractor.kt`
-- Test steps (**not device tested**, TCL 65C715, Xiaomi TV A 43, an old box, an old Fire TV stick): 1. An old series in AVI: picture and sound, colours and shape right, ten minutes without stutter. 2. Jump forward and back ten times, pause for a minute, press Home and come back. 3. Right after it a normal movie, then a channel, then the AVI again: a picture each time. 4. A title with 10 bit in 720p, if there is one. 5. Settings > Diagnostics: "App decoder: ready", no "cannot draw here".
+- Test steps (**not device tested**, Hitachi 65HAK5751, TCL 65C715, Xiaomi TV A 43, an old box, an old Fire TV stick): 1. An old series in AVI: picture and sound, colours and shape right, ten minutes without stutter. 2. Jump forward and back ten times, pause for a minute, press Home and come back. 3. Right after it a normal movie, then a channel, then the AVI again: a picture each time. 4. A title with 10 bit in 720p, if there is one. 5. Settings > Diagnostics: "App decoder: ready", no "cannot draw here".
 - Status: **not device tested**. JVM `AppPictureLogicTest`; `docs/testing/AppCodecLab.kt.txt`.
+
+### B-1005 The app decodes what the decoder of the device cannot (T-695, T-696, T-697)
+
+- Expected: the decoder of the device always comes first. When it has none for HEVC, VP9 or MPEG-2 up to Full HD, or fails on a title or channel (error, no first picture, a picture that stands for the second time), the app decodes the same stream at the same place, without a question. An error after more than ten seconds of playing is tried once more with the device. H.264 with 10 bit up to Full HD goes to the app when no decoder names it, after another version of the title. The next title belongs to the device again. HDR gets normal colors, interlaced channels show no comb. Too many late pictures: no smoothing, then half of the pictures together with a smaller version if there is one, then the message with "External player"; a channel gets a notice only.
+- Marker: `if (appTakes(f, "the decoder shows nothing"))` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `appTakes(failedPicture, "the decoder failed")` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `val slowApp = built.videoDecoders.app.news()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `app.opens(newUrl)` in `app/src/main/java/com/ipvio/stream/VideoDecoderSwitch.kt`
+- Marker: `DeviceDecoders.appAnswer(ctx, format, device, load.taken)` in `app/src/main/java/com/ipvio/stream/AppPictureRenderer.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751, TCL 65C715, an old box, an old Fire TV stick): 1. A normal movie in H.264 and one in HEVC, a channel in Full HD: they play as before, and Settings > Diagnostics shows no line "decoded in the app now". 2. A title that was black or gave "Format not playable" before: picture and sound now; ten minutes, five jumps, pause, Home and back. 3. The same in HDR, if there is one: natural colors, not gray. 4. Right after it a normal movie and a channel. 5. A title with 10 bit in Full HD: it plays, or a smaller version, or the message; note which. 6. Diagnostics: lines "App decoder ... is slow here, step".
+- Status: **not device tested**. JVM `AppPictureLogicTest`; `docs/testing/XiaomiTvLab.kt.txt` (`Worst*`, `TakenOverLab`); `native/picture-decoder/fast32/test.c`.
+
+### B-1006 A movie in 4K with H.264 that the TV does not support gives way at once (T-694)
+
+- Expected: before the first picture of a movie or an episode above Full HD the app asks the decoders of the device for this size. When none in hardware names it and the title has a smaller version in the same language, that one plays at once. Without one the movie is tried. A version picked by hand is played. H.264 movies in 4K that stutter count for themselves: after two of them the next ones open smaller until the app is closed; HEVC in 4K stays. The key that forgets the learned limit in the settings forgets this too.
+- Marker: `if (!channel && f != null && tooLarge(f)) return` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `PictureMemory.app.h264GaveWay() else PlaybackPrefs.note4kTrouble(ctx)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751, TCL 65C715): 1. A movie in 4K with H.264 that also exists in 1080p: the smaller one starts within a few seconds, or 4K plays smoothly. 2. A movie in 4K with HEVC: plays in 4K as before, also after step 1 twice. 3. Pick 4K by hand in the player: it stays. 4. Settings > Diagnostics: "larger than the decoder names".
+- Status: **not device tested**. JVM `LargePictureLogicTest`.
