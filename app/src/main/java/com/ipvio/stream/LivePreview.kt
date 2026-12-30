@@ -154,6 +154,7 @@ fun LivePreview(item: Item, active: Boolean, modifier: Modifier = Modifier, star
         // Stalker portal: the real address comes from the portal only now (as in the player)
         val url = runCatching { if (StalkerLogic.isItem(item.url)) StalkerApi.resolve(ctx, item.url) else item.url }.getOrNull()
         handEntry?.url = url   // T-342b (b3): the address the preview plays; a portal channel is never taken over (see PlayerHandoverLogic.canTake)
+        if (url != null) handEntry?.built?.line?.channel(LiveLineLogic.address(url, true, StalkerLogic.isItem(item.url)))   // T-722
         if (url == null || !openStream(player, url, C.TIME_UNSET)) failed = true
     }
     val a by animateFloatAsState(if (shown && !failed) 1f else 0f, tween(if (Look.motion == 0) 0 else 500), label = "livePreview")

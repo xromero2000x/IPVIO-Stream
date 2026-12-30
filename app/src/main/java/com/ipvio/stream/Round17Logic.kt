@@ -12,6 +12,8 @@ object TechText {
     fun fpsOrMeasured(declared: Float, measured: Float): String =
         if (declared > 0f) fps(declared) else if (measured > 0f) "≈ " + fps(measured) else "?"
     fun secs(ms: Long): String = "%.1f s".format(ms.coerceAtLeast(0L) / 1000.0)
+    /** "1.0 s", with a film on the storage "1.0 s + 245 s" (T-721). */
+    fun buffer(memoryMs: Long, storedMs: Long): String = secs(memoryMs) + if (storedMs >= 1_000L) " + ${storedMs / 1000} s" else ""
 }
 
 

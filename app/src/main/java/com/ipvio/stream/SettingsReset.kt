@@ -57,6 +57,7 @@ object SettingsReset {
                 PlaybackPrefs.setFpsAlways(ctx, false)   // T-379f
                 PlaybackPrefs.setFpsAuto(ctx, true)   // T-671
                 PlaybackPrefs.setFilmReserve(ctx, true)   // T-721
+                PlaybackPrefs.setLiveReserve(ctx, true)   // T-723
                 LiveRate.chosen(findActivity(ctx))
                 PlaybackPrefs.setHomePreview(ctx, PlaybackPrefs.homePreviewDefault(ctx)) // T-307g: off on a weak device
                 DeadLinks.setHide(ctx, false)

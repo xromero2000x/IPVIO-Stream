@@ -38,9 +38,13 @@ class BuiltPlayer(
     val path: String = PlayerHandoverLogic.PATH_NEW,
     /** T-721: what a movie or an episode loads ahead on the storage, and how much of it is waited for. */
     val reserve: FilmReserve<DataSpec>? = null,
-    val patience: FilmPatience? = null
+    val patience: FilmPatience? = null,
+    /** T-722: the channel that is connected anew behind the picture. */
+    val line: LiveLine = LiveLine(),
+    /** T-723: whether the sound can run a little slower. */
+    val sound: LiveSound = LiveSound()
 ) {
-    fun withPath(p: String) = BuiltPlayer(player, loadControl, tsSplice, baseTrackParams, signature, traffic, gate, videoDecoders, filmRate, p, reserve, patience)
+    fun withPath(p: String) = BuiltPlayer(player, loadControl, tsSplice, baseTrackParams, signature, traffic, gate, videoDecoders, filmRate, p, reserve, patience, line, sound)
 }
 
 /**
@@ -78,16 +82,21 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
     val reserve = FilmReserve<DataSpec>({ File(app.cacheDir, "filmreserve") }, { it.usableSpace.takeIf { b -> b > 0L } ?: app.cacheDir.usableSpace }, { SourceLine(net.createDataSource()) }, Diag::note, android.os.SystemClock::elapsedRealtime)
     val patience = FilmPatience(reserve::state, android.os.SystemClock::elapsedRealtime)
     loadControl.reserve(patience)
+    // T-722: a channel gets its next connection behind the picture; [TsSpliceExtractor] leaves out what never came
+    val line = LiveLine(Diag::note)
+    val sound = LiveSound()   // T-723
+    loadControl.late = line::late
+    line.hole = { tsSplice.holesUs += it }
     // W-005/W-007: renderers wrapped for the subtitle and audio delay (no change while both are 0)
     val videoDecoders = VideoDecoderSwitch()   // T-677
-    val player = ExoPlayer.Builder(ctx, PlayerSync.wrap(SoftAudio.factory(ctx, videoDecoders)))
+    val player = ExoPlayer.Builder(ctx, PlayerSync.wrap(SoftAudio.factory(ctx, videoDecoders, sound)))
         .setLoadControl(loadControl)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         // "tap://" = live buffer on the device (rewind, recording), everything else as before
         .setMediaSourceFactory(
             // T-152: HLS whose live channels have no IDR frames (open GOP) only starts with non-IDR keyframes allowed
             NonIdrHlsMediaSourceFactory(
-                TapAwareDataSource.Factory(DownloadStore.playbackFactory(ctx) { ReserveDataSource(net.createDataSource(), reserve) }),
+                TapAwareDataSource.Factory(DownloadStore.playbackFactory(ctx) { ReserveDataSource(LiveDataSource(net::createDataSource, line) { tsSplice.holesUs = 0L }, reserve) }),
                 // MKV files without a Cues index stay seekable (#10, see CuelessMkvExtractor)
                 // T-653: AVI files with a wrong header about their index (see AviIndexExtractor)
                 // T-268: live MPEG-TS keeps its sample times continuous when the provider's clock jumps (see TsSpliceExtractor)
@@ -104,6 +113,8 @@ fun buildMainPlayer(ctx: Context): BuiltPlayer {
         }
     StreamHeaders.bind(player, headerHolder)
     ChannelOpenPerf.watch(player)   // T-342b (b1): test builds only
+    player.addAnalyticsListener(sound)
+    player.addListener(object : androidx.media3.common.Player.Listener { override fun onPlaybackStateChanged(state: Int) { if (state == androidx.media3.common.Player.STATE_READY) line.playing() } })   // T-722
     PlaybackSummary.attach(player)   // T-379d: quality line per playback and summary in the report
-    return BuiltPlayer(player, loadControl, tsSplice, player.trackSelectionParameters, PlayerHandover.signature(ctx), traffic, gate, videoDecoders, filmRate, reserve = reserve, patience = patience)
+    return BuiltPlayer(player, loadControl, tsSplice, player.trackSelectionParameters, PlayerHandover.signature(ctx), traffic, gate, videoDecoders, filmRate, reserve = reserve, patience = patience, line = line, sound = sound)
 }

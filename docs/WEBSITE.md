@@ -121,6 +121,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-718 | Live TV | "All channels" for French viewers: after Canal+ come beIN, Ligue 1+, DAZN and other sport, then themes; event channels near the end |
 | T-719 | Live TV | For French viewers Live TV opens on the numbered channel list; digits on the remote open the channel with that number |
 | T-720 | Player, problems with playback | A quality picked by hand stays; new message "The connection is not enough for this quality. The player menu has a smaller quality." |
+| T-722, T-723 | Player, problems with playback | A channel is connected anew behind the picture; new switch "Small reserve for Live TV" in the player settings (3% slower at the start, picture 3 to 5 seconds later) |
 | T-721 | Player, problems with playback | Movies and series load ahead on the storage (switch "Load movies and series ahead" in the player settings); new message "This title arrives more slowly than it plays." with "Load ahead", "Watch now", "Other source", "Download" |
 | T-667 | none | Nothing to operate |
 

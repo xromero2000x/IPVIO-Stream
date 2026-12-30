@@ -74,8 +74,9 @@ class FrameRateProbe private constructor(private val player: ExoPlayer, private 
 
     /** R-20: at another speed than 1x the probe stands down and takes back a rate it set; at 1x it measures again. */
     override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
-        if (speed == playbackParameters.speed) return
-        speed = playbackParameters.speed
+        val now = playbackParameters.speed.let { if (QuietReserve.quiet(it)) 1f else it }   // T-723: the quiet speed of a channel keeps the rate
+        if (speed == now) return
+        speed = now
         resetRequested = true
         streamRate = 0f
         if (speed != 1f) setOnSurface(0f)

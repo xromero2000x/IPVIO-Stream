@@ -28,7 +28,7 @@ import org.robolectric.annotation.Config
  *  [hic] = every [every] s nothing for so long, then the missing part at once ([lost]: never); [one] = one connection, counted [free] ms longer; [lag] = time to an answer. */
 data class Air(val name: String, val back: Double = 3.0, val cut: Double = 0.0, val rst: Boolean = false, val mute: Double = 0.0, val hic: Double = 0.0, val every: Double = 20.0, val lost: Boolean = false, val one: Boolean = false, val free: Long = 0, val lag: Long = 100)
 /** [relay] = the trial: one source that connects anew by itself, after 3 s of silence too, and drops what the server repeats; [calm] = the speed until [goal] ms are ahead, [near] = below [nearMs]; [start] = ms before the first picture. */
-data class Way(val name: String, val relay: Boolean = false, val calm: Float = 1f, val near: Float = calm, val nearMs: Long = 0, val goal: Long = 8_000, val start: Int = 1_250)
+data class Way(val name: String, val relay: Boolean = false, val calm: Float = 1f, val near: Float = calm, val nearMs: Long = 0, val goal: Long = 8_000, val start: Int = 1_250, val real: Boolean = false, val calmReal: Boolean = false)
 
 class AirPort(val a: Air) {
     val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1")); val open = AtomicInteger(); val asked = AtomicInteger(); val refused = AtomicInteger(); val born = System.nanoTime()
@@ -116,19 +116,21 @@ abstract class AirLab {
             val lc = OnDemandLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(plan[0], plan[1], w.start, plan[3]).setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build(),
                 plan[1] * 1000L, bytes, plan[0] * 1000L, heap, w.start.toLong(), plan[3].toLong(), LiveRefill.refillMs(0, plan[3])); lc.setOnDemand(false)
             val on = TsSpliceSwitch().apply { on = true }
-            val src = if (w.relay) DataSource.Factory { Relay { http.createDataSource() } } else http
+            val line = LiveLine({ s -> println("LINE ${a.name}: $s") }); line.hole = { x -> on.holesUs += x }; lc.late = line::late; if (w.real) line.channel(port.url); val quiet = QuietReserve(); quiet.restart(); var joins = 0; var asked = 0L
+            val src = if (w.real) DataSource.Factory { LiveDataSource(http::createDataSource, line) { on.holesUs = 0L } } else if (w.relay) DataSource.Factory { Relay { http.createDataSource() } } else http
             val eye = Eye(); val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(eye, EatAny(C.TRACK_TYPE_AUDIO)) }).setLoadControl(lc)
                 .setMediaSourceFactory(DefaultMediaSourceFactory(c, TsSpliceExtractor.Factory(androidx.media3.extractor.DefaultExtractorsFactory(), on, {})).setDataSourceFactory(src).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy { true })).build()
             val r = Run(a, w, port, p, eye); val t0 = System.currentTimeMillis(); val copy = LiveCopy(p, h) { LiveCopyLogic.Channel(true, false, false) }; p.addListener(copy); var tries = 0
             fun again() { p.seekToDefaultPosition(); p.prepare() }
             p.addListener(object : Player.Listener {
                 override fun onPlayerError(e: PlaybackException) { r.err++; tries++; h.postDelayed({ again() }, if (LiveCopyLogic.errorIsLiveEnd(true, p.hasNextMediaItem(), e.errorCode)) 800L else LiveRecoverLogic.retryDelayMs(true, tries, e.errorCode)) }
-                override fun onPlaybackStateChanged(s: Int) { val n = System.currentTimeMillis()
+                override fun onPlaybackStateChanged(s: Int) { val n = System.currentTimeMillis(); if (s == Player.STATE_READY) line.playing() else if (s == Player.STATE_BUFFERING && r.ready > 0) quiet.fault()
                     if (s == Player.STATE_READY) { tries = 0; if (r.ready == 0L) r.ready = n - t0 else if (r.wait > 0) { r.stops += "%.0f(%.1f)".format((r.wait - t0) / 1000.0, (n - r.wait) / 1000.0); r.total += n - r.wait }; r.wait = 0 }
                     else if (r.ready > 0 && r.wait == 0L) r.wait = n
                     if (s == Player.STATE_ENDED) { r.ends++; h.postDelayed({ again() }, 800) } } })
             var since = 0L
             val dog = object : Runnable { override fun run() { if (p.playbackState == Player.STATE_BUFFERING) { if (since == 0L) since = System.currentTimeMillis() else if (System.currentTimeMillis() - since >= 10_000) { since = 0L; again() } } else since = 0L; h.postDelayed(this, 5_000) } }; h.postDelayed(dog, 5_000)
+            if (w.real) h.post(object : Runnable { override fun run() { val ah = p.totalBufferedDuration; line.ahead(ah); if (w.calmReal && p.isPlaying) { if (line.joins != joins) { joins = line.joins; quiet.fault() }; val v = quiet.speed(System.currentTimeMillis(), ah, p.isLoading); if (v != p.playbackParameters.speed) p.setPlaybackSpeed(v) }; h.postDelayed(this, 1_000) } })
             gate.title(null, port.url); p.setMediaItem(MediaItem.fromUri(port.url)); p.playWhenReady = true; p.prepare(); r }
         val t0 = System.currentTimeMillis(); val e0 = android.os.SystemClock.elapsedRealtime(); var look = 0L
         while (System.currentTimeMillis() - t0 < sec * 1000L) { val d = System.currentTimeMillis() - t0 - (android.os.SystemClock.elapsedRealtime() - e0); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(d.coerceIn(0, 200))); Thread.sleep(5)
@@ -139,7 +141,7 @@ abstract class AirLab {
             println("SIM %-34s %-16s start %4.1f s, still %5.1f s, picture stands %4.1f s, twice %4.1f s, ahead %4.1f s, asked %2d, refused %2d, ends %d, errors %d, stops %d: %s".format(r.a.name, r.w.name, r.ready / 1000.0, r.total / 1000.0, r.eye.stood / 1e6, r.eye.twice / 25.0, r.p.totalBufferedDuration / 1000.0, r.port.asked.get(), r.port.refused.get(), r.ends, r.err, r.stops.size, r.stops.joinToString(" "))) }
         runs.forEach { it.p.release(); it.port.ss.close() }
     }
-    protected val ways = listOf(Way("today"), Way("relay", relay = true), Way("relay+97%", relay = true, calm = 0.97f), Way("relay+95%", relay = true, calm = 0.95f))
+    protected val ways = listOf(Way("today"), Way("T-722", real = true), Way("T-722+T-723", real = true, calmReal = true))
     protected fun cross(vararg a: Air) = a.flatMap { x -> ways.map { x to it } }
 }
 @androidx.media3.common.util.UnstableApi @RunWith(RobolectricTestRunner::class) @Config(sdk = [34])

@@ -117,6 +117,9 @@ the list, host only as an 8-digit tag). `LiveTap` (OkHttp) and downloads do not 
   the header.
 - Server-ended live stream: reconnect after 0.8 s (only for the same stream); at most 30 ends in a row, the count restarts
   after a minute of clean playback. This is the fallback of the queued copy below (T-267).
+- Lasting channel (T-722, ADR 0015): `LiveDataSource` / `LiveReader` make the next connection of an MPEG-TS channel over http on the loading thread and join it by the
+  clock of the stream (`TsJoin`). Only after the first picture and for at most 12 s; then the ways below take over.
+- Quiet reserve (T-723): `QuietReserve` plays a channel at 97 % until 6 s are ahead. The video renderer and `FrameRateProbe` treat that speed as 1x; `SeamProcessor` softens the change.
 - Seamless live reconnect (T-267, `LiveCopy.kt`, rules in `LiveCopyLogic.kt`): while a live plain-stream channel plays
   (`cur.live`, no archive, no `LiveTimeshift.active`, no Stalker portal address, content type "other", Media3 `isCurrentMediaItemLive`),
   a copy of the current `MediaItem` is added as the next playlist item once the player is READY. When the server ends the connection

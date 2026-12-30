@@ -94,5 +94,11 @@ object PlayerSync {
         override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
             super.render(AvSyncLogic.videoPositionUs(positionUs, avNow), elapsedRealtimeUs)
         }
+
+        /** T-723: at the quiet speed of a channel the TV is not asked for 48.5 Hz instead of 50: it would go black for a moment. */
+        override fun setPlaybackSpeed(currentPlaybackSpeed: Float, targetPlaybackSpeed: Float) {
+            fun s(v: Float) = if (QuietReserve.quiet(v)) 1f else v
+            super.setPlaybackSpeed(s(currentPlaybackSpeed), s(targetPlaybackSpeed))
+        }
     }
 }
