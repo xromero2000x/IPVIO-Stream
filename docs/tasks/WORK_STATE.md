@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - T-704, T-705 and T-706 go into `main`
+
+- The repository owner ordered the merge after the entry below. No release, version stays 1.5.8. Not device tested yet: B-1009, B-1010, B-1011 on the Hitachi 65HAK5751.
+- Next free: T-708, B-1012, TESTING T565, ADR 0014.
+
 ## UPDATE 2026-12-30 - Standby, TVs with 2 GB, movies at the rate of the film (T-704, T-705, T-706), branch `claude/vigilant-sagan-xy0u0z`
 
 - `docs/tasks/T-704-standby-slow-cores-film-rate.md`. 5,079 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged.
