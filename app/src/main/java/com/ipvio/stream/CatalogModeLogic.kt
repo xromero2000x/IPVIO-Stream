@@ -78,6 +78,12 @@ object CatalogModeLogic {
     /** T-288: does this list (real counts of the shown languages, [vodTotal] null = unknown) get the small start window? */
     fun smallStart(vodTotal: Int?, weak: Boolean = false): Boolean = weak || (vodTotal != null && vodTotal > SMALL_START_LIMIT)
 
+    /**
+     * T-714: a list whose number of titles is not known yet ([vodTotal] null) on a device with [slowCores] gets the small start
+     * window. Before, a new installation there kept and stored every title until the next start. Later loads know the number.
+     */
+    fun smallFirstLoad(vodTotal: Int?, slowCores: Boolean): Boolean = slowCores && vodTotal == null
+
     /** T-288: does the window hold every title? Only for a list that fits memory ([holdsAll]) and is not a [smallStart] list. */
     fun wholeWindow(holdsAll: Boolean, vodTotal: Int?, weak: Boolean = false): Boolean = holdsAll && !smallStart(vodTotal, weak)
 
@@ -187,13 +193,22 @@ object CatalogModeLogic {
     /** T-301: heap size (MB) up to which a device counts as weak for [leanLoad]. */
     const val LEAN_HEAP_MB = 256L
 
+    /** T-715: the other languages keep one place in this many of a window that is too small for every title. */
+    const val OTHERS_PART = 4
+
     class Window(
         budget: Long, private val refs: Set<String>, private val hidden: Set<String> = emptySet(),
         /**
          * T-108 (F34): false = only count the titles, keep none (a reload while a list is shown: the window is then chosen
          * from the finished database, so the parse never holds a second list in memory).
          */
-        private val keep: Boolean = true
+        private val keep: Boolean = true,
+        /**
+         * T-715: the viewer's languages. When not everything fits, their titles go first: the other languages together keep at most
+         * one place in [OTHERS_PART] (more only while the own languages do not fill the rest). They stay in the database. Before,
+         * only the date counted: 561 of 3,000 movies were French on a French TV.
+         */
+        private val first: Set<String> = emptySet()
     ) {
         private val vodBytes = (budget * WINDOW_SHARE).toLong()
         private val caps = longArrayOf((vodBytes * MOVIE_SHARE).toLong(), (vodBytes * (1.0 - MOVIE_SHARE)).toLong())
@@ -208,7 +223,18 @@ object CatalogModeLogic {
                 else -> b.seq.compareTo(a.seq)
             }
         }
-        private val heaps = arrayOf(PriorityQueue(1024, order), PriorityQueue(1024, order))
+        /** Movies and series of the other languages, then of the languages in [first]. */
+        private val heaps = Array(4) { PriorityQueue(if (it < 2 || first.isNotEmpty()) 1024 else 1, order) }
+        private fun size(k: Int): Int = heaps[k].size + heaps[k + 2].size
+
+        /** Takes out the weakest title of kind [k] (T-715: of the other languages, unless they are down to their part). */
+        private fun drop(k: Int): Boolean {
+            val others = heaps[k].size
+            val h = (if (heaps[k + 2].isEmpty() || others.toLong() * OTHERS_PART > size(k)) heaps[k] else heaps[k + 2]).poll() ?: return false
+            used[k] -= h.bytes
+            dropped++
+            return true
+        }
         private val used = LongArray(2)
         private val pinned = ArrayList<Held>()
         private var seq = 0
@@ -223,7 +249,7 @@ object CatalogModeLogic {
             private set
 
         /** Titles kept at the moment (live channels and references included). */
-        val kept: Int get() = pinned.size + heaps[0].size + heaps[1].size
+        val kept: Int get() = pinned.size + size(0) + size(1)
 
         /**
          * F21: the heap is tight while parsing: halve the memory of movies and series in use (and their minimum, down to
@@ -235,11 +261,7 @@ object CatalogModeLogic {
             floor = maxOf(MIN_PER_KIND_TIGHT, floor / 2)
             var out = 0
             for (k in 0..1) {
-                while (used[k] > caps[k] && heaps[k].size > floor) {
-                    val h = heaps[k].poll() ?: break
-                    used[k] -= h.bytes
-                    dropped++; out++
-                }
+                while (used[k] > caps[k] && size(k) > floor) { if (!drop(k)) break; out++ }
             }
             if (out > 0) shrunk++
             return out > 0
@@ -254,7 +276,7 @@ object CatalogModeLogic {
             if (vodOff) return false
             vodOff = true
             var out = 0
-            for (k in 0..1) { out += heaps[k].size; heaps[k].clear(); used[k] = 0L }
+            for (k in 0..1) { out += size(k); heaps[k].clear(); heaps[k + 2].clear(); used[k] = 0L }
             dropped += out
             return out > 0
         }
@@ -271,16 +293,16 @@ object CatalogModeLogic {
         fun offer(i: Item) {
             if (hidden.isNotEmpty() && LangTagLogic.hides(hidden, i.lang, i.kind)) return
             if (cut != null && i.group in cut) return
-            add(i, 0L, i.kind, i.added, i.episodes.size, i.id in refs)
+            add(i, 0L, i.kind, i.added, i.episodes.size, i.id in refs, i.lang in first)
         }
 
         /**
          * F10: one row of the database in row order, already of a shown language ([episodes] = its stored episode count,
-         * [ref] = its id is a user reference). Used with [rows]; never mixed with [offer].
+         * [ref] = its id is a user reference, [own] = in one of the viewer's languages). Used with [rows]; never mixed with [offer].
          */
-        fun offerRow(row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean) = add(null, row, kind, added, episodes, ref)
+        fun offerRow(row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean, own: Boolean = false) = add(null, row, kind, added, episodes, ref, own)
 
-        private fun add(i: Item?, row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean) {
+        private fun add(i: Item?, row: Long, kind: Kind, added: Long, episodes: Int, ref: Boolean, own: Boolean) {
             val s = seq++
             total[kind.ordinal]++
             if (!keep) return
@@ -288,17 +310,13 @@ object CatalogModeLogic {
             if (vodOff) { dropped++; return }   // T-301
             val k = if (kind == Kind.MOVIE) 0 else 1
             val h = Held(i, row, added, s, TITLE_BYTES + EPISODE_BYTES * episodes)
-            heaps[k].add(h); used[k] += h.bytes
-            while (used[k] > caps[k] && heaps[k].size > floor) {
-                val out = heaps[k].poll() ?: break
-                used[k] -= out.bytes
-                dropped++
-            }
+            heaps[if (own) k + 2 else k].add(h); used[k] += h.bytes
+            while (used[k] > caps[k] && size(k) > floor) if (!drop(k)) break
         }
 
         private fun kept(): List<Held> {
-            val all = ArrayList<Held>(pinned.size + heaps[0].size + heaps[1].size)
-            all.addAll(pinned); all.addAll(heaps[0]); all.addAll(heaps[1])
+            val all = ArrayList<Held>(kept)
+            all.addAll(pinned); heaps.forEach { all.addAll(it) }
             all.sortBy { it.seq }
             return all
         }
@@ -407,9 +425,10 @@ object CatalogModeLogic {
      * F10: the rows a window is chosen from after a language change: row number, kind, date added and episode count of every
      * title in the [hiddenLangs] shown languages, in row order (= parse order). [hiddenLangs] placeholders, passed as text.
      * SQLite 3.9.2: a plain `LEFT JOIN` on the primary key of `episodes`.
+     * T-715: the fifth column says whether the title is in one of [own] languages; their placeholders come first.
      */
-    fun windowSql(hiddenLangs: Int): String =
-        "SELECT i.rowid, i.kind, i.added, e.n FROM item i LEFT JOIN episodes e ON e.series = i.rowid" +
+    fun windowSql(hiddenLangs: Int, own: Int = 0): String =
+        "SELECT i.rowid, i.kind, i.added, e.n, " + (if (own > 0) "i.lang IN (" + List(own) { "?" }.joinToString(",") + ")" else "0") + " FROM item i LEFT JOIN episodes e ON e.series = i.rowid" +
             (if (hiddenLangs > 0) " WHERE i.lang NOT IN (" + List(hiddenLangs) { "?" }.joinToString(",") + ")" else "") +
             " ORDER BY i.rowid"
 

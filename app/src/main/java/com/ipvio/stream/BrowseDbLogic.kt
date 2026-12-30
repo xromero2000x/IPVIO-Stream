@@ -426,12 +426,15 @@ object BrowseDbLogic {
      * E15: the language filter: [ids] (selected with the language first in [select]'s preferred languages, so a title with a
      * version in that language shows that version) reduced to the rows of language number [lid], order kept.
      */
-    fun onlyLang(r: Rows, ids: IntArray, lid: Int): IntArray {
+    fun onlyLang(r: Rows, ids: IntArray, lid: Int): IntArray = onlyLangs(r, ids, setOf(lid))
+
+    /** T-715: [onlyLang] for several languages. */
+    fun onlyLangs(r: Rows, ids: IntArray, lids: Set<Int>): IntArray {
         var max = 0
         for (i in 0 until r.size) if (r.rowid[i] > max) max = r.rowid[i]
         val l = IntArray(max + 1)
         for (i in 0 until r.size) l[r.rowid[i]] = r.lid[i]
-        return ids.filter { it in 1..max && l[it] == lid }.toIntArray()
+        return ids.filter { it in 1..max && l[it] in lids }.toIntArray()
     }
 
     /**

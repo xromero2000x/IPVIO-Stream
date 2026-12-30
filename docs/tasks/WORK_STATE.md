@@ -1,3 +1,9 @@
+## UPDATE 2026-12-30 - Unchanged list, small first load, own languages first (T-713 to T-715), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-713-T-715-start-and-languages.md`. 5,100 unit tests, 0 failed, 3 skipped; debug and bench builds green. Not device tested. Not merged.
+- Audit "new releases first" in `docs/audit/small-devices-2026-12-30.md`: proposal T-716, **not approved; the owner said to code nothing before they say so**.
+- Next free: T-717, B-1018, TESTING T570, ADR 0014.
+
 ## UPDATE 2026-12-30 - Audit for small devices, part 2 (no app code changed)
 
 - `docs/audit/small-devices-2026-12-30.md`. Main finding SD-01: an unchanged list is parsed and written again at every start while no language choice is stored.

@@ -34,3 +34,42 @@ T-522 only after the lines "Refresh:" of a real device.
 ## What the owner can check today
 
 Settings > Playlists > Content languages: hide the languages nobody watches and choose "Apply". That stores a choice, which ends SD-01, and fewer titles are loaded. "Apply" only appears after a change, so leaving everything on does not help. Diagnostics then shows "list unchanged since the last load" when the provider changed nothing (not checked on a device).
+
+## Follow-up: French first, and loading the other languages later (SD-05)
+
+T-713, T-714 and T-715 are coded (`docs/tasks/T-713-T-715-start-and-languages.md`). Measured with the owner's list, same method:
+
+| | before | after |
+|---|---|---|
+| Same list again, no language chosen | 3.5 s, database rewritten | 0.3 s, not rewritten |
+| Stored titles after the first load on slow cores | 45 MB | 8 MB |
+| Movies in memory (3,000) | 561 French, 746 English, 1,693 Spanish | 2,250 French, 101 English, 649 Spanish |
+| Series in memory (2,000) | 715 French, 853 English, 432 Spanish | 1,500 French, 284 English, 216 Spanish |
+| Row "Recently added" on Home, movies / series (40 each) | 3 / 20 French | 40 / 40 French |
+
+**Reading French first and the other languages in a second step was not built.** The provider sends one file with everything, and it has to be read to the end to know which title is in which language: French only 3.7 s, everything 3.5 s, and the others afterwards another 3.7 s. The wait stays the same and the work doubles. The deferral is made in memory instead: the other languages are in the database and are read when somebody opens them.
+
+## Follow-up: new releases first (audit only, **not approved, nothing coded**)
+
+Question of the owner: the titles in memory and on screen, French or English, should start with the new releases; the list has a category for them.
+
+The list has `FR NOUVEAUTES 2026` (584 movies, one series) and `FR SERIES NOUVEAUTES 2026` (300 series). There is no such category in English; the closest are `EN MULTI-SUB [2025/2026]` (3,217) and `EN 4K [2024/2025]` (764). Spanish has `ES NUEVO [2026]` (500).
+
+| ID | Finding | Proven |
+|---|---|---|
+| NR-01 | "Recently added" is not "newly released". The provider also adds old movies: of the 40 French movies in the row 9 come from the category for new releases and 12 from the one for classics; series 7 of 40. The banner takes its titles from the same rows | measured, with T-715 |
+| NR-02 | New releases in memory: movies 124 of 584 before, 581 with T-715; series 252 of 301 before, all with T-715 | measured |
+| NR-03 | With French and English as equals the memory gets worse: 736 French movies and 198 new releases, because English titles are added more often. The order has to be: French new releases, other French titles, English, the rest | measured |
+| NR-04 | The quarter for other languages goes by date only: 101 English and 649 Spanish movies | measured |
+| NR-05 | The list has no release year for movies and series, and the title does not hold one either. The name of the category is the only sign of a new release | measured |
+| NR-06 | "Movies by genre" and "Series by genre" on Home show the first three categories of the list. For movies the new releases are one of them, far down the page. For series the first three hold one title each (movies filed as series), so the new series are not on Home | code and category order |
+| NR-07 | The category page itself is complete and sorted by the latest addition: it reads the database, not the memory | code (B-955), T-634 |
+
+Proposal **T-716** (waiting for approval): recognise categories for new releases by their name (`nouveau`, `nouveaute`, `new`, `nuevo`, `estreno`, `latest`; not by the year, so it still fits in 2027; whole words, so `news` channels do not count).
+
+1. Memory: new releases of the viewer's languages first, then their other titles, then English, then the rest.
+2. Home: rows "New releases" for movies and series above "Recently added", latest addition first. A row appears only when the list has such a category. French first; English ones fill the row only when there are fewer than 40.
+3. Banner: from these rows.
+
+Alternative: no new row, "Recently added" itself starts with the new releases. Smaller, but the name is then no longer true.
+Risk: low to medium. A provider that names its category differently keeps the behaviour of T-715. New texts in 16 languages for the row.

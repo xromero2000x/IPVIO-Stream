@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Faster start: a playlist that did not change is no longer read and written again at every start. Before, this only worked after a language had been chosen in the settings (T-713). Not device tested.
+- Your languages first: "Recently added" and the banner on Home show titles in the audio language and the app language, and a large list keeps mostly these in memory. The other languages are still in "Show all", in their categories and in the search (T-715). Not device tested.
+- TVs with slow processors: a playlist just added needs less memory and storage in the first session (T-714). Not device tested.
 - Faster start in French, English and Spanish: the app reads only the texts of its language instead of those of all 16, and needs less memory (T-709). Not device tested.
 - Home, Movies, Series, Favorites and the pages behind "Show all": a held arrow moves at the same steady rate as in the channel lists, so weak devices keep up (T-711). Not device tested.
 - Movies decoded by the app: on boxes and TVs with an older graphics chip (for example the Xiaomi Mi Box S, first generation) fine details stay sharp in Full HD (T-708). Not device tested.

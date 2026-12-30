@@ -189,7 +189,8 @@ private class HomeData(
 )
 
 /** The row "Recently added" of [list]: dated newest first, undated spread over the categories (#125, #219). */
-private fun newRow(list: List<Item>): List<Item> = RecentSortLogic.homeRowN(list, HomeDb.NEW_ROW, { it.added }) { it.group }
+private fun newRow(list: List<Item>): List<Item> =
+    RecentSortLogic.homeRowN(LangFirstLogic.only(list, LangVersions.pref(), HomeDb.NEW_ROW) { it.lang }, HomeDb.NEW_ROW, { it.added }) { it.group }   // T-715
 
 /** T-578: one build of the home data at a time, for the screen and the categories page. */
 private val homeBuilds = HomeWorkLogic.OneAtATime()

@@ -114,6 +114,8 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-669 | page about playback problems | New message "This channel is not sending anything at the moment": event channels, the app looks again for about 4 minutes |
 | T-708 | none | Nothing to operate |
 | T-709, T-711 | none | Nothing to operate |
+| T-713, T-714 | none | Nothing to operate |
+| T-715 | Home, languages | "Recently added" on Home shows the audio and app languages first; every language is behind "Show all" |
 | T-667 | none | Nothing to operate |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

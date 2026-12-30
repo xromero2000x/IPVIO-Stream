@@ -313,12 +313,12 @@ class Catalog private constructor(
      * the kept rows as cards with episodes. Null when this file cannot serve [hidden] or the heap gets tight. Background only.
      */
     fun window(
-        hidden: Set<String>, refs: Set<String>, budget: Long, reuse: Map<String, Item> = emptyMap(), stop: () -> Boolean = { false }
+        hidden: Set<String>, refs: Set<String>, budget: Long, reuse: Map<String, Item> = emptyMap(), first: List<String> = LangVersions.pref(), stop: () -> Boolean = { false }
     ): WindowSet? {
         if (!serves(hidden)) return null
         // T-108 (F53): the rows are chosen in their own step, so the window's per-title objects are garbage before the cards
         // are read (a debug build keeps every local of a function alive until it returns)
-        val pick = windowRows(hidden, refs, budget, stop) ?: return null
+        val pick = windowRows(hidden, refs, budget, first, stop) ?: return null
         val rows = pick.rows
         val items = ArrayList<Item>(rows.size)
         var from = 0
@@ -338,22 +338,22 @@ class Catalog private constructor(
      * F10/F53: the rows of the window for [hidden] ([CatalogModeLogic.Window.picked]), or null when the heap gets tight or
      * [stop] says so (checked every 20,000 rows).
      */
-    private fun windowRows(hidden: Set<String>, refs: Set<String>, budget: Long, stop: () -> Boolean): CatalogModeLogic.Picked? {
+    private fun windowRows(hidden: Set<String>, refs: Set<String>, budget: Long, first: List<String>, stop: () -> Boolean): CatalogModeLogic.Picked? {
         val langs = hiddenLangs(hidden).toList()
         val refRows = HashSet<Long>()
         for (chunk in CatalogLogic.chunks(refs)) {
             query(CatalogModeLogic.refRowsSql(chunk.size), chunk.toTypedArray()) { it.getLong(0) }.forEach { refRows.add(it) }
         }
-        val w = CatalogModeLogic.Window(budget, emptySet())
+        val w = CatalogModeLogic.Window(budget, emptySet(), first = first.toSet())
         var read = 0
         offMain()
         lock.read {
             check(!closed) { "closed" }
-            db.rawQuery(CatalogModeLogic.windowSql(langs.size), langs.toTypedArray()).use { c ->
+            db.rawQuery(CatalogModeLogic.windowSql(langs.size, first.size), (first + langs).toTypedArray()).use { c ->
                 while (c.moveToNext()) {
                     val kind = CatalogLogic.kindOf(c.getInt(1)) ?: continue
                     val row = c.getLong(0)
-                    w.offerRow(row, kind, c.getLong(2), if (c.isNull(3)) 0 else c.getInt(3), row in refRows)
+                    w.offerRow(row, kind, c.getLong(2), if (c.isNull(3)) 0 else c.getInt(3), row in refRows, c.getInt(4) != 0)
                     // F34: decide on the live heap (System.gc() does not collect on Android, the use includes garbage)
                     if (++read % 20_000 == 0 && (stop() || Mem.heapTight(0.80) && run { Runtime.getRuntime().gc(); Mem.heapTight(0.80) })) return null
                 }

@@ -92,6 +92,7 @@ internal object HomeDb {
      * in that order. Without dates: spread over the provider categories ([RecentSortLogic.roundRobin]). Filters as the
      * in-memory row: shown languages, parental control ([noAdult]), private categories. Null without a database.
      * T-571: only the cards that can be in the row are read ([HomeNewestLogic]).
+     * T-715: titles in the viewer's languages only, while there are enough ([LangFirstLogic]); the page has every language.
      */
     fun newest(kind: Kind, noAdult: Boolean): List<Item>? {
         if (PlaylistStore.dbKey == null) return null
@@ -99,8 +100,8 @@ internal object HomeDb {
         val hidden = PlaylistStore.hiddenNow
         val pref = LangVersions.pref()
         val order = BrowseDbLogic.Order.NEW
-        val ids = cat.storedOrder(kind, order, hidden, pref) ?: run {
-            val rows = BrowseDbLogic.withoutLids(cat.browseIds(kind, null), cat.lidsOf(cat.hiddenLangs(hidden)))
+        val rows by lazy(LazyThreadSafetyMode.NONE) { BrowseDbLogic.withoutLids(cat.browseIds(kind, null), cat.lidsOf(cat.hiddenLangs(hidden))) }
+        val every = cat.storedOrder(kind, order, hidden, pref) ?: run {
             val prefLids = pref.mapNotNull { cat.langIds[it] }.toIntArray()
             val datedBelow = (CatalogLogic.rankBase(kind, cat.count(Kind.MOVIE)) + cat.counts.dated(kind)).toInt()
             BrowseDbLogic.select(rows, kind == Kind.MOVIE, prefLids, order, datedBelow)
@@ -115,14 +116,18 @@ internal object HomeDb {
             val probe = listOf(CatPlaceholder.of(kind, name))
             ((noAdult || Parental.hideAdult) && ParentalLogic.isAdult(name, "")) || IgnoredGroups.filter(probe).isEmpty() || (priv && PrivateCats.filter(probe).isEmpty())
         }
-        val lanes = {
+        val lanes = { ids: IntArray ->
             HomeNewestLogic.lanes(ids, cat.categories(kind), { it.name }, hiddenCat) { g -> cat.browseIds(kind, g.id).let { it.rowid.copyOf(it.size) } }
         }
         val read = { rows: IntArray ->
             val got = cat.cardsByRow(LongArray(rows.size) { rows[it].toLong() })
             rows.map { got[it.toLong()] }
         }
-        return HomeNewestLogic.row(ids, NEW_ROW, lanes, read, keep) { it.added }
+        val row = { ids: IntArray -> HomeNewestLogic.row(ids, NEW_ROW, { lanes(ids) }, read, keep) { it.added } }
+        // T-715: the viewer's languages only, while there are enough shown titles in them
+        val own = LangFirstLogic.limit(pref, cat.langCounts(kind, null, hidden), NEW_ROW)
+        if (own.isNotEmpty()) row(BrowseDbLogic.onlyLangs(rows, every, cat.lidsOf(own))).let { if (it.size >= NEW_ROW) return it }
+        return row(every)
     }
 
     /**
