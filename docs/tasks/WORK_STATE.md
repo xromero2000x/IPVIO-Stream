@@ -1,3 +1,34 @@
+## UPDATE 2026-12-30 - Audit part 2 and T-713 to T-718 go into main
+
+- Ordered by the repository owner. Merged through `dev`. No release: version unchanged. "Not merged" in the entries below is out of date. Not device tested.
+
+## UPDATE 2026-12-30 - "All channels": sport after Canal+, then themes (T-718), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-718-french-channel-blocks.md`. 5,113 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-713 to T-717 below.
+- Next free: T-719, B-1020, TESTING T573, ADR 0014.
+
+## UPDATE 2026-12-30 - "All channels" in the order of French television (T-717), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-717-french-channel-order.md`. 5,111 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged, like T-713 to T-716 below.
+- Next free: T-718, B-1020, TESTING T572, ADR 0014.
+
+## UPDATE 2026-12-30 - New releases first (T-716), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-716-new-releases-first.md`, approved by the repository owner. 5,106 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; Home seen in Robolectric pictures. Not device tested. Not merged, like T-713 to T-715 below.
+- Next free: T-717, B-1019, TESTING T571, ADR 0014.
+
+## UPDATE 2026-12-30 - Unchanged list, small first load, own languages first (T-713 to T-715), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-713-T-715-start-and-languages.md`. 5,100 unit tests, 0 failed, 3 skipped; debug and bench builds green. Not device tested. Not merged.
+- Audit "new releases first" in `docs/audit/small-devices-2026-12-30.md`: proposal T-716, **not approved; the owner said to code nothing before they say so**.
+- Next free: T-717, B-1018, TESTING T570, ADR 0014.
+
+## UPDATE 2026-12-30 - Audit for small devices, part 2 (no app code changed)
+
+- `docs/audit/small-devices-2026-12-30.md`. Main finding SD-01: an unchanged list is parsed and written again at every start while no language choice is stored.
+- Proposed, **waiting for approval**: T-713 (one line in the playlist core), T-714 (small window on slow cores). T-522 waits for numbers of a device.
+- Next free: T-715, B-1016, TESTING T569, ADR 0014.
+
 ## UPDATE 2026-12-30 - T-709 and T-711 go into `main`
 
 - The repository owner ordered the merge after the entry below. No release, version stays 1.5.8. Not device tested yet: B-1014 and B-1015 on the Hitachi 65HAK5751.

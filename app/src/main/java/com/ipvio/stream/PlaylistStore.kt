@@ -2615,8 +2615,10 @@ object PlaylistStore {
         // T-272 (P2): a list that fits memory keeps every title in the window (as the memory mode did); others keep the window share
         // T-288: more than 60,000 movies and series (counts of the last load): the small window, not the whole list
         val vodTotal = vodTotalOf(c, url)
-        val holdsAll = CatalogModeLogic.wholeWindow(CatalogModeLogic.holdsAll(knownEstimate, rawSize(), budget), vodTotal, weakWindow())
-        val wb = CatalogModeLogic.windowBudgetFor(holdsAll, budget, Runtime.getRuntime().maxMemory(), CatalogModeLogic.smallStart(vodTotal, weakWindow()))
+        // T-714: the first load of a list (size unknown) on slow cores: the small window as well
+        val weak = weakWindow() || CatalogModeLogic.smallFirstLoad(vodTotal, DevicePerf.slowCores)
+        val holdsAll = CatalogModeLogic.wholeWindow(CatalogModeLogic.holdsAll(knownEstimate, rawSize(), budget), vodTotal, weak)
+        val wb = CatalogModeLogic.windowBudgetFor(holdsAll, budget, Runtime.getRuntime().maxMemory(), CatalogModeLogic.smallStart(vodTotal, weak))
         val winBudget = CatalogModeLogic.refreshBudget(wb, shownBytes)
         // T-108 (F34): while a list is shown, the parse keeps no window (it only counts); the window is chosen from the finished
         // database afterwards, when the parser's memory is free again
@@ -2625,7 +2627,7 @@ object PlaylistStore {
         // while reading (Movies and Series pages, categories and search read the database anyway); the full window comes
         // from the new database afterwards, or back from the stored list when the reload fails
         if (deferWindow && primaryUrl == url && dbKey != null) slimForReload(c, url)
-        val window = if (useDb) CatalogModeLogic.Window(winBudget, userRefs(c), if (all) hidden else emptySet(), keep = !deferWindow) else null
+        val window = if (useDb) CatalogModeLogic.Window(winBudget, userRefs(c), if (all) hidden else emptySet(), keep = !deferWindow, first = LangVersions.pref().toSet()) else null
         val both: (Item) -> Unit = { i -> cw?.sink?.invoke(i); window?.offer(i) }
         val sink: ((Item) -> Unit)? = if (cw == null) null else if (window == null) cw.sink else both
         // In the database mode the parse result keeps nothing; the window collects what stays in memory
@@ -4125,7 +4127,7 @@ object PlaylistStore {
             val fresh = ListSignatureLogic.fileSig(src) { if (cancelled()) throw CancellationException("abgebrochen") }
             val sameLang = PlaylistMode.withMode(c, u, LangFilter.hidden) == shownHidden
             val unchosen = LangFilter.hidden.isEmpty() && !LangFilter.allChosen
-            ListSignatureLogic.unchanged(stored, fresh, shown = true, sameLanguages = sameLang, utf8 = cs == Charsets.UTF_8, questionOpen = question || unchosen, sameRules = PlaylistRefresh.sameRules(c, u))
+            ListSignatureLogic.unchanged(stored, fresh, shown = true, sameLanguages = sameLang, utf8 = cs == Charsets.UTF_8, questionOpen = ListSignatureLogic.questionOpen(question, unchosen, dbKey != null), sameRules = PlaylistRefresh.sameRules(c, u))
         }
     } catch (e: CancellationException) {
         throw e

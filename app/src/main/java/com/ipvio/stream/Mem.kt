@@ -104,6 +104,7 @@ object Mem {
 object ScreenCaches {
     fun clear() {
         LiveListCache.clear()
+        TntOrder.clear()
         ChannelIndexes.clear()
         GuideCats.clear()
         PlayerOverlayLists.clear()
