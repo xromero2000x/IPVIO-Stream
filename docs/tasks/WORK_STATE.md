@@ -1,3 +1,7 @@
+## UPDATE 2026-12-30 - Audit: the player on a Xiaomi TV A Pro 43 2025, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/player-xiaomi-tv-2026-12-30.md`, laboratory `docs/testing/XiaomiTvLab.kt.txt`, no app code. Proposals T-691 (list of decoders in Diagnostics), T-692 (XviD in the app, only if a test on the TV fails), T-693 (Dolby Vision profile 7): not approved. Next free: T-694, B-1004, TESTING T557.
+
 ## UPDATE 2026-12-29 - A movie that stutters at the start (T-689, T-690), branch `claude/vigilant-sagan-xy0u0z`
 
 - Report: Xiaomi TV A 43 (2025), movie in H.264 with 5.1 sound. The TV guide rests while a title plays; a stuttering movie is opened anew once. The cause is likely, not proven on the device. 5,033 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean; laboratories `GuideRestLab` and `PictureLab` (`Uneven*`) as expected. Not device tested. Not merged.
