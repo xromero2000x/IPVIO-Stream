@@ -9,10 +9,33 @@ object I18nCore {
     val CODES = listOf("de", "en", "tr", "bs", "hr", "sr", "es", "fr", "it", "nl", "ar", "pl", "zh", "pt", "he", "uk")
     val NATIVE = listOf("Deutsch", "English", "Türkçe", "Bosanski", "Hrvatski", "Srpski", "Español", "Français", "Italiano", "Nederlands", "العربية", "Polski", "简体中文", "Português (Brasil)", "עברית", "Українська")
 
-    private class Pat(val src: String, val re: Regex, val tr: Array<String?>, val numeric: BooleanArray) {
+    private class Pat(val src: String, val text: String, val tr: Array<String?>, val numeric: BooleanArray, val head: String, val tail: String) {
+        /** T-709: made when a text with the same beginning and end comes by, most never are. */
+        val re: Regex by lazy { Regex(text, RegexOption.DOT_MATCHES_ALL) }
         /** The template as a sample text: every placeholder filled with a digit, which both kinds accept. */
-        val probe = PH.replace(src, "0")
-        val head = src.substring(0, PH.find(src)?.range?.first ?: src.length)
+        val probe: String by lazy { PH.replace(src, "0") }
+        /** The fixed beginning and end rule out most patterns without the slow comparison (T-709). */
+        fun match(s: String): MatchResult? = if (s.startsWith(head) && s.endsWith(tail)) re.matchEntire(s) else null
+    }
+
+    /** A pattern row: [de] with {0}, {#0} placeholders. */
+    private fun pattern(de: String, row: Array<String?>): Pat {
+        val sb = StringBuilder("^")
+        var last = 0
+        var head: String? = null
+        val numeric = ArrayList<Boolean>()
+        for (m in PH.findAll(de)) {
+            val fixed = de.substring(last, m.range.first)
+            if (head == null) head = fixed
+            sb.append(Regex.escape(fixed))
+            sb.append(if (m.groupValues[1] == "#") """([\d.,:]+)""" else "(.+?)")
+            numeric.add(m.groupValues[1] == "#")
+            last = m.range.last + 1
+        }
+        val tail = de.substring(last)
+        sb.append(Regex.escape(tail)).append("$")
+        // Placeholder numbers in order of appearance (0,1,2 …)
+        return Pat(de, sb.toString(), row, numeric.toBooleanArray(), head ?: de, tail)
     }
 
     private val exact = HashMap<String, Array<String?>>()
@@ -41,20 +64,82 @@ object I18nCore {
 
     private fun parts(line: String): List<String> = line.split('¦').map { it.trim().replace("\\n", "\n") }
 
+    /*
+     * Ready texts (T-709): the finished rows of one language, made by [export] and shipped with the app for French, English and
+     * Spanish. Such a language reads one small file; the blocks of all languages are registered only when another one is needed.
+     */
+    private class Ready(val exact: HashMap<String, String>, val pats: List<Pat>)
+    private val made = arrayOfNulls<Ready>(CODES.size)
+    /** Lines of the ready texts of a language, null = none. */
+    @Volatile private var readyLines: ((Int) -> List<String>?)? = null
+    /** Registers all blocks; null = done, or never set (tests register directly). */
+    private var allBlocks: (() -> Unit)? = null
+    /** Blocks registered while [allBlocks] waits: they come after it, a later block wins. */
+    private val later = ArrayList<() -> Unit>()
+
+    /** [all] registers every block and is called at most once, when a language without [ready] texts is needed. */
+    @Synchronized
+    fun source(ready: (Int) -> List<String>?, all: () -> Unit) {
+        readyLines = ready
+        allBlocks = all
+    }
+
+    private fun registerAll() {
+        val all = allBlocks ?: return
+        allBlocks = null
+        all()
+        val rest = ArrayList(later)
+        later.clear()
+        rest.forEach { it() }
+    }
+
+    /** The rows of language [li] as lines "German¦translation": number of rows, patterns in the order they are tried, then the rest. */
+    @Synchronized
+    fun export(li: Int): List<String> {
+        registerAll()
+        readKeys()
+        if (!ready[li]) { fill(li); ready[li] = true }
+        fun line(de: String, t: String?) = (de + "¦" + (t ?: de)).replace("\n", "\\n")
+        val out = ArrayList<String>()
+        for (p in pats) out.add(line(p.src, p.tr[li]))
+        for ((de, row) in exact.entries.sortedBy { it.key }) out.add(line(de, row[li]))
+        out.add(0, out.size.toString())
+        return out
+    }
+
+    /** Ready texts from [lines]; null when they are missing or incomplete, then the blocks are read as for every other language. */
+    private fun readReady(li: Int, lines: List<String>?): Ready? {
+        if (lines == null || lines.firstOrNull()?.toIntOrNull() != lines.size - 1 || lines.size < 2) return null
+        val rows = HashMap<String, String>(lines.size * 2)
+        val patterns = ArrayList<Pat>()
+        for (i in 1 until lines.size) {
+            val line = lines[i]
+            val cut = line.indexOf('¦')
+            if (cut < 0) return null
+            val de = line.substring(0, cut).replace("\\n", "\n")
+            val t = line.substring(cut + 1).replace("\\n", "\n")
+            if (de.indexOf('{') >= 0 && PH.containsMatchIn(de)) patterns.add(pattern(de, arrayOfNulls<String>(CODES.size).also { it[li] = t }))
+            else rows[de] = t
+        }
+        return Ready(rows, patterns)
+    }
+
     /** Registers dictionary blocks (lines "de ¦ en ¦ tr ¦ …"). A block registered before is ignored. */
     @Synchronized
     fun load(vararg blocks: String) {
+        if (allBlocks != null) { later.add { load(*blocks) }; return }
         var added = false
         for (b in blocks) if (mainBlocks.none { it === b }) { mainBlocks.add(b); newMain.add(b); added = true }
         if (!added) return
         // Languages already in use get the new rows at once (e.g. the wishbox texts, loaded later)
-        if (readyMask != 1) { readKeys(); for (li in 1 until CODES.size) if (ready[li]) fill(li, newMainOnly = true) }
+        if (ready.any { it }) { readKeys(); for (li in 1 until CODES.size) if (ready[li]) fill(li, newMainOnly = true) }
     }
 
     /** Registers a single language column (rows "German¦translation") for already registered rows. */
     @Synchronized
     fun loadColumn(li: Int, vararg blocks: String) {
         if (li !in CODES.indices || li == 0) return
+        if (allBlocks != null) { later.add { loadColumn(li, *blocks) }; return }
         val list = columnBlocks[li]
         var added = false
         for (b in blocks) if (list.none { it === b }) { list.add(b); added = true }
@@ -70,24 +155,13 @@ object I18nCore {
             val row = arrayOfNulls<String>(CODES.size)
             row[0] = de
             if (PH.containsMatchIn(de)) {
-                val sb = StringBuilder("^")
-                var last = 0
-                val numeric = ArrayList<Boolean>()
-                for (m in PH.findAll(de)) {
-                    sb.append(Regex.escape(de.substring(last, m.range.first)))
-                    sb.append(if (m.groupValues[1] == "#") """([\d.,:]+)""" else "(.+?)")
-                    numeric.add(m.groupValues[1] == "#")
-                    last = m.range.last + 1
-                }
-                sb.append(Regex.escape(de.substring(last))).append("$")
-                // Placeholder numbers in order of appearance (0,1,2 …)
                 pats.removeAll { it.src == de }
-                pats.add(Pat(de, Regex(sb.toString(), RegexOption.DOT_MATCHES_ALL), row, numeric.toBooleanArray()))
+                pats.add(pattern(de, row))
             } else exact[de] = row
             byDe[de] = row
         }
         newMain.clear()
-        pats.sortByDescending { it.re.pattern.length }
+        pats.sortByDescending { it.text.length }
         specialCasesFirst()
     }
 
@@ -146,6 +220,12 @@ object I18nCore {
     /** Parses what language [li] needs, once. */
     @Synchronized
     private fun ensure(li: Int) {
+        if (readyMask and (1 shl li) != 0) return
+        if (allBlocks != null) {
+            made[li] = runCatching { readReady(li, readyLines?.invoke(li)) }.getOrNull()
+            if (made[li] != null) { readyMask = readyMask or (1 shl li); return }
+            registerAll()
+        }
         readKeys()
         if (!ready[li]) { fill(li); ready[li] = true; readyMask = readyMask or (1 shl li) }
     }
@@ -172,7 +252,8 @@ object I18nCore {
 
     private fun lookup(s: String, li: Int, depth: Int): String? {
         if (depth > 4) return null
-        exact[s]?.let { return it[li] }
+        val own = made[li]
+        if (own != null) own.exact[s]?.let { return it } else exact[s]?.let { return it[li] }
         val d = DECO.matchEntire(s)
         if (d != null) {
             val pre = d.groupValues[1]; val core = d.groupValues[2]; val suf = d.groupValues[3]
@@ -180,8 +261,8 @@ object I18nCore {
                 lookup(core, li, depth + 1)?.let { return pre + it + suf }
             }
         }
-        for (p in pats) {
-            val m = p.re.matchEntire(s) ?: continue
+        for (p in own?.pats ?: pats) {
+            val m = p.match(s) ?: continue
             var out = p.tr[li] ?: continue
             for (i in 0 until m.groupValues.size - 1) {
                 val g = m.groupValues[i + 1]

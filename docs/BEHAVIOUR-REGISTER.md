@@ -7149,3 +7149,20 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `texture2D(y, above).r + texture2D(y, below).r` in `native/picture-decoder/decoder.c`
 - Test steps (**not device tested**, Xiaomi Mi Box S first generation): 1. Play a Full HD movie that the app decodes (H.264 with 10 bit; "Diagnostics" names the decoder). Credits and hair are as sharp on the right side as on the left. 2. An old XviD movie: colors and picture as before. 3. The same on the Hitachi 65HAK5751: nothing changed.
 - Status: **not device tested**. JVM `PictureShaderTest`.
+
+### B-1014 Only the texts of the language in use are read (T-709)
+
+- Expected: in French, English and Spanish the app reads one small file at the start; every text is the same as before. The other languages work as before. Changing the language in the settings takes effect at once, in every direction.
+- Marker: `Lang.attach(this)   // T-709: before the first text` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `I18nCore.source(::readyLines, ::register)` in `app/src/main/java/com/ipvio/stream/Lang.kt`
+- Marker: `made[li] = runCatching { readReady(li, readyLines?.invoke(li)) }.getOrNull()` in `app/src/main/java/com/ipvio/stream/I18nCore.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Close the app fully and open it in French: no German text on Home, in the settings, in the player. 2. Settings > Diagnostics, line "Start: stored list": "translations 0 ms registered". 3. Settings > General: change to English, Italian, Spanish and back to French; the menus follow each time.
+- Status: **not device tested**. JVM `ReadyTextsTest` (every row in three languages, with and without the file).
+
+### B-1015 Held arrows on Home and in the title pages move at a steady rate (T-711)
+
+- Expected: on Home, Movies, Series, Favorites, My list, History and behind "Show all" a held arrow moves at most every 80 ms, like in the channel lists. A single press, also several quick ones, always moves at once. The sidebar, the settings, Live TV and the category page are unchanged.
+- Marker: `Modifier.heldArrows(homeRowsHeld)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `.heldArrows(browseHeld)   // T-711` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Home: hold Right in a long row; the cursor moves steadily and stops when the key is let go. 2. Press Right quickly five times: five cards. 3. Hold Down over the rows and Up back to the top; Left at the first card still opens the sidebar. 4. "Show all" of a row: the same in the grid.
+- Status: **not device tested**. JVM `HeldKeyLogicTest`.

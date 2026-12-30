@@ -1,3 +1,20 @@
+## UPDATE 2026-12-30 - T-709 and T-711 go into `main`
+
+- The repository owner ordered the merge after the entry below. No release, version stays 1.5.8. Not device tested yet: B-1014 and B-1015 on the Hitachi 65HAK5751.
+- Next free: T-713, B-1016, TESTING T569, ADR 0014.
+
+## UPDATE 2026-12-30 - Texts of one language at the start, held arrows (T-709, T-711), branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/tasks/T-709-ready-texts.md`, `docs/tasks/T-711-held-arrows-rows.md`. 5,091 unit tests, 0 failed, 3 skipped; debug and bench builds and check scripts clean. Not device tested. Not merged.
+- **After every change of a `Dict*.kt` file** write the ready texts again (command in the task file), or `ReadyTextsTest` fails.
+- T-710 (no x86 libraries) was declined by the owner. T-712 and T-688 not approved.
+- Next free: T-713, B-1016, TESTING T569, ADR 0014.
+
+## UPDATE 2026-12-30 - Audit: speed and size, branch `claude/vigilant-sagan-xy0u0z`
+
+- `docs/audit/optimisation-2026-12-30.md`, no app code. Proposals T-709 (texts of one language only), T-710 (no x86 libraries), T-711 (held arrows), T-712 (last picture between channels): not approved. T-688 still open.
+- Next free: T-713, B-1014, TESTING T567, ADR 0014.
+
 ## UPDATE 2026-12-30 - T-703 and T-708 go into `main`
 
 - The repository owner ordered the merge after the entries below. No release, version stays 1.5.8. Not device tested yet: B-1012 and B-1013 (Hitachi 65HAK5751, Xiaomi Mi Box S first generation).
