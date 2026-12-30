@@ -136,7 +136,7 @@ No. Set a reminder in the guide and start the recording when the show runs.
 The channel uses HLS. Rewind and recording work only with normal live streams.
 
 **Can I download movies and episodes?**
-Yes, with **Download** on the page of the title. At least 2 GB must be free. Only download what you are allowed to use.
+Yes, with **Download** on the page of the title. The app first says how much it takes and how much stays free; at least 1 GB always stays free on the device. Only download what you are allowed to use.
 
 **Can I save to a USB stick?**
 Yes. Recordings: **Settings > Live TV & guide > Storage for recordings**. Downloads: **Settings > Downloads > Download location**.

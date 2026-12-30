@@ -4,6 +4,8 @@ package com.ipvio.stream
 object DownloadFailureLogic {
     const val REFUSED = "Der Anbieter lehnt den Download ab (Fehler {0})."
     const val NO_SPACE = "Nicht genug freier Speicher für einen Download."
+    /** T-703: stopped because the storage was getting full. */
+    const val NO_ROOM = "Nicht genug Speicher frei. Der geladene Teil wurde gelöscht."
     const val UNREADABLE = "Die Datei ließ sich nicht laden."
     const val NOT_STARTED = "Der Download konnte nicht gestartet werden."
     const val WAITS_WIFI = "Wartet auf WLAN"

@@ -32,11 +32,6 @@ class DownloadLogicTest {
         assertFalse(DownloadLogic.anySupported(emptyList()))
     }
 
-    @Test fun roomIsCheckedAgainstTheFloor() {
-        assertFalse(DownloadLogic.hasRoom(DownloadLogic.MIN_FREE_BYTES - 1))
-        assertTrue(DownloadLogic.hasRoom(DownloadLogic.MIN_FREE_BYTES))
-    }
-
     @Test fun autoDeleteOnlyAfterTheChosenDays() {
         val now = 100 * day
         assertFalse(DownloadLogic.expired(now - 40 * day, now, 0))      // off

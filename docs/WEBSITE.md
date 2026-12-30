@@ -29,6 +29,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 
 | Task | Page | What to change |
 |---|---|---|
+| T-703 | page about downloads, storage | The window before a download (size, free space, warning, refusal below 1 GB) and the new message "Not enough storage. The loaded part was deleted." |
 | T-704 | page about playback problems | After standby the channel or movie opens again by itself |
 | T-705 | page about settings, slow devices | "Device performance: Automatic" gives the plain look also on TVs with 2 GB and a slow processor; "Strong device" for the full look |
 | T-706 | page about stutter | "Match frame rate: Automatic" also for movies: one short black picture while loading; which rates the TV offers is in Settings > Diagnostics |
@@ -111,6 +112,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-680, T-682 | page about playback problems | several presses are one jump, OK jumps at once; the title pauses when another app or the voice assistant needs the sound |
 | T-677 | page about playback problems | Picture freezes, sound goes on: the app opens the stream anew by itself; the new message and what to do |
 | T-669 | page about playback problems | New message "This channel is not sending anything at the moment": event channels, the app looks again for about 4 minutes |
+| T-708 | none | Nothing to operate |
 | T-667 | none | Nothing to operate |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

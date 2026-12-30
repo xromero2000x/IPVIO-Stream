@@ -6,9 +6,6 @@ package com.ipvio.stream
  * episodes) and DASH manifests (.mpd, whole stream). Each profile has its own download folder.
  */
 object DownloadLogic {
-    /** Free space that must be left on the storage before a download may start. A floor, not a size estimate. */
-    const val MIN_FREE_BYTES = 2L * 1024 * 1024 * 1024
-
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     /** Id of a movie download: one per movie, stable across playlist refreshes. */
@@ -29,9 +26,6 @@ object DownloadLogic {
 
     /** True when the address is a DASH manifest. */
     fun isDash(url: String): Boolean = StreamHeaderLogic.clean(url).substringBefore('?').lowercase().endsWith(".mpd")
-
-    /** True when enough space is free to start a download. */
-    fun hasRoom(freeBytes: Long): Boolean = freeBytes >= MIN_FREE_BYTES
 
     /** Folder name of the downloads of one profile: profile 0 uses the plain name (same rule as the other profile files). */
     fun folderName(scoped: String): String = scoped
