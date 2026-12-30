@@ -1,3 +1,8 @@
+## UPDATE 2026-12-30 - Audit: a movie stops every 20 to 40 seconds (no app code changed)
+
+- `docs/audit/movie-stops-2026-12-30.md`. Proposal T-721, **waiting for approval**. T-719 and T-720 are in `main` (pull requests 41 and 42).
+- Next free: T-722, B-1022, TESTING T575, ADR 0014.
+
 ## UPDATE 2026-12-30 - T-720: a channel that plays is left alone (coded, not merged)
 
 - Only visible stops change a channel's quality; a version the viewer picked stays; one second of rest before another version. `docs/tasks/T-720-leave-a-playing-channel-alone.md`, B-1021.
