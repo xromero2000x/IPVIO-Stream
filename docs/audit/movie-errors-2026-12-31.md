@@ -1,6 +1,6 @@
 # Audit: what can still go wrong while a movie or an episode plays (31 Dec 2026)
 
-Ordered by the repository owner: look ahead for errors while watching movies and series. Read at `cb522de2` (with T-726). No app code changed. **T-727 is a proposal and waits for approval.** Loading the next episode ahead was declined by the owner.
+Ordered by the repository owner: look ahead for errors while watching movies and series. Read at `cb522de2` (with T-726). **Update:** the owner approved T-727 on 31 Dec 2026; it is coded, result in `docs/tasks/T-727-movie-faults.md`. Loading the next episode ahead was declined by the owner.
 
 ## Measured
 
@@ -23,6 +23,7 @@ Ordered by the repository owner: look ahead for errors while watching movies and
 | ME-02 | high | `PlayerScreen.onPlayerError`, limit of `errorRetries` | After an outage of the provider of more than about a minute nothing tries again. `onAvailable` helps only when the network of the TV itself comes back | A title that had played asks again quietly every 30 s for 15 minutes while its message stays; not after 401, 403, 404, 410 or 451 and not for a decoder |
 | ME-03 | medium | `FilmReserve.load`: `if (total < 0L \|\| empty) total = pos` | An empty answer is taken as the end of the file although the length is known | Believe it only when a second connection says the same, with a pause in between; until then a dropped connection like any other |
 | ME-04 | medium | `STATE_ENDED` with `NoJumpLogic.cutShort` | A file that ends much too early closes the page or starts the next episode without a word (read in the code, not run). With ME-03 a single empty answer can lead there when nobody knows the length | Open the place once more; when it ends there again: say that the file of the provider is incomplete, with "Other source" and "Back" |
+| ME-04, correction | medium | measured while T-727 was coded | A cut MP4 or MKV that names its length does **not** close the page: it shows the loading sign for about 50 s and then a general error. Cut exactly between two clusters, the picture stands while the time goes on. What ME-04 says holds only for files whose length follows what is there; that case was not run | See T-727 |
 | ME-05 | low | Matroska index behind the end of a cut file | The title does not open (measured) | Not proposed: rare, needs a change in the extractor |
 | ME-06 | low | `StallLogic.tooMany`, `switchSource("Ruckelt")` | Three stops in two minutes change to another version of the same language, also one of the same size from the same server, which starts with an empty reserve (read, not run) | Change only to a smaller version |
 

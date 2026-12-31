@@ -244,6 +244,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     val loadSign = remember(built) { LoadSign() }
     /** T-653: the place of a title whose file cannot jump. */
     val kept = remember { KeptPlace() }
+    /** T-727: leads past a damaged place; how often a title was asked for again after the last attempt. */
+    val damage = remember { DamagedPlace() }
+    val later = remember { intArrayOf(0) }
     fun signBegins(w: LoadSignLogic.Wait) = loadSign.begin(w, System.currentTimeMillis(), built.traffic.total)
     /** T-648: how long nothing arrives over several jumps. */
     val quiet = remember { QuietLimit() }
@@ -512,6 +515,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         cur = cur.copy(startMs = PlayerRecoveryLogic.retryAt(cur.live, kept.goOnAt(cur.url, cur.startMs, player.currentPosition, player.isCurrentMediaItemSeekable), cur.startMs), note = null)
         LiveTimeshift.stop(); player.stop(); player.clearMediaItems()
         built.reserve?.drop()   // T-721: asked for by the viewer: everything anew
+        damage.reset(); kept.goesOn()   // T-727
         openTick++
     }
 
@@ -522,7 +526,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     }
 
     /** Switch to another (preferably smaller) source – after an error or on stutter. true = switched. */
-    fun switchSource(reason: String, sameFirst: Boolean = false): Boolean {
+    fun switchSource(reason: String, sameFirst: Boolean = false, smaller: Boolean = false): Boolean {
         // T-222: live channels only with "Live TV: other quality on stutter" (PlaybackPrefs.liveFallback), never archive shows
         if (!PlaybackTuningLogic.mayFallback(PlaybackPrefs.autoFallback, PlaybackPrefs.liveFallback, cur.live, cur.archive != null)) return false
         // T-532: read from the state, not from the values captured when the player listeners were set up
@@ -534,7 +538,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         val tried = alts.indices.filter { alts[it].url in triedUrls }.toSet()
         val own = LiveFallbackLogic.nextOwn(ownUrls, cur.url, triedUrls)
         val ni = alts.indexOfFirst { it.url == own }.takeIf { it >= 0 }
-            ?: QualityLogic.fallback(alts.map { it.quality }, curI, tried, sameFirst) ?: return false
+            ?: QualityLogic.fallback(alts.map { it.quality }, curI, tried, sameFirst, smaller) ?: return false
         // 4K had to give way because of stutter/decoder: counts for the learned device limit (a dead link does not)
         if (!cur.live && !sameFirst && QualityLogic.rank(alts[curI].quality) >= 4 && QualityLogic.rank(alts[ni].quality) < 4) trouble4k()
         val at = kept.goOnAt(cur.url, cur.startMs, player.currentPosition.coerceAtLeast(0L), player.isCurrentMediaItemSeekable)
@@ -1557,6 +1561,24 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     }
                     return
                 }
+                // T-727: the file of a title that had played cannot be read here: once more, then past the place
+                val fault = if (cur.live || cur.archive != null || !readyOnce || cannotJump()) FilmTroubleLogic.Fault.NONE else FilmTroubleLogic.fault(e.errorCode, status, readerFailed(e.cause))
+                if (fault != FilmTroubleLogic.Fault.NONE) {
+                    built.reserve?.drop()
+                    val to = damage.next(cur.url, player.currentPosition, kept.fullOf(cur.url, cur.startMs, player.duration), fault)
+                    if (to != DamagedPlace.LOST) {
+                        if (to >= 0L) Diag.note("Damaged file: goes on " + (to - damage.from) / 1000 + " s later")
+                        planReconnect(500L, LiveRecoverLogic.Fault.ERROR, e) {
+                            if (to >= 0L) { notice = FILE_SKIPPED; player.seekTo(to) }
+                            player.prepare()
+                        }
+                        return
+                    }
+                    if (damage.from >= 0L) player.seekTo(damage.from)   // the place to keep and to go on at
+                    if (!switchSource("Quelle gestört", sameFirst = true)) { Diag.note("Damaged file: nothing readable follows"); msg = FILE_INCOMPLETE; stuck = true; if (Boomer.enabled) boomerFail = true }
+                    else { pError = false; msg = null }
+                    return
+                }
                 // R-05: the queued copy of T-267 could not open (a panel that frees the old connection late): a live end, not a dead link
                 // T-722: not "too many connections", which was asked again every 0.8 s: that has its own pauses (T-668)
                 if (!LiveRecoverLogic.connectionLimit(status) && LiveCopyLogic.errorIsLiveEnd(liveNow, player.hasNextMediaItem(), e.errorCode)) {
@@ -1627,9 +1649,9 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 } else {
                     // Finally failed: remember the link (only if the link is the cause) and try another source
                     // T-379b: one report line (no address, no header values); a browser value that did not help is forgotten
-                    Diag.note(StreamAccessLogic.reportLine(status, providerHost, StreamAccessLogic.uaSource(listUa, streamHost, providerHost), StreamHeaderLogic.namesOf(listHeaders), streamHost))
+                    if (later[0] == 0) Diag.note(StreamAccessLogic.reportLine(status, providerHost, StreamAccessLogic.uaSource(listUa, streamHost, providerHost), StreamHeaderLogic.namesOf(listHeaders), streamHost))
                     if (status == 403 && browserTried == cur.url) BrowserUa.clear(streamHost)
-                    if (cur.archive == null && !event && DeadLinkLogic.counts(status, decoder, DeviceCaps.online(ctx))) DeadLinks.fail(ctx, cur.url, DeadLinkLogic.permanent(status))
+                    if (cur.archive == null && !event && DeadLinkLogic.counts(status, decoder, DeviceCaps.online(ctx)) && later[0] == 0) DeadLinks.fail(ctx, cur.url, DeadLinkLogic.permanent(status))
                     if (switchSource(if (decoder) "Format nicht abspielbar" else "Quelle gestört", sameFirst = !decoder) ||
                         // T-654: the picture is the problem, so a larger version is allowed too
                         (decoder && (e as? androidx.media3.exoplayer.ExoPlaybackException)?.rendererFormat?.sampleMimeType?.startsWith("video/") == true && otherVersion())) { pError = false; msg = null }
@@ -1638,7 +1660,13 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         // T-648: the title was being sent and then refused for a minute: the connections, not the login
                         val shown = if (built.gate.exhausted && ConnectionGateLogic.limitStatus(status)) 458 else status
                         msg = Lang.tr(playbackErrorText(e.errorCode, shown, cur.live, TlsFallback.isHostMismatch(e), thirdParty = !providerHost)) + "  " + Lang.tr("Zurück mit der Zurück-Taste.")
-                        failed = msg.orEmpty() to HelpLinkLogic.playerCode(e.errorCode, shown, TlsFallback.isHostMismatch(e), thirdParty = !providerHost); if (Boomer.enabled) boomerFail = true; stuck = true }
+                        failed = msg.orEmpty() to HelpLinkLogic.playerCode(e.errorCode, shown, TlsFallback.isHostMismatch(e), thirdParty = !providerHost); if (Boomer.enabled) boomerFail = true; stuck = true
+                        // T-727: the provider was away for longer: asked again now and then while the message stays, and the title goes on by itself
+                        if (!cur.live && readyOnce && !decoder && FilmTroubleLogic.asksOn(e.errorCode, status, fault, later[0])) {
+                            later[0]++
+                            planReconnect(FilmTroubleLogic.LATER_MS, LiveRecoverLogic.Fault.ERROR, e) { reconnect(retries, LiveRecoverLogic.Fault.ERROR, e) { again() } }
+                        }
+                    }
                 }
             }
             override fun onPlaybackStateChanged(state: Int) {
@@ -1647,7 +1675,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 buffering = state == Player.STATE_BUFFERING
                 if (buffering && readyOnce && System.currentTimeMillis() - lastSeekT > 1500) signBegins(LoadSignLogic.Wait.REFILL)
                 if (state == Player.STATE_READY) {
-                    msg = null; retries = 0; answers.fill(0); boomerFail = false; stuck = false; limitWait = false
+                    msg = null; retries = 0; later[0] = 0; answers.fill(0); boomerFail = false; stuck = false; limitWait = false
                     built.gate.ready(); quiet.alive(System.currentTimeMillis())   // T-648
                     hungPicture.shown = true   // T-663: ready means that the picture is there
                     val opened = cur.url
@@ -1685,7 +1713,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                         AppSettings.learnBuffer(ctx)
                         if (AppSettings.bufferLearned != before) notice = "Ruckelt – Puffer wird beim nächsten Start größer"
                         // T-222: a live channel switches only when the viewer turned that on; otherwise it reconnects as before
-                        if (!cur.live) switchSource("Ruckelt") else if (!switchSource("Ruckelt")) stalls = emptyList()
+                        if (!cur.live) switchSource("Ruckelt", smaller = true) else if (!switchSource("Ruckelt")) stalls = emptyList()
                     }
                 }
                 if (state == Player.STATE_ENDED) {
@@ -1695,6 +1723,14 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     // T-653: an incomplete file: the place reached counts, not the full length, so the title is not marked as watched
                     // T-661: such a file ends where its last picture is; the length it announced decides
                     val last = if (player.duration > 0L) minOf(player.currentPosition, player.duration) else player.currentPosition
+                    // T-727: a good part is missing: that place once more over a new connection, then it is said instead of leaving the page
+                    if (!cur.live && cur.archive == null && FilmTroubleLogic.missing(last, kept.fullOf(cur.url, cur.startMs, player.duration))) {
+                        if (!cannotJump() && damage.reopens(cur.url, last)) {
+                            Diag.note("Incomplete file: ended at " + last / 1000 + " s, opened once more")
+                            built.reserve?.drop(); player.stop(); player.seekTo(last); player.prepare()
+                        } else { kept.endedAt(cur.url, cur.startMs, last); msg = FILE_INCOMPLETE; stuck = true; if (Boomer.enabled) boomerFail = true }
+                        return
+                    }
                     if (!cur.live && NoJumpLogic.cutShort(last, kept.fullOf(cur.url, cur.startMs, player.duration))) kept.endedAt(cur.url, cur.startMs, last)
                     if (cur.live && cur.archive == null) liveEnds = LiveRecoverLogic.nextEnds(liveEnds, readySince, System.currentTimeMillis())
                     readySince = 0L
@@ -1970,7 +2006,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         stuck = false; stallWatch.fill(0L); jump[0] = 0L; quiet.alive(System.currentTimeMillis())
         signBegins(LoadSignLogic.Wait.START)
         limitWait = false
-        retries = 0; answers.fill(0); msg = null; boomerFail = false; buffering = true; segs = emptyList(); pos = 0; dur = 0; buffered = 0
+        retries = 0; later[0] = 0; answers.fill(0); msg = null; boomerFail = false; buffering = true; segs = emptyList(); pos = 0; dur = 0; buffered = 0
         infoFor = ""; info = null; badges = emptyList(); nextDismissed = false
         if (cur.live) bannerTick++
         scrubTarget = -1L
@@ -3194,6 +3230,12 @@ private fun ScrubCard(target: () -> Long, start: () -> Long, turbo: () -> Int, m
 
 /** The other addresses of a channel: [all] = versions and own fallback channels for the menu, [own] = addresses of the latter, [same] = versions only (T-666). */
 private class LiveSources(val all: List<Variant> = emptyList(), val own: List<String> = emptyList(), val same: List<Variant> = emptyList(), val ready: Boolean = false)
+
+/**
+ * T-727: damaged bytes name lengths that lead behind the end of the file, or are no valid numbers at all (Matroska: a runtime error, which Media3 wraps).
+ * A connection that breaks comes as an HttpDataSourceException instead.
+ */
+private fun readerFailed(cause: Throwable?): Boolean = cause is java.io.EOFException || cause is androidx.media3.exoplayer.upstream.Loader.UnexpectedLoaderException
 
 /**
  * T-235 (#104, #108): reconnect a stalled movie, episode or catch-up show. prepare() does nothing unless the player is

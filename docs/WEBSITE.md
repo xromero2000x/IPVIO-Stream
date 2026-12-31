@@ -121,6 +121,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-718 | Live TV | "All channels" for French viewers: after Canal+ come beIN, Ligue 1+, DAZN and other sport, then themes; event channels near the end |
 | T-719 | Live TV | For French viewers Live TV opens on the numbered channel list; digits on the remote open the channel with that number |
 | T-720 | Player, problems with playback | A quality picked by hand stays; new message "The connection is not enough for this quality. The player menu has a smaller quality." |
+| T-727 | Player, problems with playback | New messages "Damaged part skipped" and "The provider's file is incomplete: it cannot go on from here."; after an outage the movie goes on by itself |
 | T-726 | none | Nothing to operate |
 | T-725 | Player, problems with playback | Movies load up to 2 GB ahead; free space on the TV matters (1 GB or more, best 4 GB). The technical info shows "Movie on the storage" and why it is off |
 | T-724 | none | Nothing to operate |

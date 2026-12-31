@@ -22,6 +22,8 @@ class IptvLoadErrorPolicy(
         if (e is HttpDataSource.InvalidResponseCodeException && isFinalStatus(e.responseCode)) return C.TIME_UNSET
         if (e is HttpDataSource.InvalidResponseCodeException && live() && LiveRecoverLogic.connectionLimit(e.responseCode)) return C.TIME_UNSET
         if (TlsFallback.isHostMismatch(e)) return C.TIME_UNSET
+        // T-727: not the connection (that has a class of its own): a damaged file names a length behind its end, and the same bytes come again
+        if (e is java.io.EOFException && !live() && loadErrorInfo.errorCount >= 2) return C.TIME_UNSET
         return super.getRetryDelayMsFor(loadErrorInfo)
     }
 

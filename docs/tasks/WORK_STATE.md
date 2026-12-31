@@ -1,3 +1,10 @@
+## UPDATE 2026-12-31 - T-727: a movie gets over faults of the file and the provider (coded, not merged)
+
+- `docs/tasks/T-727-movie-faults.md`, B-1025. Five corrections approved by the owner.
+- Checks: 5,200 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; laboratory `ErrLab` 8 cases with the final code. **Not device tested.**
+- Next step: the owner tests B-1025 and decides about `main`.
+- Next free: T-728, B-1026, TESTING T582, ADR 0016.
+
 ## UPDATE 2026-12-31 - Audit: errors while a movie plays (no app code)
 
 - `docs/audit/movie-errors-2026-12-31.md`, laboratory `docs/testing/ErrLab.kt.txt`. Proposal T-727 (damaged place, long outage, empty answer, cut file, change of version): waits for approval.

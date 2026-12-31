@@ -5,7 +5,15 @@ import org.junit.Before
 import org.junit.Test
 
 class I18nCoreTest {
-    @Before fun setUp() { I18nCore.load(DictA, DictB, DictC, DictD, DictE, DictF, DictG, DictH, DictI) }
+    /**
+     * T-727: the texts are shared by all tests of a process. After a test that asked [Lang] for the language, blocks wait until they are needed, and
+     * the rows added below never arrived: three tests failed or passed with the order of the test classes. Here everything that waits is registered first.
+     */
+    @Before fun setUp() {
+        I18nCore.source({ null }) { Lang.registerDictionaries() }
+        I18nCore.export(EN)
+        I18nCore.load(DictA, DictB, DictC, DictD, DictE, DictF, DictG, DictH, DictI)
+    }
 
     private val EN = 1; private val TR = 2; private val BS = 3; private val HR = 4; private val SR = 5; private val DE = 0
 
