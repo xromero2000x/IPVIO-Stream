@@ -2558,7 +2558,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         }
 
         if ((AppSettings.clockOn || AppSettings.endOverlayOn) && !controls && panel == Panel.NONE) POverlays(posNow, durNow) { SPEEDS[speedIdx] }
-        if (techOn) PTechOverlay(player) { (aheadMs() - (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)).coerceAtLeast(0L) }
+        if (techOn) PTechOverlay(player, reserve = built.reserve, stored = { (aheadMs() - (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)).coerceAtLeast(0L) })
 
         // ---------------------------------------------------------------- Skip & next episode
         val seg0 = activeSeg?.takeIf { segVisible || controls }

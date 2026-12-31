@@ -14,6 +14,7 @@ Options: (1) more memory: not there on these TVs. (2) The cache of Media3 (`Cach
 
 - Option 3, for movies and episodes that are one file over http. Live TV, HLS, DASH, catch-up and downloads stay as they were.
 - One connection at a time, because many providers allow only one.
+- Changed on 31 Dec 2026 (T-725): up to 2 GB, at most half of the free space above 608 MB, because most TVs of the users have 4 to 5 GB free.
 - Up to 608 MB, 400 MB stay free on the device. Files of 16 MB are deleted right after opening, so nothing stays behind after a crash.
 - The storage must never hold the film: any trouble switches the reserve off for this title, and the player goes on over its own connection.
 - Loading slows down to four times the speed of the film once a minute is there, to leave the processor to the decoder.

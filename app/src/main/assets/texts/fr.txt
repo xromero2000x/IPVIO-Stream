@@ -1,4 +1,4 @@
-3418
+3422
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦L’application demande à TMDB avec votre clé les listes de titres et, pour chaque titre adapté, la classification : au plus {#0} requêtes au début, puis pour les nouveaux titres et l’actualisation. Pour la classification, les numéros TMDB de ces titres sont envoyés, rien d’autre de votre playlist. Le chargement s’exécute en arrière-plan et se met en pause pendant la lecture.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦Un tampon plus grand charge davantage de film à l’avance et évite les saccades sur une connexion faible ; en contrepartie, le démarrage est un peu plus long et la mémoire utilisée plus importante. « Automatique » démarre normalement et agrandit le tampon de lui-même en cas de saccades répétées (actuellement niveau {#0}). S’applique à partir du prochain titre lancé.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Votre bibliothèque contient {#0} films et séries – la limite pour les genres automatiques est de {#1}. Dans Paramètres > Playlists > « Langues des contenus », masquez les langues inutiles. Les genres sont ensuite détectés en arrière-plan.
@@ -1217,6 +1217,10 @@ Fertige Designs¦Thèmes prêts à l'emploi
 Fertige Looks zum Auswählen. Komplette Designs stellen Farben, Stil, Schrift und Fokus ein, Farbdesigns nur die Farben.¦Des apparences prêtes. Les designs complets règlent couleurs, style, police et focus ; les designs de couleur, seulement les couleurs.
 Filipino¦Filipino
 Film¦Film
+Film auf dem Speicher: %1 MB voraus, %2 MB frei¦Film sur le stockage : %1 Mo d'avance, %2 Mo libres
+Film auf dem Speicher: aus, der Speicher antwortet nicht¦Film sur le stockage : désactivé, le stockage ne répond pas
+Film auf dem Speicher: aus, nur %1 MB frei¦Film sur le stockage : désactivé, seulement %1 Mo libres
+Film auf dem Speicher: in den Einstellungen ausgeschaltet¦Film sur le stockage : désactivé dans les réglages
 Film noir¦Film noir
 Film oder Serie?¦Film ou série ?
 Film, Serie oder Sender¦Film, série ou chaîne
@@ -1862,7 +1866,7 @@ Logos und Namen¦Logos et noms
 Los geht's¦C’est parti
 Lustig¦Drôle
 Lädt¦Chargement
-Lädt bis zu 10 Minuten im Voraus auf den Speicher des Geräts (höchstens 600 MB). So läuft der Film weiter, wenn die Verbindung kurz schwach ist. Beim Verlassen wird alles gelöscht.¦Charge jusqu’à 10 minutes à l’avance sur le stockage de l’appareil (600 Mo au maximum). Le film continue ainsi quand la connexion faiblit un moment. Tout est effacé quand vous quittez.
+Lädt bis zu 60 Minuten im Voraus auf den Speicher des Geräts (höchstens 2 GB). So läuft der Film weiter, wenn die Verbindung kurz schwach ist. Beim Verlassen wird alles gelöscht.¦Charge jusqu’à 60 minutes à l’avance sur le stockage de l’appareil (2 Go au maximum). Le film continue ainsi quand la connexion faiblit un moment. Tout est effacé quand vous quittez.
 Lädt …¦Chargement …
 Länder¦Pays
 Länder werden ergänzt¦Ajout des pays

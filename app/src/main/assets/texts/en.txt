@@ -1,4 +1,4 @@
-3418
+3422
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦The app asks TMDB with your key for title lists and, for every suitable title, for the age rating: at most {#0} requests at first, later for new titles and to refresh. For the rating the TMDB numbers of these titles are sent, nothing else from your playlist. Loading runs in the background and pauses while something is playing.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦A larger buffer loads more of the film in advance and prevents stuttering on a weak connection; in return the start takes a little longer and more memory is used. “Automatic” starts normally and enlarges the buffer by itself if playback stutters repeatedly (currently level {#0}). Applies from the next title you start.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Your library has {#0} movies and series – the limit for automatic genres is {#1}. In Settings > Playlists > “Content languages”, hide the languages you don’t need. Genres are then detected in the background.
@@ -1217,6 +1217,10 @@ Fertige Designs¦Ready-made designs
 Fertige Looks zum Auswählen. Komplette Designs stellen Farben, Stil, Schrift und Fokus ein, Farbdesigns nur die Farben.¦Ready-made looks. Complete designs set colours, style, font and focus; colour designs set the colours only.
 Filipino¦Filipino
 Film¦Movie
+Film auf dem Speicher: %1 MB voraus, %2 MB frei¦Movie on the storage: %1 MB ahead, %2 MB free
+Film auf dem Speicher: aus, der Speicher antwortet nicht¦Movie on the storage: off, the storage does not respond
+Film auf dem Speicher: aus, nur %1 MB frei¦Movie on the storage: off, only %1 MB free
+Film auf dem Speicher: in den Einstellungen ausgeschaltet¦Movie on the storage: switched off in the settings
 Film noir¦Film noir
 Film oder Serie?¦Movie or series?
 Film, Serie oder Sender¦Movie, series or channel
@@ -1862,7 +1866,7 @@ Logos und Namen¦Logos and names
 Los geht's¦Let's go
 Lustig¦Funny
 Lädt¦Loading
-Lädt bis zu 10 Minuten im Voraus auf den Speicher des Geräts (höchstens 600 MB). So läuft der Film weiter, wenn die Verbindung kurz schwach ist. Beim Verlassen wird alles gelöscht.¦Loads up to 10 minutes ahead onto the storage of the device (at most 600 MB). The movie then plays on when the connection is weak for a moment. Everything is deleted when you leave.
+Lädt bis zu 60 Minuten im Voraus auf den Speicher des Geräts (höchstens 2 GB). So läuft der Film weiter, wenn die Verbindung kurz schwach ist. Beim Verlassen wird alles gelöscht.¦Loads up to 60 minutes ahead onto the storage of the device (at most 2 GB). The movie then plays on when the connection is weak for a moment. Everything is deleted when you leave.
 Lädt …¦Loading …
 Länder¦Countries
 Länder werden ergänzt¦Adding countries

@@ -1,4 +1,4 @@
-3418
+3422
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦La app pide a TMDB con tu clave las listas de títulos y, para cada título adecuado, la clasificación por edad: como máximo {#0} solicitudes al principio, después para títulos nuevos y para actualizar. Para la clasificación se envían los números TMDB de esos títulos, nada más de tu lista. La carga se ejecuta en segundo plano y se pausa durante la reproducción.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦Un búfer mayor carga más película por adelantado y evita los tirones con una conexión débil; a cambio el inicio tarda algo más y se usa más memoria. “Automático” empieza con normalidad y amplía el búfer por sí solo si hay tirones repetidos (actualmente nivel {#0}). Se aplica desde el siguiente título que inicies.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Tu biblioteca tiene {#0} películas y series; el límite para los géneros automáticos es {#1}. En Ajustes > Listas > «Idiomas del contenido», oculta los idiomas que no necesites. Después, los géneros se detectan en segundo plano.
@@ -1217,6 +1217,10 @@ Fertige Designs¦Diseños listos
 Fertige Looks zum Auswählen. Komplette Designs stellen Farben, Stil, Schrift und Fokus ein, Farbdesigns nur die Farben.¦Aspectos listos. Los diseños completos ajustan colores, estilo, fuente y foco; los de color, solo los colores.
 Filipino¦Filipino
 Film¦Película
+Film auf dem Speicher: %1 MB voraus, %2 MB frei¦Película en el almacenamiento: %1 MB por delante, %2 MB libres
+Film auf dem Speicher: aus, der Speicher antwortet nicht¦Película en el almacenamiento: desactivado, el almacenamiento no responde
+Film auf dem Speicher: aus, nur %1 MB frei¦Película en el almacenamiento: desactivado, solo %1 MB libres
+Film auf dem Speicher: in den Einstellungen ausgeschaltet¦Película en el almacenamiento: desactivado en los ajustes
 Film noir¦Cine negro
 Film oder Serie?¦¿Película o serie?
 Film, Serie oder Sender¦Película, serie o canal
@@ -1862,7 +1866,7 @@ Logos und Namen¦Logos y nombres
 Los geht's¦Empezar
 Lustig¦Divertido
 Lädt¦Cargando
-Lädt bis zu 10 Minuten im Voraus auf den Speicher des Geräts (höchstens 600 MB). So läuft der Film weiter, wenn die Verbindung kurz schwach ist. Beim Verlassen wird alles gelöscht.¦Carga hasta 10 minutos por adelantado en el almacenamiento del dispositivo (600 MB como máximo). Así la película sigue cuando la conexión falla un momento. Al salir se borra todo.
+Lädt bis zu 60 Minuten im Voraus auf den Speicher des Geräts (höchstens 2 GB). So läuft der Film weiter, wenn die Verbindung kurz schwach ist. Beim Verlassen wird alles gelöscht.¦Carga hasta 60 minutos por adelantado en el almacenamiento del dispositivo (2 GB como máximo). Así la película sigue cuando la conexión falla un momento. Al salir se borra todo.
 Lädt …¦Cargando …
 Länder¦Países
 Länder werden ergänzt¦Añadiendo países

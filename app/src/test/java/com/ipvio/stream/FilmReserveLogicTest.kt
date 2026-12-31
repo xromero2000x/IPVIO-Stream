@@ -24,6 +24,9 @@ class FilmReserveLogicTest {
 
     @Test fun theReserveLeavesRoomOnTheDevice() {
         assertEquals("plenty of room", FilmReserveLogic.MAX, FilmReserveLogic.limit(0, 5_000 * mb))
+        assertEquals("half of what is free", 1_504 * mb, FilmReserveLogic.limit(0, 3_010 * mb)); assertEquals("the same while it grows", 1_504 * mb, FilmReserveLogic.limit(1_000 * mb, 2_010 * mb))
+        assertEquals("as before with 1 GB", 608 * mb, FilmReserveLogic.limit(0, 1_024 * mb))
+        assertEquals(listOf(8L, 12L, 76L, 128L), listOf(64L, 96L, 608L, 2_048L).map { FilmReserveLogic.back(it * mb) / mb })
         assertEquals("a part", 96 * mb, FilmReserveLogic.limit(0, 500 * mb))
         assertEquals("what it holds counts as free", 96 * mb, FilmReserveLogic.limit(96 * mb, 404 * mb))
         assertEquals("too little", 0L, FilmReserveLogic.limit(0, 450 * mb)); assertEquals(0L, FilmReserveLogic.limit(0, 0))
@@ -94,6 +97,15 @@ class FilmReserveLogicTest {
         assertEquals("Reserve: movie needs 8.0 Mbit/s, 24.5 arrived, up to 598 s ahead, 3 connections, 2 drops hidden, 0 stops", FilmReserveLogic.line(8.0, 24.5, 598_200, 3, 2, 0))
 
     @Test fun theTechnicalInfoShowsTheStorageToo() { assertEquals(TechText.secs(1_000), TechText.buffer(1_000, 0)); assertEquals(TechText.secs(1_000) + " + 245 s", TechText.buffer(1_000, 245_300)) }
+
+    /** T-725 */
+    @Test fun theTechnicalInfoSaysHowTheStorageStands() {
+        assertNull(ReserveText.line(Triple(ReserveLook.NONE, 0L, 0L)))
+        for (code in I18nCore.CODES - "de") for (key in listOf(STORE_ON, STORE_SPACE, STORE_SILENT, STORE_SETTING)) {
+            val t = I18nCore.translate(key, I18nCore.CODES.indexOf(code)); assertTrue("$code $key", t != key); for (n in listOf("%1", "%2")) assertEquals(code, n in key, n in t)
+        }
+        for (l in ReserveLook.entries - ReserveLook.NONE) assertFalse('%' in ReserveText.line(Triple(l, 100 * mb, 900 * mb))!!)
+    }
 
     @Before fun load() = Lang.registerDictionaries()
 
