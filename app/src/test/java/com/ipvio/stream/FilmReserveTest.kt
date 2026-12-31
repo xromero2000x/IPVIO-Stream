@@ -152,8 +152,38 @@ class FilmReserveTest {
     }
 
     @Test fun theLoadingCalmsDownWithAGoodReserve() {
-        val s = Server(400L * mb); val f = reserve(s); f.needs(100.0); val r = f.reader(); r.open("q", 0)   // 60 s are 6 MB; then 400 bytes per ms
-        until("60 s") { f.state().stored >= 6L * mb }; val before = f.state().stored; Thread.sleep(1_000); val more = f.state().stored - before
-        assertTrue("$more", more in 200_000L..900_000L); f.title(null, null)
+        val s = Server(900L * mb); val f = reserve(s); f.needs(1_500.0); val r = f.reader(); r.open("q", 0)   // 60 s are 86 MB; then 6,000 bytes per ms
+        until("60 s") { f.state().stored >= 90L * mb }; val before = f.state().stored; Thread.sleep(1_000); val more = f.state().stored - before
+        assertTrue("$more", more in 3_000_000L..9_000_000L); f.title(null, null)
+    }
+
+    /** T-726: a server that would close a connection nobody reads from sees one that never rests. */
+    @Test fun aNearlyFullReserveLoadsOnAtTheSpeedOfTheFilm() {
+        free = (400L + 256) * mb; val s = Server(3_000L * mb); val f = reserve(s); f.needs(3_000.0); val r = f.reader(); r.open("q", 0)
+        until("nearly full", 30_000) { f.state().stored >= 185L * mb }
+        val end = System.currentTimeMillis() + 5_000; var next = System.currentTimeMillis()
+        while (System.currentTimeMillis() < end) { take(r, 60_000); next += 20; Thread.sleep(maxOf(0L, next - System.currentTimeMillis())); assertTrue("never full", !f.state().full) }
+        assertTrue("" + f.state().stored / mb, f.state().stored / mb in 175L..210L); assertEquals(1, s.asked.size); f.title(null, null)
+    }
+
+    /** T-726: the film before waits for a refusal to end when the viewer opens another one. */
+    @Test fun aFilmThatIsLeftOpensNoConnectionAnyMore() {
+        val opened: MutableList<String> = Collections.synchronizedList(ArrayList()); val s = Server(50L * mb)
+        val f = FilmReserve<String>({ dir }, { free }, { val l = s.line(); object : ReserveLine<String> by l {
+            override fun open(request: String, position: Long): Long {
+                if (request == "old") try { Thread.sleep(3_000) } catch (e: InterruptedException) { throw java.io.InterruptedIOException() }
+                opened += request; return l.open(request, position)
+            } } })
+        f.title("a", "http://x/1.mp4"); thread { runCatching { f.reader().open("old", 0) } }; Thread.sleep(300)
+        f.title("b", "http://x/2.mp4"); val t = System.currentTimeMillis(); val r = f.reader(); r.open("new", 0); take(r, 100_000)
+        assertTrue("at once", System.currentTimeMillis() - t < 1_500); Thread.sleep(3_200); assertEquals(listOf("new"), opened.toList()); f.title(null, null)
+    }
+
+    /** T-726: a jump by mistake does not cost all that was loaded. */
+    @Test fun afterAJumpThePlaceBeforeIsGivenUpFromItsEnd() {
+        free = (400L + 160) * mb; val s = Server(2_000L * mb); val f = reserve(s); val r = f.reader(); r.open("q", 0); until("full") { f.state().full }
+        s.delayMs = 5; r.close(); f.jumped(); val b = f.reader(); b.open("q", 1_000L * mb); take(b, 20L * mb); b.close()
+        f.jumped(); val c = f.reader(); c.open("q", mb.toLong()); take(c, 60L * mb); assertTrue("still there: " + s.asked, s.asked.none { it in 1L..61L * mb })
+        f.title(null, null)
     }
 }
