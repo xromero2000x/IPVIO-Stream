@@ -1,3 +1,11 @@
+## UPDATE 2026-12-31 - T-726: review of the reserve on the storage (goes into main)
+
+- `docs/tasks/T-726-reserve-review.md`, B-1022. One error (a film that was left could still open a connection) and six improvements.
+- Checks: 5,193 JVM tests, 0 failed, 3 skipped; debug and bench builds; check scripts clean; `ReserveLab` (real player screen) and `CompareLab` (24 runs of 80 s, no stop) in the laboratory. The three new tests fail with the code before. **Not device tested.**
+- Open for the owner: loading the start of the next episode ahead (own task).
+- Goes into `main` with the owner's yes of 31 Dec 2026 (no release, the version stays). A result from the TV is not known yet.
+- Next free: T-727, B-1025, TESTING T581, ADR 0016.
+
 ## UPDATE 2026-12-31 - T-725: larger reserve for movies (goes into main)
 
 - `docs/tasks/T-725-larger-reserve.md`, B-1022. Up to 2 GB on the storage, tried again after 60 s, visible in the technical info. Ordered by the repository owner, who counts on 4 to 5 GB free on most TVs.

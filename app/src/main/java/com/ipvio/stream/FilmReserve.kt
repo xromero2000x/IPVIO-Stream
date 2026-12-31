@@ -88,6 +88,12 @@ class FilmReserve<S : Any>(
     private val rate = ArrivalRate()
     private var opens = 0
     private var hidden = 0
+    private var room = 0L   // what the reserve may take, as last looked at
+    /** T-726: longest write and read of the storage with this title (ms), for Diagnostics: whether the storage of a TV is quick enough. */
+    @Volatile var writeMs = 0L
+        private set
+    @Volatile var readMs = 0L
+        private set
     @Volatile var headers: Map<String, List<String>> = emptyMap()
         private set
     @Volatile var address: String? = null
@@ -101,7 +107,7 @@ class FilmReserve<S : Any>(
     fun title(name: String?, url: String?) = synchronized(lock) {
         wanted = name != null && url != null
         val on = wanted && allowed
-        if (!on || name != this.name) { clear(); total = -1L; off = false; offs = 0; opens = 0; hidden = 0; rate.clear(); pace = 0.0; headers = emptyMap(); address = null }
+        if (!on || name != this.name) { clear(); total = -1L; off = false; offs = 0; opens = 0; hidden = 0; writeMs = 0L; readMs = 0L; rate.clear(); pace = 0.0; headers = emptyMap(); address = null }
         this.name = if (on) name else null
         file = if (on) ConnectionGateLogic.fileOf(url!!) else null
     }
@@ -159,7 +165,7 @@ class FilmReserve<S : Any>(
         request = req; failure = null; parked = false
         (window(position) ?: windows.firstOrNull { it.end == position })?.let { it.visits++; it.usedAt = clock() }
         // The connection hangs: the player asks anew, so a new one is made; the old one ends by itself
-        if (thread != null && lineAt >= 0L && !full && clock() - lastData > HANGS_MS) { run++; thread = null; lineAt = -1L }
+        if (thread != null && lineAt >= 0L && !full && clock() - lastData > HANGS_MS) { leave(); lineAt = -1L }
         wake()
         while (true) {
             if (reader !== r || file == null) throw IOException(OVER)
@@ -197,7 +203,9 @@ class FilmReserve<S : Any>(
                 sleep(r)
             }
         }
+        val began = clock()
         val got = synchronized(piece.read) { piece.read.seek(at); piece.read.read(buffer, offset, n) }
+        readMs = maxOf(readMs, clock() - began)
         if (got <= 0) throw IOException(OVER)
         synchronized(lock) {
             window(r.pos)?.let { it.read = r.pos + got; it.usedAt = clock() }
@@ -220,6 +228,12 @@ class FilmReserve<S : Any>(
 
     // ---------------------------------------------------------------- the loading thread
 
+    /**
+     * The loading thread is no longer wanted. T-726: it is woken as well: one that waited for a refusal to end (T-648) opened its connection for the film before
+     * while the next one was already playing.
+     */
+    private fun leave() { run++; thread?.takeIf { it !== Thread.currentThread() }?.interrupt(); thread = null }
+
     private fun wake() {
         if (thread != null) { lock.notifyAll(); return }
         val n = run
@@ -237,6 +251,7 @@ class FilmReserve<S : Any>(
         var empty = false   // the open connection has brought nothing yet
         var ticked = 0L   // since when the time counts for the arriving speed, 0 = it does not
         val buf = ByteArray(BLOCK)
+        var calm = false
         fun shut() { l?.let { runCatching { it.close() } }; l = null; at = -1L }
         fun tick(bytes: Int) { val t = clock(); if (ticked > 0L) rate.add(t - ticked, bytes.toLong()); ticked = t }
         /** The connection ended. The player learns of it only when it has nothing left and the server brought nothing. */
@@ -309,6 +324,7 @@ class FilmReserve<S : Any>(
                 }
                 if (n == 0) continue
                 val piece = synchronized(lock) { if (mine != run) return; writingSince = clock(); into.pieces[pos / FilmReserveLogic.PIECE] } ?: return
+                val began = clock()
                 try {
                     synchronized(piece.write) { piece.write.seek(pos % FilmReserveLogic.PIECE); piece.write.write(buf, 0, n) }
                 } catch (e: IOException) {
@@ -316,6 +332,8 @@ class FilmReserve<S : Any>(
                     synchronized(lock) { writingSince = 0L; if (mine == run) switchOff("the storage refuses (" + e.javaClass.simpleName + ")", ReserveLook.STORAGE) }
                     return
                 }
+                val wrote = clock() - began
+                writeMs = maxOf(writeMs, wrote)
                 brought += n; empty = false
                 if (brought >= GOOD_BYTES) tries = 0
                 synchronized(lock) {
@@ -328,8 +346,13 @@ class FilmReserve<S : Any>(
                     lock.notifyAll()
                     // Enough is there: load on at a steady pace, so that the decoder keeps its time
                     val r = reader
-                    if (pace > 0.0 && r != null && chainEnd(r.pos) - r.pos > pace * FilmReserveLogic.CALM_MS) {
-                        owed += n / (pace * FilmReserveLogic.PACE)
+                    val ahead = if (pace > 0.0 && r != null) chainEnd(r.pos) - r.pos else 0L
+                    val rests = ahead > pace * FilmReserveLogic.CALM_MS && ahead > 0L
+                    // T-726: the picture goes first on the processor; without a good reserve the loading counts as much
+                    if (rests != calm) { calm = rests; Thread.currentThread().priority = if (calm) Thread.NORM_PRIORITY - 1 else Thread.NORM_PRIORITY }
+                    if (rests) {
+                        // T-726: a storage that writes slowly gets as much time for the player's reads as it needed for the write
+                        owed += maxOf(n / FilmReserveLogic.speed(pace, ahead, room), wrote.toDouble())
                         if (owed >= 20.0) { lock.wait(minOf(owed.toLong(), LOOK_MS)); owed = 0.0; ticked = clock() }
                     }
                 }
@@ -375,13 +398,20 @@ class FilmReserve<S : Any>(
     private fun room(r: Reader): Boolean {
         val dir = place() ?: run { switchOff("no folder", ReserveLook.STORAGE); return false }
         val limit = FilmReserveLogic.limit(held() * FilmReserveLogic.PIECE, usable(dir))
+        room = limit
         val back = FilmReserveLogic.back(limit)
         fun fits() = (held() + 1) * FilmReserveLogic.PIECE <= limit
         if (fits()) return true
         val now = clock()
         val chain = generateSequence(window(r.pos) ?: windows.firstOrNull { it.end == r.pos }) { window(it.end) }.toSet()
         val others = windows.filter { it !in chain }.sortedBy { it.usedAt }
-        for (o in others) { if (now - o.usedAt < SIDE_MS && limit > 0L) continue; gone(o); windows.remove(o); if (fits()) return true }
+        for (o in others) {
+            if (now - o.usedAt < SIDE_MS && limit > 0L) continue
+            // T-726: from its end, a piece at a time: after a jump by mistake the viewer comes back to what is left
+            while (!fits() && o.pieces.isNotEmpty()) { val last = o.pieces.lastKey(); away(o.pieces.remove(last)!!); o.end = last * FilmReserveLogic.PIECE }
+            if (o.end <= o.start) { gone(o); windows.remove(o) }
+            if (fits()) return true
+        }
         for (c in chain) while (!fits()) {
             val first = c.pieces.firstKey() ?: break
             val until = (first + 1) * FilmReserveLogic.PIECE
@@ -418,7 +448,7 @@ class FilmReserve<S : Any>(
     }
 
     private fun switchOff(why: String, look: ReserveLook) {
-        off = true; offAt = clock(); offs++; this.why = look; run++; thread = null; lineAt = -1L; full = false
+        off = true; offAt = clock(); offs++; this.why = look; leave(); lineAt = -1L; full = false
         note("Reserve: off, $why")
         lock.notifyAll()
     }
@@ -431,7 +461,7 @@ class FilmReserve<S : Any>(
     private fun sweep() { while (true) { val p = synchronized(lock) { waste.firstOrNull() } ?: return; p.close(); synchronized(lock) { waste.remove(p); if (waste.isEmpty()) return } } }
 
     private fun clear(stop: Boolean = true) {
-        if (stop) { run++; thread = null; reader = null; lineAt = -1L; openedAt = -1L; full = false }
+        if (stop) { leave(); reader = null; lineAt = -1L; openedAt = -1L; full = false }
         windows.forEach { gone(it) }; windows.clear()
         failure = null; parked = false; writingSince = 0L
         lock.notifyAll()
