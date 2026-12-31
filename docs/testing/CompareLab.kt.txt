@@ -1,0 +1,62 @@
+// Laboratory for movies that stop every 20 to 40 seconds: the loading chain of the app (gate, retries, load control) against servers with habits.
+package com.ipvio.stream
+
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.*
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
+import java.io.RandomAccessFile
+import java.net.*
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** The chain of the official project (no gate, no reserve, dev of 31 Dec 2026) against this one with much, little and no room on the storage. */
+@androidx.media3.common.util.UnstableApi
+abstract class CompareLab {
+    private class R(val name: String, val h: Habit, val p: ExoPlayer, val f: FilmReserve<DataSpec>?, val w: FilmPatience?) { var ready = 0L; var wait = 0L; var lost = 0L; val stops = ArrayList<String>(); val curve = ArrayList<Int>(); var err = ""; val notes = ArrayList<String>() }
+    protected fun go(habits: List<() -> Habit>) {
+        val c = RuntimeEnvironment.getApplication(); val sec = (System.getenv("STUT_S") ?: "75").toInt(); val dir = File(System.getProperty("java.io.tmpdir"), "cmp-lab"); val mb = 1048576L
+        val runs = habits.flatMap { mk -> listOf("official" to 0L, "ours, no room" to 420 * mb, "ours, 480 MB free" to 480 * mb, "ours, 2 GB free" to 2000 * mb).map { (v, free) -> val h = mk(); h.start()
+            val plain = DefaultHttpDataSource.Factory().setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000); val gate = ConnectionGate()
+            val own = v != "official"; val http = if (own) DataSource.Factory { GateDataSource(plain.createDataSource(), gate) } else plain
+            val plan = Mem.bufferPlan(h.tier); val heap = 256L shl 20; val bytes = BufferLogic.byteLimit(plan[4], heap)
+            val lc = OnDemandLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(plan[0], plan[1], plan[2], plan[3]).setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build(), plan[1] * 1000L, bytes, plan[0] * 1000L, heap, plan[2].toLong(), plan[3].toLong())
+            var f: FilmReserve<DataSpec>? = null; var w: FilmPatience? = null; val notes = ArrayList<String>()
+            if (own) { lateinit var x: FilmReserve<DataSpec>; x = FilmReserve({ dir }, { free - x.heldBytes }, { SourceLine(http.createDataSource()) }, { synchronized(notes) { notes += it } }); f = x; w = FilmPatience(x::state, { System.nanoTime() / 1_000_000 }); lc.reserve(w) }
+            lc.setOnDemand(true, film = own)
+            val src = f?.let { x -> DataSource.Factory { ReserveDataSource(http.createDataSource(), x) } } ?: http
+            val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(EatAny(C.TRACK_TYPE_VIDEO), EatAny(C.TRACK_TYPE_AUDIO)) }).setLoadControl(lc).setMediaSourceFactory(DefaultMediaSourceFactory(c).setDataSourceFactory(src).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+            val r = R(v, h, p, f, w); r.notes += notes; val t0 = System.currentTimeMillis()
+            p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { r.err += " " + e.errorCodeName.removePrefix("ERROR_CODE_") + "@" + (System.currentTimeMillis() - t0) / 1000; android.os.Handler(Looper.getMainLooper()).postDelayed({ p.prepare() }, 3_000) }
+                override fun onPlaybackStateChanged(s: Int) { val n = System.currentTimeMillis()
+                    if (s == Player.STATE_READY) { if (r.ready == 0L) r.ready = n - t0 else if (r.wait > 0) { r.lost += n - r.wait; r.stops += "%.0f(%.1f s)".format((r.wait - t0) / 1000.0, (n - r.wait) / 1000.0) }; r.wait = 0 }; if ((s == Player.STATE_BUFFERING || s == Player.STATE_IDLE) && r.ready > 0 && r.wait == 0L) r.wait = n } })
+            gate.title("t", h.url); f?.title("t", h.url); p.setMediaItem(MediaItem.fromUri(h.url)); p.playWhenReady = true; p.prepare(); r } }
+        val t0 = System.currentTimeMillis(); val e0 = android.os.SystemClock.elapsedRealtime(); var next = 0L
+        while (System.currentTimeMillis() - t0 < sec * 1000L) { val n = System.currentTimeMillis() - t0; shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis((n - (android.os.SystemClock.elapsedRealtime() - e0)).coerceIn(0, 100)))
+            runs.forEach { it.f?.needs(it.w!!.needs()) }; if (n >= next) { next += 5000; runs.forEach { r -> r.curve += ((r.w?.aheadMs(r.p.totalBufferedDuration) ?: r.p.totalBufferedDuration) / 1000).toInt() } }; Thread.sleep(8) }
+        for (r in runs) println("SIM %-38s| %-18s| start %4.1f asked %2d refused %2d lost %5.1f s stops: %s%s%s | %s".format(r.h.name, r.name, r.ready / 1000.0, r.h.asked.get(), r.h.refused.get(), (r.lost + if (r.wait > 0) System.currentTimeMillis() - r.wait else 0) / 1000.0, r.stops.joinToString(" "), if (r.wait > 0) " still" else "", r.err, r.curve.joinToString(" ")))
+        runs.forEach { it.f?.title(null, null); it.p.release(); it.h.ss.close() }
+    }
+}
+@androidx.media3.common.util.UnstableApi @RunWith(RobolectricTestRunner::class) @Config(sdk = [34])
+class CompareLabServer : CompareLab() { @Test fun run() = go(listOf(
+    { Habit("closes a resting line after 5 s", "good.mp4", idleS = 5, tier = 0) },
+    { Habit("ends each line after 15 s", "good.mp4", rate = 2_000_000, cutS = 15, tier = 0) },
+    { Habit("one line, freed 4 s late, ends at 20 s", "good.mp4", rate = 3_000_000, cutS = 20, one = true, freeMs = 4_000, tier = 0) },
+    { Habit("one line, freed 12 s late, ends at 25 s", "good.mp4", rate = 3_000_000, cutS = 25, one = true, freeMs = 12_000, tier = 0) })) }
+@androidx.media3.common.util.UnstableApi @RunWith(RobolectricTestRunner::class) @Config(sdk = [34])
+class CompareLabLine : CompareLab() { @Test fun run() = go(listOf(
+    { Habit("fast and steady", "good.mp4", tier = 0) },
+    { Habit("a tenth for 15 of 40 s", "good.mp4", rate = 4_000_000, dipEvery = 40, dipS = 15, tier = 0) },
+    { Habit("a tenth for 30 of 60 s", "good.mp4", rate = 4_000_000, dipEvery = 60, dipS = 30, tier = 0) },
+    { Habit("80 % of the need", "good.mp4", rate = 820_000, tier = 0) })) }

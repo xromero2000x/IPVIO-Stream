@@ -1,3 +1,9 @@
+## UPDATE 2026-12-31 - Audit: buffer of movies compared with the official project (no app code changed)
+
+- `docs/audit/buffer-compared-2026-12-31.md`, `docs/testing/CompareLab.kt.txt`. Proposal T-725 (BU-01 to BU-03) waits for the owner's approval.
+- T-724 is in `main` (pull requests 47 and 48).
+- Next free: T-726, B-1025, TESTING T579, ADR 0016.
+
 ## UPDATE 2026-12-30 - T-724: no learned pause without a refusal (goes into main)
 
 - `docs/tasks/T-724-no-pause-without-a-refusal.md`, B-970, last part of `docs/audit/movie-stops-2026-12-30.md`. Approved by the repository owner.
