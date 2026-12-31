@@ -7249,6 +7249,9 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `if (e.errorCode in 3000..3999) built.reserve?.drop()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Expected (T-725): the technical info shows "Movie on the storage: ... MB ahead, ... MB free", or "off" with the reason. Device test: open it during a movie, wait 10 minutes: the first number grows past 600 MB; leave the movie: the free space is back.
 - Marker: `ReserveText.line(withContext(Dispatchers.IO) { reserve.look() })` in `app/src/main/java/com/ipvio/stream/PlayerTech.kt`
+- Expected (T-726): 1. The film that is left opens no connection any more, also when it waited for a refusal to end. 2. With 60 s in reserve it loads at 4 times its need, at least 32 Mbit/s, and with a reserve of 256 MB or more at the speed of the film once the room is nearly used: one connection, no rest. 3. After a jump the place before is given up from its end, a piece at a time.
+- Marker: `private fun leave() { run++;` in `app/src/main/java/com/ipvio/stream/FilmReserve.kt`
+- Marker: `FilmReserveLogic.speed(pace, ahead, room)` in `app/src/main/java/com/ipvio/stream/FilmReserve.kt`
 - Marker: `maxOf(HALF_FROM, all / 2)` in `app/src/main/java/com/ipvio/stream/FilmReserveLogic.kt`
 - Marker: `private fun switchOff(why: String, look: ReserveLook)` in `app/src/main/java/com/ipvio/stream/FilmReserve.kt`
 - Marker: `ToggleRow(RESERVE_ON, RESERVE_HELP` in `app/src/main/java/com/ipvio/stream/SettingsHub.kt`

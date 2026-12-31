@@ -252,7 +252,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     fun reserveNote() {
         if (reserveBest[0] == 0L) return   // told already, or nothing was loaded
         val f = built.reserve?.facts() ?: return; val p = built.patience ?: return
-        if (f.first > 0) Diag.note(FilmReserveLogic.line(p.needs() * 8 / 1000, f.third?.let { it * 8 / 1000 }, reserveBest[0], f.first, f.second, p.stops))
+        if (f.first > 0) Diag.note(FilmReserveLogic.line(p.needs() * 8 / 1000, f.third?.let { it * 8 / 1000 }, reserveBest[0], f.first, f.second, p.stops, built.reserve.writeMs, built.reserve.readMs))
         reserveBest[0] = 0L
     }
     /** T-721: the server is too slow for this film: minutes of loading that would help, while the question is on screen; asked once per title. */

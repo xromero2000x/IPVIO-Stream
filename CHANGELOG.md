@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Movies and series, reserve on the storage (T-726). Fixed: opening another movie while the provider still refused a connection could open one for the movie before as well, which a provider with one connection refuses again. The reserve of a light movie is there sooner, the connection no longer rests when the reserve is nearly full, a slow storage is left more time for reading, and a jump by mistake keeps most of what was loaded. Diagnostics name the longest write and read of the storage. Not device tested.
 - Movies and series: the reserve on the storage is larger, up to 2 GB (about 35 to 70 minutes), so longer weak phases of the server or the line are not seen. It takes at most half of the free space, and 400 MB always stay free. When it had to stop, it is tried again after a minute. The technical info of the player says how much lies on the storage, or why it is off (T-725). Not device tested.
 - Movies and series: when the server ends the connection, the app asks for the next one at once. Before, it could wait up to 30 seconds after an earlier refusal, and on a TV with little memory the movie stopped (T-724). Not device tested.
 - Live TV: when the server closes, breaks or goes silent, the app connects anew while the picture plays on. Seconds the server sends twice are not shown twice, and when seconds are missing the picture goes on instead of standing (T-722). An outage longer than the reserve is still seen. Not device tested.

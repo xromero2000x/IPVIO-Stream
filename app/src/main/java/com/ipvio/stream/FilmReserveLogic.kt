@@ -30,9 +30,24 @@ object FilmReserveLogic {
     /** So much of a place that is read by turns is loaded before the connection leaves it, also when the other one is empty. */
     const val PART = 2 * MB
 
-    /** From this reserve on the film loads at [PACE] times its own speed, so that the decoder keeps its time on a weak processor. */
+    /** From this reserve on the film loads at [speed], so that the decoder keeps its time on a weak processor. */
     const val CALM_MS = 60_000L
     const val PACE = 4
+    /** T-726: a film that needs little loads at this speed (32 Mbit/s, in bytes per ms) all the same, so that its reserve is there sooner. */
+    const val LIGHT = 4_000.0
+    /** From this size on the loading slows down before the reserve is full instead of resting ([speed]); a smaller one needs all of its room. */
+    private const val STEADY_FROM = 16 * PIECE
+
+    /**
+     * T-726: bytes per ms with a good reserve. [need] = what the film needs, [ahead] = bytes loaded, [limit] = room for the reserve, 0 = not known. Near the end of
+     * the room it falls to the speed of the film itself: a connection nobody reads from is closed by many servers, and each new one can be refused.
+     */
+    fun speed(need: Double, ahead: Long, limit: Long): Double {
+        val fast = maxOf(need * PACE, LIGHT)
+        if (limit < STEADY_FROM) return fast
+        val spare = limit - back(limit) - 2 * PIECE - ahead
+        return minOf(fast, need * (1.0 + spare.toDouble() / PIECE).coerceAtLeast(0.25))
+    }
 
     /** Pauses before the next attempt while the reserve plays; after the last one it goes on with the longest. */
     private val PAUSES = longArrayOf(0L, 1_000L, 2_000L, 4_000L, 8_000L, 15_000L)
@@ -80,10 +95,11 @@ object FilmReserveLogic {
         if (margin <= 0.0) 0 else (((needMs - aheadMs).coerceAtLeast(0L) / margin) / 60_000.0).let { Math.ceil(it).toInt().coerceIn(1, (CHOSEN_MS / 60_000L).toInt()) }
 
     /** Line for Diagnostics, without a name or an address. */
-    fun line(needMbit: Double, gotMbit: Double?, bestMs: Long, opens: Int, hidden: Int, stops: Int): String {
+    fun line(needMbit: Double, gotMbit: Double?, bestMs: Long, opens: Int, hidden: Int, stops: Int, writeMs: Long = 0L, readMs: Long = 0L): String {
         fun n(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
         return "Reserve: movie needs " + (if (needMbit > 0) n(needMbit) else "?") + " Mbit/s, " + (gotMbit?.let { n(it) } ?: "?") + " arrived, up to " +
-            bestMs / 1000 + " s ahead, " + opens + " connections, " + hidden + " drops hidden, " + stops + " stops"
+            bestMs / 1000 + " s ahead, " + opens + " connections, " + hidden + " drops hidden, " + stops + " stops" +
+            if (writeMs > 0L || readMs > 0L) ", storage: longest write $writeMs ms, read $readMs ms" else ""
     }
 }
 

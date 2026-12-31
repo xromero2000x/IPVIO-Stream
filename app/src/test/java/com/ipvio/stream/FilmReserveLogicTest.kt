@@ -98,6 +98,16 @@ class FilmReserveLogicTest {
 
     @Test fun theTechnicalInfoShowsTheStorageToo() { assertEquals(TechText.secs(1_000), TechText.buffer(1_000, 0)); assertEquals(TechText.secs(1_000) + " + 245 s", TechText.buffer(1_000, 245_300)) }
 
+    /** T-726 */
+    @Test fun theLoadingSlowsDownBeforeTheReserveIsFull() {
+        val limit = 2_048 * mb
+        assertEquals("a light film", 4_000.0, FilmReserveLogic.speed(475.0, 100 * mb, limit), 0.1); assertEquals(8_000.0, FilmReserveLogic.speed(2_000.0, 100 * mb, limit), 0.1)
+        assertEquals("as fast as it is played", 2_000.0, FilmReserveLogic.speed(2_000.0, (2_048L - 128 - 32) * mb, limit), 0.1)
+        assertEquals("a pause of the viewer: slowly to the end", 500.0, FilmReserveLogic.speed(2_000.0, 1_920 * mb, limit), 0.1)
+        assertEquals("a small reserve uses all of its room", 8_000.0, FilmReserveLogic.speed(2_000.0, 90 * mb, 96 * mb), 0.1)
+        assertTrue(FilmReserveLogic.line(8.0, 20.0, 1_000, 1, 0, 0, 120, 40).endsWith("0 stops, storage: longest write 120 ms, read 40 ms"))
+    }
+
     /** T-725 */
     @Test fun theTechnicalInfoSaysHowTheStorageStands() {
         assertNull(ReserveText.line(Triple(ReserveLook.NONE, 0L, 0L)))
