@@ -1,7 +1,8 @@
-## UPDATE 2026-12-30 - T-724: no learned pause without a refusal (coded, not merged)
+## UPDATE 2026-12-30 - T-724: no learned pause without a refusal (goes into main)
 
 - `docs/tasks/T-724-no-pause-without-a-refusal.md`, B-970, last part of `docs/audit/movie-stops-2026-12-30.md`. Approved by the repository owner.
 - Checks: 5,187 JVM tests, 0 failed, 3 skipped; debug and bench builds; check scripts clean; laboratory `GateLab`. **Not device tested.**
+- Goes into `main` with the owner's yes of 31 Dec 2026 (no release, the version stays). A result from the TV is not known yet.
 - Next free: T-725, B-1025, TESTING T579, ADR 0016.
 
 ## UPDATE 2026-12-30 - Movie stops traced to the learned pause of T-648 (no app code changed)
