@@ -1,0 +1,34 @@
+// Laboratory for docs/audit/movie-errors-2026-12-31.md, not part of the app: the real player screen with damaged and cut files and a server that fails.
+// Copy as ErrLab.kt next to PictureLab.kt.txt and SeekLab.kt.txt. The class Server of SeekLab needs three more fields: refuse (answers with this status),
+// empty (so many answers 206 without a byte), cutNow (raised = open connections end), and the answer 416 behind the end of the file.
+// FMT_DIR = folder with full.mp4 (180 s, 549 KB/s, index first), light.mp4 and, made from it: bad.mp4 / bad.mkv / zero.mkv (300 KB of random bytes or zeros
+// at 45 s), cut.mp4 / cut.mkv (the first 50 s, the index still says 180 s).
+package com.ipvio.stream
+import androidx.media3.exoplayer.ExoPlayer
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+private const val T5 = "fr-w960dp-h540dp-land-television-xhdpi"
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class) @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = T5, shadows = [WeakCodec::class])
+class ErrLabBadMp4 : PictureLab() { override fun after(n: Int, p: ExoPlayer) {  }
+  @Test fun shot() { startRate = 1650000; println("SHOT ==== BadMp4"); go("erBadMp4", "bad.mp4", "", false, List(10) { W }, quiet = true); Diag.history.forEach { println("SHOT note ${it.second}") }; println("SHOT asked ${server().log}") } }
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class) @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = T5, shadows = [WeakCodec::class])
+class ErrLabBadMkv : PictureLab() { override fun after(n: Int, p: ExoPlayer) {  }
+  @Test fun shot() { startRate = 1650000; println("SHOT ==== BadMkv"); go("erBadMkv", "bad.mkv", "", false, List(10) { W }, quiet = true); Diag.history.forEach { println("SHOT note ${it.second}") }; println("SHOT asked ${server().log}") } }
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class) @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = T5, shadows = [WeakCodec::class])
+class ErrLabZeroMkv : PictureLab() { override fun after(n: Int, p: ExoPlayer) {  }
+  @Test fun shot() { startRate = 1650000; println("SHOT ==== ZeroMkv"); go("erZeroMkv", "zero.mkv", "", false, List(10) { W }, quiet = true); Diag.history.forEach { println("SHOT note ${it.second}") }; println("SHOT asked ${server().log}") } }
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class) @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = T5, shadows = [WeakCodec::class])
+class ErrLabCutMp4 : PictureLab() { override fun after(n: Int, p: ExoPlayer) {  }
+  @Test fun shot() { startRate = 1650000; println("SHOT ==== CutMp4"); go("erCutMp4", "cut.mp4", "", false, List(10) { W }, quiet = true); Diag.history.forEach { println("SHOT note ${it.second}") }; println("SHOT asked ${server().log}") } }
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class) @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = T5, shadows = [WeakCodec::class])
+class ErrLabCutMkv : PictureLab() { override fun after(n: Int, p: ExoPlayer) {  }
+  @Test fun shot() { startRate = 1650000; println("SHOT ==== CutMkv"); go("erCutMkv", "cut.mkv", "", false, List(10) { W }, quiet = true); Diag.history.forEach { println("SHOT note ${it.second}") }; println("SHOT asked ${server().log}") } }
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class) @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = T5, shadows = [WeakCodec::class])
+class ErrLabOutage : PictureLab() { override fun after(n: Int, p: ExoPlayer) { if (n == 1) { server().refuse = 503; server().cutNow++ }; if (n == 22) { server().refuse = 0; println("SHOT   the server works again") } }
+  @Test fun shot() { startRate = 1300000; moreMs = 90_000; println("SHOT ==== Outage"); go("erOutage", "full.mp4", "", false, List(28) { W }, quiet = true); Diag.history.forEach { println("SHOT note ${it.second}") }; println("SHOT asked ${server().log}") } }
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class) @RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [28], qualifiers = T5, shadows = [WeakCodec::class])
+class ErrLabEmpty : PictureLab() { override fun after(n: Int, p: ExoPlayer) { if (n == 1) { server().empty = 1; server().cutNow++ } }
+  @Test fun shot() { startRate = 900000; println("SHOT ==== Empty"); go("erEmpty", "full.mp4", "", false, List(14) { W }, quiet = true); Diag.history.forEach { println("SHOT note ${it.second}") }; println("SHOT asked ${server().log}") } }

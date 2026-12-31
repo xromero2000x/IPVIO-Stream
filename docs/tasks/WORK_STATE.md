@@ -1,3 +1,9 @@
+## UPDATE 2026-12-31 - Audit: errors while a movie plays (no app code)
+
+- `docs/audit/movie-errors-2026-12-31.md`, laboratory `docs/testing/ErrLab.kt.txt`. Proposal T-727 (damaged place, long outage, empty answer, cut file, change of version): waits for approval.
+- Declined by the owner: loading the start of the next episode ahead.
+- Next free: T-728, B-1025, TESTING T581, ADR 0016.
+
 ## UPDATE 2026-12-31 - T-726: review of the reserve on the storage (goes into main)
 
 - `docs/tasks/T-726-reserve-review.md`, B-1022. One error (a film that was left could still open a connection) and six improvements.
