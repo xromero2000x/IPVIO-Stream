@@ -9,13 +9,19 @@ object FilmReserveLogic {
     private const val MB = 1024L * 1024
     /** The film lies in pieces of this size, so the part already played can be given up. */
     const val PIECE = 16 * MB
-    const val MAX = 38 * PIECE   // 608 MB, about 10 minutes at 8 Mbit/s
+    /** T-725: 2 GB, about 35 minutes at 8 Mbit/s and 70 at 4; more hardly helps (`docs/testing/movie-ahead-size.py`). */
+    const val MAX = 128 * PIECE
+    /** From this size on the reserve takes at most half of what is free: most TVs have 4 to 5 GB left, and other apps need some of it. */
+    const val HALF_FROM = 38 * PIECE   // 608 MB
     /** Less than this is not worth the storage: the film then loads into the memory alone. */
     const val MIN = 4 * PIECE
     /** Stays free on the device, as with the live buffer. */
     const val FREE = TapLogic.RESERVE
-    /** Kept behind the place that is read, for a jump back. */
-    const val BACK = 32 * MB
+    /** Kept behind the place that is read, for a jump back: an eighth of [limit], so that a small reserve lies ahead (T-725). */
+    fun back(limit: Long): Long = (limit / 8).coerceIn(PIECE / 2, 8 * PIECE)
+    /** T-725: a reserve that switched itself off is tried again after this time, when the player opens a connection; so often per title. */
+    const val AGAIN_MS = 60_000L
+    const val AGAIN = 5
 
     /** A reader with less than this ahead gets the connection at once. */
     const val LOW = MB
@@ -34,7 +40,8 @@ object FilmReserveLogic {
 
     /** Bytes the reserve may take when it holds [held] and [usable] bytes are free besides; 0 = none. */
     fun limit(held: Long, usable: Long): Long {
-        val room = minOf(MAX, held + usable - FREE)
+        val all = held + usable
+        val room = minOf(MAX, all - FREE, maxOf(HALF_FROM, all / 2))
         return if (room < MIN) 0L else room / PIECE * PIECE
     }
 
@@ -112,6 +119,9 @@ class ArrivalRate {
         private const val RECENT_MS = 5_000L
     }
 }
+
+/** T-725: what the technical info says about the reserve. [ON]: it loads or is full; [SPACE], [STORAGE]: off, and why; [SETTING]: switched off by the viewer. */
+enum class ReserveLook { NONE, ON, SPACE, STORAGE, SETTING }
 
 /** What the viewer chose when the server is too slow for the film. */
 enum class SlowChoice { NONE, NOW, AHEAD }

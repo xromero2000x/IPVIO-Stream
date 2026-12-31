@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Movies and series: the reserve on the storage is larger, up to 2 GB (about 35 to 70 minutes), so longer weak phases of the server or the line are not seen. It takes at most half of the free space, and 400 MB always stay free. When it had to stop, it is tried again after a minute. The technical info of the player says how much lies on the storage, or why it is off (T-725). Not device tested.
 - Movies and series: when the server ends the connection, the app asks for the next one at once. Before, it could wait up to 30 seconds after an earlier refusal, and on a TV with little memory the movie stopped (T-724). Not device tested.
 - Live TV: when the server closes, breaks or goes silent, the app connects anew while the picture plays on. Seconds the server sends twice are not shown twice, and when seconds are missing the picture goes on instead of standing (T-722). An outage longer than the reserve is still seen. Not device tested.
 - Live TV: a channel builds a reserve of about 6 seconds by playing 3% slower for the first minutes; the picture is then 3 to 5 seconds later. New switch "Small reserve for Live TV" in the player settings, on by default (T-723). The technical info also shows how much of a movie is loaded ahead on the storage. Not device tested.

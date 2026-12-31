@@ -16,11 +16,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /** "Technik-Info" (technical info; round 15, addendum 17): codec, bitrate, frame rate, dropped frames, buffer. Top left of the picture. [stored] = film loaded ahead on the storage (ms, T-721). */
 @Composable
-fun BoxScope.PTechOverlay(player: ExoPlayer, stored: () -> Long = { 0L }) {
+fun BoxScope.PTechOverlay(player: ExoPlayer, stored: () -> Long = { 0L }, reserve: FilmReserve<*>? = null) {
     var lines by remember { mutableStateOf(listOf("…")) }
     LaunchedEffect(player) {
         val samples = ArrayList<Pair<Long, Long>>()
@@ -50,6 +52,8 @@ fun BoxScope.PTechOverlay(player: ExoPlayer, stored: () -> Long = { 0L }) {
                 out.add("Bilder: ${dc.renderedOutputBufferCount} gezeigt · ${dc.droppedBufferCount} verworfen")
             }
             out.add("Puffer: " + TechText.buffer(player.totalBufferedDuration, stored()))
+            // T-725: whether the film lies on the storage as well, and if not, why
+            if (reserve != null) ReserveText.line(withContext(Dispatchers.IO) { reserve.look() })?.let { out.add(it) }
             lines = out
             delay(1000)
         }

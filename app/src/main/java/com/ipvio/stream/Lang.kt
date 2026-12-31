@@ -200,6 +200,7 @@ object Lang {
         loadT720Texts()  // T-720: the connection is not enough for the picked version
         loadT721Texts()  // T-721: movies are loaded ahead
         loadT723Texts()  // T-723: a channel builds a small reserve
+        loadT725Texts()  // T-725: the movie on the storage
     }
 
     /**

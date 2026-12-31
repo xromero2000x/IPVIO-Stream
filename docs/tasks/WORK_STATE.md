@@ -1,3 +1,16 @@
+## UPDATE 2026-12-31 - T-725: larger reserve for movies (goes into main)
+
+- `docs/tasks/T-725-larger-reserve.md`, B-1022. Up to 2 GB on the storage, tried again after 60 s, visible in the technical info. Ordered by the repository owner, who counts on 4 to 5 GB free on most TVs.
+- Checks: 5,189 JVM tests, 0 failed, 3 skipped; debug and bench builds; check scripts clean; real player screen in the laboratory (`ReserveLab`: dead line of 25 s, slow server, jumps, ten minutes of standby). **Not device tested**; a reserve of 2 GB was filled and a file of 3 GB read through it on the computer, no wrong byte.
+- Goes into `main` with the owner's yes of 31 Dec 2026 (no release, the version stays). A result from the TV is not known yet.
+- Next free: T-726, B-1025, TESTING T580, ADR 0016.
+
+## UPDATE 2026-12-31 - Audit: buffer of movies compared with the official project (no app code changed)
+
+- `docs/audit/buffer-compared-2026-12-31.md`, `docs/testing/CompareLab.kt.txt`. Proposal T-725: entry above.
+- T-724 is in `main` (pull requests 47 and 48).
+- Next free: T-726, B-1025, TESTING T579, ADR 0016.
+
 ## UPDATE 2026-12-30 - T-724: no learned pause without a refusal (goes into main)
 
 - `docs/tasks/T-724-no-pause-without-a-refusal.md`, B-970, last part of `docs/audit/movie-stops-2026-12-30.md`. Approved by the repository owner.
