@@ -42,8 +42,9 @@ class FilmReserveTest {
     }
 
     private var free = 5_000L * mb
+    @Volatile private var later = 0L
     private var held: () -> Long = { 0L }
-    private fun reserve(s: Server, folder: File? = dir) = FilmReserve<String>({ folder }, { free - held() }, s::line, { notes += it }).apply { held = { heldBytes }; title("a", "http://x/1.mp4") }
+    private fun reserve(s: Server, folder: File? = dir) = FilmReserve<String>({ folder }, { free - held() }, s::line, { notes += it }, { System.nanoTime() / 1_000_000 + later }).apply { held = { heldBytes }; title("a", "http://x/1.mp4") }
     private fun until(what: String, ms: Long = 10_000, ok: () -> Boolean) { val end = System.currentTimeMillis() + ms; while (!ok()) { if (System.currentTimeMillis() > end) fail(what); Thread.sleep(5) } }
 
     private fun take(r: FilmReserve<String>.Reader, count: Long, block: Int = 50_000): Long {
@@ -106,6 +107,16 @@ class FilmReserveTest {
     @Test fun withoutRoomThePlayerGoesItsOwnWay() {
         free = 100L * mb; val f = reserve(Server(10L * mb)); assertEquals(FilmReserve.DIRECT.toLong(), f.reader().open("q", 0)); assertTrue(!f.covers("http://x/1.mp4"))
         assertTrue(notes.any { "not enough free space" in it }); free = 5_000L * mb; f.title("b", "http://x/1.mp4"); assertTrue("the next film tries again", f.covers("http://x/1.mp4"))
+    }
+
+    /** T-725 */
+    @Test fun aReserveThatSwitchedItselfOffIsTriedAgain() {
+        free = 100L * mb; val u = "http://x/1.mp4"; val f = reserve(Server(40L * mb)); assertEquals(FilmReserve.DIRECT.toLong(), f.reader().open("q", 0))
+        assertEquals(ReserveLook.SPACE, f.look().first); free = 5_000L * mb; assertTrue("not at once", !f.covers(u))
+        later = FilmReserveLogic.AGAIN_MS; assertTrue(f.covers(u)); val r = f.reader(); assertEquals(20L * mb, r.open("q", 20L * mb))
+        assertEquals(20L * mb, take(r, 30L * mb)); assertEquals(ReserveLook.ON, f.look().first)
+        free = 0L; repeat(20) { later += FilmReserveLogic.AGAIN_MS; if (f.covers(u)) f.reader().open("q", 0) }
+        assertEquals("not for ever", FilmReserveLogic.AGAIN, notes.count { "Reserve: off" in it }); f.title(null, null); assertEquals(ReserveLook.NONE, f.look().first)
     }
 
     @Test fun aStorageThatRefusesIsLeft() {

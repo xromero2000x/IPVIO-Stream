@@ -34,6 +34,8 @@ class FilmReserve<S : Any>(
 ) {
     private class Piece(val write: RandomAccessFile, val read: RandomAccessFile) {
         fun close() { runCatching { write.close() }; runCatching { read.close() } }
+        /** Nothing more is written here: a large reserve has many files, and the app may only hold so many open. */
+        fun whole() { runCatching { write.close() } }
     }
 
     /** Bytes [start] until [end] are there; [read] = where the player read last, [usedAt] = when. */
@@ -76,6 +78,10 @@ class FilmReserve<S : Any>(
     private var openedAt = -1L
     private var full = false
     private var off = false
+    private var offAt = 0L
+    private var offs = 0
+    private var why = ReserveLook.NONE
+    private var wanted = false
     private var writingSince = 0L
     private var lastData = 0L
     private var pace = 0.0
@@ -93,8 +99,9 @@ class FilmReserve<S : Any>(
 
     /** The film [name] opens at [url]; null = none (Live TV, a file on the device, the player closes). The same film keeps what is loaded. */
     fun title(name: String?, url: String?) = synchronized(lock) {
-        val on = name != null && url != null && allowed
-        if (!on || name != this.name) { clear(); total = -1L; off = false; opens = 0; hidden = 0; rate.clear(); pace = 0.0; headers = emptyMap(); address = null }
+        wanted = name != null && url != null
+        val on = wanted && allowed
+        if (!on || name != this.name) { clear(); total = -1L; off = false; offs = 0; opens = 0; hidden = 0; rate.clear(); pace = 0.0; headers = emptyMap(); address = null }
         this.name = if (on) name else null
         file = if (on) ConnectionGateLogic.fileOf(url!!) else null
     }
@@ -105,7 +112,20 @@ class FilmReserve<S : Any>(
     /** The viewer jumps: the places read until now are no longer in use. */
     fun jumped() = synchronized(lock) { windows.forEach { it.usedAt = 0L } }
 
-    fun covers(url: String): Boolean = synchronized(lock) { !off && file != null && file == ConnectionGateLogic.fileOf(url) }
+    fun covers(url: String): Boolean = synchronized(lock) {
+        if (file == null || file != ConnectionGateLogic.fileOf(url)) return false
+        // T-725: the space was short or the storage hung a while ago; the player opens a connection anyway, so it costs none to try again
+        if (off && offs < FilmReserveLogic.AGAIN && clock() - offAt >= FilmReserveLogic.AGAIN_MS) { clear(); off = false; note("Reserve: tried again") }
+        !off
+    }
+
+    /** T-725: for the technical info: how it stands, bytes loaded ahead, bytes free on the device (asks the file system: not on the main thread). */
+    fun look(): Triple<ReserveLook, Long, Long> {
+        val stored = state().stored
+        val (look, at) = synchronized(lock) { (if (!wanted) ReserveLook.NONE else if (!allowed) ReserveLook.SETTING else if (off) why else ReserveLook.ON) to dir }
+        val free = if (look == ReserveLook.NONE) 0L else (at ?: folder())?.let(usable) ?: 0L
+        return Triple(look, stored, free)
+    }
 
     fun state(): FilmPatience.State = synchronized(lock) {
         val r = reader
@@ -172,7 +192,7 @@ class FilmReserve<S : Any>(
                 if (total >= 0L && r.pos >= total) return -1
                 if (off) return DIRECT
                 failure?.let { failure = null; throw it }
-                if (writingSince > 0L && clock() - writingSince > WRITE_MS) { switchOff("the storage does not answer"); return DIRECT }
+                if (writingSince > 0L && clock() - writingSince > WRITE_MS) { switchOff("the storage does not answer", ReserveLook.STORAGE); return DIRECT }
                 wake()
                 sleep(r)
             }
@@ -293,7 +313,7 @@ class FilmReserve<S : Any>(
                     synchronized(piece.write) { piece.write.seek(pos % FilmReserveLogic.PIECE); piece.write.write(buf, 0, n) }
                 } catch (e: IOException) {
                     shut()
-                    synchronized(lock) { writingSince = 0L; if (mine == run) switchOff("the storage refuses (" + e.javaClass.simpleName + ")") }
+                    synchronized(lock) { writingSince = 0L; if (mine == run) switchOff("the storage refuses (" + e.javaClass.simpleName + ")", ReserveLook.STORAGE) }
                     return
                 }
                 brought += n; empty = false
@@ -301,6 +321,7 @@ class FilmReserve<S : Any>(
                 synchronized(lock) {
                     writingSince = 0L
                     if (mine != run) return
+                    if ((pos + n) % FilmReserveLogic.PIECE == 0L) piece.whole()
                     at = pos + n; into.end = at; lineAt = at; lastData = clock()
                     tick(n)
                     windows.removeAll { it !== into && it.start >= into.start && it.end <= into.end && it.end > it.start && gone(it) }
@@ -352,8 +373,9 @@ class FilmReserve<S : Any>(
 
     /** Room for one more piece: other places first, the one unused for longest; then what was played. false = full. */
     private fun room(r: Reader): Boolean {
-        val dir = place() ?: run { switchOff("no folder"); return false }
+        val dir = place() ?: run { switchOff("no folder", ReserveLook.STORAGE); return false }
         val limit = FilmReserveLogic.limit(held() * FilmReserveLogic.PIECE, usable(dir))
+        val back = FilmReserveLogic.back(limit)
         fun fits() = (held() + 1) * FilmReserveLogic.PIECE <= limit
         if (fits()) return true
         val now = clock()
@@ -363,14 +385,14 @@ class FilmReserve<S : Any>(
         for (c in chain) while (!fits()) {
             val first = c.pieces.firstKey() ?: break
             val until = (first + 1) * FilmReserveLogic.PIECE
-            if (until > r.pos - FilmReserveLogic.BACK || until > c.end) break
+            if (until > r.pos - back || until > c.end) break
             away(c.pieces.remove(first)!!); c.start = until
         }
         if (fits()) return true
         // Nothing left for the player and no room to load it: it goes on without the storage
         if (chainEnd(r.pos) - r.pos < FilmReserveLogic.LOW) {
             for (o in windows.filter { it !in chain }) { gone(o); windows.remove(o) }
-            if (!fits()) switchOff("not enough free space") else return true
+            if (!fits()) switchOff("not enough free space", ReserveLook.SPACE) else return true
         }
         return false
     }
@@ -385,7 +407,7 @@ class FilmReserve<S : Any>(
             val out = RandomAccessFile(f, "rw")
             try { Piece(out, RandomAccessFile(f, "r")) } catch (e: IOException) { out.close(); throw e }
         } catch (e: IOException) {
-            synchronized(lock) { if (mine == run) switchOff("no file (" + e.javaClass.simpleName + ")") }
+            synchronized(lock) { if (mine == run) switchOff("no file (" + e.javaClass.simpleName + ")", ReserveLook.STORAGE) }
             return false
         } finally { f.delete() }
         synchronized(lock) {
@@ -395,8 +417,8 @@ class FilmReserve<S : Any>(
         }
     }
 
-    private fun switchOff(why: String) {
-        off = true; run++; thread = null; lineAt = -1L; full = false
+    private fun switchOff(why: String, look: ReserveLook) {
+        off = true; offAt = clock(); offs++; this.why = look; run++; thread = null; lineAt = -1L; full = false
         note("Reserve: off, $why")
         lock.notifyAll()
     }
@@ -425,7 +447,8 @@ class FilmReserve<S : Any>(
         /** Nobody reads any more: the connection ends after this time. */
         const val IDLE_MS = 20_000L
         private const val HANGS_MS = 8_000L
-        private const val WRITE_MS = 4_000L
+        /** T-725: 8 s instead of 4: the storage of a cheap TV pauses for seconds, and leaving the reserve costs a new connection. */
+        private const val WRITE_MS = 8_000L
         /** A new title waits this long at most until the connection of the one before has ended. */
         private const val OLD_MS = 2_000L
         /** A second place that was read this recently belongs to the film as it plays. */
