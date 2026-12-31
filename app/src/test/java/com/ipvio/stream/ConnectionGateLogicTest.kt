@@ -78,6 +78,16 @@ class ConnectionGateLogicTest {
         g.title(null, url); assertFalse("Live TV", g.covers(url))
     }
 
+    /** T-724: the server refused once; later it only closes connections that rest. */
+    @Test
+    fun aConnectionThatEndsByItself_isReplacedAtOnce_aJumpStillWaits() {
+        val g = ConnectionGate(); g.title("m", "http://h/movie/1.mp4"); g.opened(0); g.closed(10_000)
+        assertTrue(g.retry(458, 10_000)); assertEquals(12_000L, g.opened(22_000))
+        g.closed(60_000, byItself = true); assertEquals(0L, g.pauseMs(60_000))
+        assertTrue("refused after all", g.retry(458, 60_100)); assertEquals(3_000L, g.pauseMs(60_100)); g.opened(63_100)
+        g.closed(90_000); assertEquals("the viewer jumped", 12_000L, g.pauseMs(90_000))
+    }
+
     @Test
     fun aDeadServerEndsAfterAMinuteOverAllJumps() {
         val q = QuietLimit(); q.alive(0)

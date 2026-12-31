@@ -41,6 +41,8 @@ class ConnectionGate {
     private var sleepUntil = 0L
     /** T-721: the learned pause was waited before this connection. */
     private var paused = false
+    /** T-724: the last connection ended without the player: the next one is asked for at once. */
+    private var ended = false
 
     /** All pauses are used up: the title ends with the message about the connections of the provider. */
     @get:Synchronized
@@ -54,7 +56,7 @@ class ConnectionGate {
     @Synchronized
     fun title(name: String?, url: String?) {
         val h = url?.substringAfter("://", "")?.substringBefore('/')?.lowercase()
-        if (h != null && h != host) { host = h; gap = 0L; closedAt = 0L }
+        if (h != null && h != host) { host = h; gap = 0L; closedAt = 0L; ended = false }
         if (name == null || name != id) answered = false
         id = name
         file = if (name == null || url == null) null else ConnectionGateLogic.fileOf(url)
@@ -69,7 +71,7 @@ class ConnectionGate {
     /** How long the next connection has to wait; the screen shows it until [waited]. */
     @Synchronized
     fun pauseMs(now: Long): Long {
-        val w = (maxOf(notBefore, if (gap > 0L && closedAt > 0L) closedAt + gap else 0L) - now).coerceAtLeast(0L)
+        val w = (maxOf(notBefore, if (gap > 0L && closedAt > 0L && !ended) closedAt + gap else 0L) - now).coerceAtLeast(0L)
         sleepUntil = if (w > 0L) now + w else 0L
         if (w > 0L && !refused) paused = true
         return w
@@ -104,9 +106,13 @@ class ConnectionGate {
         return gap
     }
 
+    /**
+     * [byItself] = the server or the line ended it, not a jump of the viewer. T-724: then no learned pause. A film with little memory ran dry while it waited
+     * for a refusal that never came; when the provider does refuse, [retry] waits.
+     */
     @Synchronized
-    fun closed(now: Long) {
-        closedAt = now
+    fun closed(now: Long, byItself: Boolean = false) {
+        closedAt = now; ended = byItself
         if (now - openedAt >= ConnectionGateLogic.STABLE_MS) round = 0
     }
 
