@@ -1,0 +1,145 @@
+// Laboratory for movies that stop every 20 to 40 seconds: the loading chain of the app (gate, retries, load control) against servers with habits.
+package com.ipvio.stream
+
+import android.os.Looper
+import androidx.media3.common.*
+import androidx.media3.datasource.*
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.*
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import java.io.File
+import java.io.RandomAccessFile
+import java.net.*
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** The state for one player. Asked by its loading threads and by the screen. */
+class OldGate {
+    private var id: String? = null
+    private var file: String? = null
+    private var host: String? = null
+    private var answered = false
+    private var round = 0
+    private var refused = false
+    private var notBefore = 0L
+    private var openedAt = 0L
+    private var closedAt = 0L
+    private var gap = 0L
+    private var sleepUntil = 0L
+
+    /** All pauses are used up: the title ends with the message about the connections of the provider. */
+    
+    var exhausted = false
+        private set
+
+    /**
+     * A title opens at [url]; [name] tells titles apart (a portal gives the same title a new address). null = the gate is off (Live TV, catch-up, a
+     * server that is not the provider's). What was learned about a provider stays for its next title.
+     */
+    @Synchronized
+    fun title(name: String?, url: String?) {
+        val h = url?.substringAfter("://", "")?.substringBefore('/')?.lowercase()
+        if (h != null && h != host) { host = h; gap = 0L; closedAt = 0L }
+        if (name == null || name != id) answered = false
+        id = name
+        file = if (name == null || url == null) null else ConnectionGateLogic.fileOf(url)
+        restart()
+    }
+
+    private fun restart() { round = 0; refused = false; notBefore = 0L; exhausted = false }
+
+    @Synchronized
+    fun covers(url: String): Boolean = file != null && file == ConnectionGateLogic.fileOf(url)
+
+    /** How long the next connection has to wait; the screen shows it until [waited]. */
+    @Synchronized
+    fun pauseMs(now: Long): Long {
+        val w = (maxOf(notBefore, if (gap > 0L && closedAt > 0L) closedAt + gap else 0L) - now).coerceAtLeast(0L)
+        sleepUntil = if (w > 0L) now + w else 0L
+        return w
+    }
+
+    @Synchronized
+    fun waited() { sleepUntil = 0L }
+
+    /** The server refused with [status]. true = wait ([pauseMs]) and ask again, false = the error counts. */
+    @Synchronized
+    fun retry(status: Int, now: Long): Boolean {
+        if (!ConnectionGateLogic.limitStatus(status) || !answered) return false
+        if (round >= ConnectionGateLogic.WAITS_MS.size) { exhausted = true; return false }
+        refused = true
+        notBefore = now + ConnectionGateLogic.WAITS_MS[round++]
+        return true
+    }
+
+    /** The server sends. Returns the pause that helped (ms), 0 = nothing had been refused. */
+    @Synchronized
+    fun opened(now: Long): Long {
+        answered = true; openedAt = now
+        if (!refused) return 0L
+        refused = false; notBefore = 0L
+        if (closedAt > 0L) gap = maxOf(gap, minOf(now - closedAt, ConnectionGateLogic.MAX_GAP_MS))
+        return gap
+    }
+
+    @Synchronized
+    fun closed(now: Long) {
+        closedAt = now
+        if (now - openedAt >= ConnectionGateLogic.STABLE_MS) round = 0
+    }
+
+    /** The picture is there. */
+    @Synchronized
+    fun ready() { if (!refused) restart() }
+
+    @Synchronized
+    fun waiting(now: Long): GateWait? =
+        if (sleepUntil <= now) null else GateWait(((sleepUntil - now + 999L) / 1000L).toInt(), refused)
+}
+
+class OldGateSource(private val inner: DataSource, private val gate: OldGate) : DataSource by inner {
+    private var live = false
+    override fun getResponseHeaders(): Map<String, List<String>> = inner.responseHeaders
+    override fun open(dataSpec: DataSpec): Long { while (true) { val w = gate.pauseMs(System.currentTimeMillis()); if (w > 0) { println("SIM pause of $w ms before a connection"); Thread.sleep(w) }; gate.waited()
+        try { val n = inner.open(dataSpec); live = true; gate.opened(System.currentTimeMillis()); return n } catch (e: HttpDataSource.InvalidResponseCodeException) { if (!gate.retry(e.responseCode, System.currentTimeMillis())) throw e; runCatching { inner.close() } } } }
+    override fun close() { inner.close(); if (live) { live = false; gate.closed(System.currentTimeMillis()) } }
+}
+@androidx.media3.common.util.UnstableApi @RunWith(RobolectricTestRunner::class) @Config(sdk = [34])
+class GateLab {
+    private class R(val name: String, val h: Habit, val p: ExoPlayer, val f: FilmReserve<DataSpec>?, val w: FilmPatience?) { var ready = 0L; var wait = 0L; val stops = ArrayList<String>(); val curve = ArrayList<Int>(); var err = "" }
+    @Test fun run() {
+        val c = RuntimeEnvironment.getApplication(); val sec = (System.getenv("STUT_S") ?: "75").toInt(); val dir = File(System.getProperty("java.io.tmpdir"), "gate-lab")
+        val habits = listOf({ Habit("server closes a resting line", "good.mp4", idleS = 5, tier = 0) }, { Habit("server ends each line after 15 s", "good.mp4", rate = 2_000_000, cutS = 15, tier = 0) })
+        val runs = habits.flatMap { mk -> listOf("before T-648", "T-648 to T-720", "today").map { v -> val h = mk(); h.start()
+            val plain = DefaultHttpDataSource.Factory().setConnectTimeoutMs(10_000).setReadTimeoutMs(15_000); val t = System.currentTimeMillis()
+            val old = OldGate(); val gate = ConnectionGate()
+            // the provider refused once some minutes ago and took the player back after 12 s (any jump or change of title can do that)
+            old.title("a", h.url); old.opened(t - 20_000); old.closed(t - 13_000); old.retry(458, t - 12_900); old.opened(t - 1_000); old.closed(t - 900_000); gate.title("a", h.url); gate.opened(t - 20_000); gate.closed(t - 13_000); gate.retry(458, t - 12_900); gate.opened(t - 1_000); gate.closed(t - 900_000)
+            val http = when (v) { "before T-648" -> plain as DataSource.Factory; "today" -> DataSource.Factory { GateDataSource(plain.createDataSource(), gate) }; else -> DataSource.Factory { OldGateSource(plain.createDataSource(), old) } }
+            // the film of the photos needs 4 Mbit/s, this one 8: twice the memory holds the same time
+            val plan = Mem.bufferPlan(h.tier); val bytes = plan[4] * 2; val heap = 256L shl 20
+            val lc = OnDemandLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(plan[0], plan[1], plan[2], plan[3]).setTargetBufferBytes(bytes).setPrioritizeTimeOverSizeThresholds(false).build(), plan[1] * 1000L, bytes, plan[0] * 1000L, heap, plan[2].toLong(), plan[3].toLong())
+            var f: FilmReserve<DataSpec>? = null; var w: FilmPatience? = null
+            if (v == "today") { f = FilmReserve({ dir }, { it.usableSpace.takeIf { b -> b > 0 } ?: 2_000_000_000L }, { SourceLine(http.createDataSource()) }, {}); w = FilmPatience(f::state, { System.nanoTime() / 1_000_000 }); lc.reserve(w) }
+            lc.setOnDemand(true, film = v == "today")
+            val src = f?.let { x -> DataSource.Factory { ReserveDataSource(http.createDataSource(), x) } } ?: http
+            val p = ExoPlayer.Builder(c, RenderersFactory { _, _, _, _, _ -> arrayOf(EatAny(C.TRACK_TYPE_VIDEO), EatAny(C.TRACK_TYPE_AUDIO)) }).setLoadControl(lc).setMediaSourceFactory(DefaultMediaSourceFactory(c).setDataSourceFactory(src).setLoadErrorHandlingPolicy(IptvLoadErrorPolicy())).build()
+            val r = R(v, h, p, f, w); val t0 = System.currentTimeMillis()
+            p.addListener(object : Player.Listener { override fun onPlayerError(e: PlaybackException) { r.err = e.errorCodeName }
+                override fun onPlaybackStateChanged(s: Int) { val n = System.currentTimeMillis()
+                    if (s == Player.STATE_READY) { if (r.ready == 0L) r.ready = n - t0 else if (r.wait > 0) r.stops += "%.0f(%.1f s)".format((r.wait - t0) / 1000.0, (n - r.wait) / 1000.0); r.wait = 0 }; if (s == Player.STATE_BUFFERING && r.ready > 0) r.wait = n } })
+            old.title("t", h.url); gate.title("t", h.url); f?.title("t", h.url); p.setMediaItem(MediaItem.fromUri(h.url)); p.playWhenReady = true; p.prepare(); r } }
+        val t0 = System.currentTimeMillis(); val e0 = android.os.SystemClock.elapsedRealtime(); var next = 0L
+        while (System.currentTimeMillis() - t0 < sec * 1000L) { val n = System.currentTimeMillis() - t0; shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis((n - (android.os.SystemClock.elapsedRealtime() - e0)).coerceIn(0, 100)))
+            runs.forEach { it.f?.needs(it.w!!.needs()) }; if (n >= next) { next += 4000; runs.forEach { r -> r.curve += ((r.w?.aheadMs(r.p.totalBufferedDuration) ?: r.p.totalBufferedDuration) / 1000).toInt() } }; Thread.sleep(8) }
+        for (r in runs) println("SIM %-34s %-15s start %4.1f s asked %2d stops: %s%s %s | ahead every 4 s: %s".format(r.h.name, r.name, r.ready / 1000.0, r.h.asked.get(), r.stops.joinToString(" "), if (r.wait > 0) " still" else "", r.err, r.curve.joinToString(" ")))
+        runs.forEach { it.f?.title(null, null); it.p.release(); it.h.ss.close() }
+    }
+}

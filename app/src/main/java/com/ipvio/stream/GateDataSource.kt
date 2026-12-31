@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
+import java.io.IOException
 import java.io.InterruptedIOException
 
 /**
@@ -15,6 +16,7 @@ import java.io.InterruptedIOException
 @OptIn(UnstableApi::class)
 class GateDataSource(private val inner: DataSource, private val gate: ConnectionGate) : DataSource by inner {
     private var live = false
+    private var ended = false   // T-724: the server or the line ended the connection
     private var asked: String? = null   // T-669: address whose first bytes are looked at
 
     // A default method of the Java interface: "by" does not pass it on
@@ -22,7 +24,8 @@ class GateDataSource(private val inner: DataSource, private val gate: Connection
 
     /** T-669: an HLS list behind an address that does not say so. */
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        val n = inner.read(buffer, offset, length)
+        val n = try { inner.read(buffer, offset, length) } catch (e: IOException) { ended = !Thread.currentThread().isInterrupted; throw e }
+        if (n < 0) ended = true
         asked?.let { asked = null; if (HlsAnswers.isList(buffer, offset, n)) HlsAnswers.note(it) }
         return n
     }
@@ -34,7 +37,7 @@ class GateDataSource(private val inner: DataSource, private val gate: Connection
             pause()
             try {
                 val n = inner.open(dataSpec)
-                live = true
+                live = true; ended = false
                 val helped = gate.opened(System.currentTimeMillis())
                 if (helped > 0L) Diag.note("Provider: connection accepted again, pause of ${helped / 1000} s before the next ones")
                 return n
@@ -62,6 +65,6 @@ class GateDataSource(private val inner: DataSource, private val gate: Connection
     }
 
     override fun close() {
-        try { inner.close() } finally { if (live) { live = false; gate.closed(System.currentTimeMillis()) } }
+        try { inner.close() } finally { if (live) { live = false; gate.closed(System.currentTimeMillis(), ended) } }
     }
 }
