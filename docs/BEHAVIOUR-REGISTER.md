@@ -1997,7 +1997,7 @@ _Switched off by T-637 (B-958); applies only while `AppUpdate.ENABLED` is true._
 
 - Expected: Settings > Player > "Source & quality" shows "Live TV: other quality on stutter" below "Switch source on trouble" while that switch is on; off by default. Off (and for everyone after the update): a live channel that stutters or fails reconnects as before (B-032). On: when a live channel stutters several times (the same rule that raises the automatic buffer) or finally fails, and the same channel exists in other qualities (the "Quality" button of the live bar lists them), the player plays the next quality from the live picture and shows "Stutters – switching to …". It stays on that quality until the viewer switches channels; the hint under the switch says so. Archive shows are never switched this way. Live switches do not count toward the learned 4K limit of movies. Stored in `ipvio_playback`, key `live_fallback`; the player reset turns it off.
 - Marker: `if (!PlaybackTuningLogic.mayFallback(PlaybackPrefs.autoFallback, PlaybackPrefs.liveFallback, cur.live, cur.archive != null)) return false` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
-- Marker: `if (!cur.live) switchSource("Ruckelt") else if (!switchSource("Ruckelt")) stalls = emptyList()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (!cur.live) switchSource("Ruckelt", smaller = true) else if (!switchSource("Ruckelt")) stalls = emptyList()` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Marker: `autoFallback && (!live || (liveFallback && !archive))` in `app/src/main/java/com/ipvio/stream/PlayerTuningLogic.kt`
 - Marker: `"Live TV: bei Ruckeln andere Qualität",` in `app/src/main/java/com/ipvio/stream/SettingsExtra.kt`
 - Test steps (**not device tested**, Fire TV stick on a weak line): 1. Default: the row is off; a stuttering live channel only reconnects. 2. Turn it on; play a channel that has several qualities; limit the bandwidth (or use a weak Wi-Fi): after repeated stutter the notice appears and the next quality plays from the live picture. 3. Channel with one quality: only reconnects. 4. Turn "Switch source on trouble" off: the live row disappears and no switch happens. 5. Movies with several sources: switching on stutter works as before.
@@ -7281,3 +7281,17 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `if (!cur.live && QuietReserve.quiet(player.playbackParameters.speed)) player.setPlaybackSpeed(1f)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**, Hitachi 65HAK5751): 1. A French channel with the technical info on: the buffer grows to about 6 s within 3 minutes and stays. 2. No black screen, no click, a normal voice; also with music. 3. Then a movie: normal speed. 4. A channel with 5.1 on a receiver: as before. 5. Switch off: the buffer stays at 1 to 3 s.
 - Status: **not device tested**. JVM `QuietReserveTest`; `docs/testing/AirLab.kt.txt`.
+
+### B-1025 A movie gets over a damaged file and an outage of the provider (T-727)
+
+- Expected: 1. A place that cannot be read is asked for once more, then the movie goes on 10, 30 or 60 s later with "Damaged part skipped". When nothing readable follows: another source of the same language, else "The provider's file is incomplete: it cannot go on from here." with the buttons; the place is kept.
+- Expected: 2. A title that had played and failed because the server or the line is gone keeps its message and is asked for again every 30 s for 15 minutes; it goes on by itself. Not after 401, 403, 404, 410, 451 or "too many connections".
+- Expected: 3. An answer without a byte is believed only the third time; the loaded reserve stays. 4. A file that ends with more than 15 % missing is opened there once more, then the message of 1; the next episode does not start and the page does not close. A length that is a little wrong ends as before.
+- Expected: 5. Three stops in two minutes change a movie only to a smaller version.
+- Marker: `val to = damage.next(cur.url, player.currentPosition` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `planReconnect(FilmTroubleLogic.LATER_MS` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `damage.reopens(cur.url, last)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `if (++empties >= EMPTIES) return@synchronized false` in `app/src/main/java/com/ipvio/stream/FilmReserve.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. A movie, line unplugged until the message appears, then 1 more minute, plugged in: it goes on without a key. 2. A movie to its end, and an episode to its end: the page closes, the next episode starts as before. 3. Jumps and "Try again" as before.
+- Status: **not device tested**. JVM `FilmTroubleLogicTest`, `FilmReserveTest`; laboratory `docs/testing/ErrLab.kt.txt`.
+

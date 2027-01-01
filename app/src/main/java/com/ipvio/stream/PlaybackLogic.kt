@@ -50,13 +50,14 @@ object QualityLogic {
      * Fallback source: not yet tried, never a larger quality.
      * Stutter ([sameFirst] = false): the next smaller quality, otherwise an equally good one.
      * Error ([sameFirst] = true, e.g. dead link): first another equally good source, otherwise the next smaller.
-     * null = none left.
+     * [smaller] = only a smaller quality helps. null = none left.
      */
-    fun fallback(qs: List<String?>, current: Int, tried: Set<Int>, sameFirst: Boolean = false): Int? {
+    fun fallback(qs: List<String?>, current: Int, tried: Set<Int>, sameFirst: Boolean = false, smaller: Boolean = false): Int? {
         val cr = rank(qs.getOrNull(current))
         val open = qs.indices.filter { it !in tried && it != current }
         val lower = open.filter { rank(qs[it]) < cr }.maxByOrNull { rank(qs[it]) }
         val same = open.firstOrNull { rank(qs[it]) == cr }
+        if (smaller) return lower   // T-727
         return if (sameFirst) same ?: lower else lower ?: same
     }
 }

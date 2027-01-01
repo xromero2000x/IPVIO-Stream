@@ -46,6 +46,9 @@ class KeptPlace {
     /** An incomplete file ended at [lastMs]. */
     fun endedAt(u: String, startMs: Long, lastMs: Long) { of(u, startMs); end = lastMs }
 
+    /** T-727: the viewer tries an incomplete file again. */
+    fun goesOn() { end = -1L }
+
     /** The position to store, or null: a file that cannot jump is before the place that is kept. */
     fun toSave(u: String, startMs: Long, positionMs: Long, canJump: Boolean): Long? {
         val kept = of(u, startMs)

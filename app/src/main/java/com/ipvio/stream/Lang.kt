@@ -201,6 +201,7 @@ object Lang {
         loadT721Texts()  // T-721: movies are loaded ahead
         loadT723Texts()  // T-723: a channel builds a small reserve
         loadT725Texts()  // T-725: the movie on the storage
+        loadT727Texts()  // T-727: damaged and incomplete files
     }
 
     /**

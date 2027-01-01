@@ -1,4 +1,4 @@
-3422
+3424
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦L’application demande à TMDB avec votre clé les listes de titres et, pour chaque titre adapté, la classification : au plus {#0} requêtes au début, puis pour les nouveaux titres et l’actualisation. Pour la classification, les numéros TMDB de ces titres sont envoyés, rien d’autre de votre playlist. Le chargement s’exécute en arrière-plan et se met en pause pendant la lecture.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦Un tampon plus grand charge davantage de film à l’avance et évite les saccades sur une connexion faible ; en contrepartie, le démarrage est un peu plus long et la mémoire utilisée plus importante. « Automatique » démarre normalement et agrandit le tampon de lui-même en cas de saccades répétées (actuellement niveau {#0}). S’applique à partir du prochain titre lancé.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Votre bibliothèque contient {#0} films et séries – la limite pour les genres automatiques est de {#1}. Dans Paramètres > Playlists > « Langues des contenus », masquez les langues inutiles. Les genres sont ensuite détectés en arrière-plan.
@@ -636,6 +636,7 @@ Bereit¦Prêt
 Bereitet die Vorschläge nach einem Playlist-Update im Hintergrund neu vor. Aus: erst beim Öffnen von Discover.¦Prépare à nouveau les suggestions en arrière-plan après une mise à jour de la playlist. Désactivé : seulement à l’ouverture de Discover.
 Bereits gesehene Titel werden nicht vorgeschlagen, dein Verlauf fließt in die Vorschläge ein.¦Les titres déjà vus ne sont pas suggérés et votre historique influence les suggestions.
 Bericht kopieren¦Copier le rapport
+Beschädigte Stelle übersprungen¦Passage abîmé ignoré
 Besessenheit und Exorzismus¦Possession et exorcisme
 Besetzung¦Distribution
 Best match¦Meilleure correspondance
@@ -844,6 +845,7 @@ Die App startet schneller und ist kleiner¦L’appli démarre plus vite et est p
 Die App sucht die Programmdaten automatisch (Xtream-Schnittstelle oder XMLTV-Adresse aus der Playlist). Wenn dein Anbieter eine eigene XMLTV-Adresse nennt, trage sie hier ein.¦L'app trouve les données de programme automatiquement (interface Xtream ou adresse XMLTV de la playlist). Si ton fournisseur donne sa propre adresse XMLTV, saisis-la ici.
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦L’appli passe tout de suite à l’écran simple. Règle tout avant. Retour à l’appli normale : maintiens la touche Retour 10 secondes, puis le code PIN.
 Die Bearbeitung über das Handy ist gerade nicht verfügbar. Prüfe das WLAN.¦La modification depuis le téléphone n’est pas disponible pour le moment. Vérifiez le Wi-Fi.
+Die Datei des Anbieters ist unvollständig: Hier geht es nicht weiter.¦Le fichier du fournisseur est incomplet : la lecture ne peut pas continuer ici.
 Die Datei gehört zu einer anderen App.¦Le fichier appartient à une autre appli.
 Die Datei ist keine gültige App-Datei.¦Le fichier n'est pas un fichier d'appli valide.
 Die Datei ist leer.¦Le fichier est vide.

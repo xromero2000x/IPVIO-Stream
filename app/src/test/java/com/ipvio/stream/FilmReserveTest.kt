@@ -21,14 +21,15 @@ class FilmReserveTest {
     /** [cut] = bytes after which every connection ends, 0 = never; [down] = the server refuses. */
     private inner class Server(val size: Long, @Volatile var cut: Long = 0L, @Volatile var delayMs: Long = 0L, val short: Long = size) {
         val asked: MutableList<Long> = Collections.synchronizedList(ArrayList())
-        val open = AtomicInteger(); @Volatile var most = 0; @Volatile var down = false; @Volatile var hang = false
+        val open = AtomicInteger(); @Volatile var most = 0; @Volatile var down = false; @Volatile var hang = false; @Volatile var empty = 0; @Volatile var tells = false
         fun line() = object : ReserveLine<String> {
-            private var pos = 0L; private var got = 0L; private var on = false
+            private var pos = 0L; private var got = 0L; private var on = false; private var none = false
             override fun open(request: String, position: Long): Long {
                 if (down) throw IOException("refused")
-                asked += position; pos = position; got = 0L; on = true; most = maxOf(most, open.incrementAndGet()); return size - position
+                asked += position; pos = position; got = 0L; on = true; most = maxOf(most, open.incrementAndGet()); none = empty > 0; if (none) empty--; return if (none && tells) 0L else if (none) -1L else size - position
             }
             override fun read(buffer: ByteArray, length: Int): Int {
+                if (none) return -1
                 while (hang) Thread.sleep(5)
                 if (delayMs > 0) Thread.sleep(delayMs)
                 if (cut > 0 && got >= cut) throw IOException("cut")
@@ -132,6 +133,14 @@ class FilmReserveTest {
             val q = f.reader(); q.open("q", a); take(q, 100_000); q.close(); a += 100_000
         }
         assertTrue("" + s.asked, s.asked.size <= 24); assertEquals(1, s.most)
+    }
+
+    /** T-727: a busy server accepts a connection and sends nothing, with or without a length: the film goes on with what is loaded. */
+    @Test fun anEmptyAnswerIsNotTheEnd() {
+        for (tells in listOf(false, true)) {
+            val s = Server(40L * mb, cut = 10L * mb); s.tells = tells; val f = reserve(s); val r = f.reader(); r.open("q", 0); take(r, mb.toLong()); until("10 MB") { f.state().stored >= 8L * mb || s.asked.size > 1 }
+            s.empty = 2; assertEquals(39L * mb, take(r, 50L * mb)); assertTrue("" + s.asked, s.asked.count { it == 0L } == 1); f.title(null, null)
+        }
     }
 
     @Test fun aFileShorterThanAnnouncedEnds() {
