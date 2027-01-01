@@ -1,4 +1,4 @@
-3422
+3424
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦The app asks TMDB with your key for title lists and, for every suitable title, for the age rating: at most {#0} requests at first, later for new titles and to refresh. For the rating the TMDB numbers of these titles are sent, nothing else from your playlist. Loading runs in the background and pauses while something is playing.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦A larger buffer loads more of the film in advance and prevents stuttering on a weak connection; in return the start takes a little longer and more memory is used. “Automatic” starts normally and enlarges the buffer by itself if playback stutters repeatedly (currently level {#0}). Applies from the next title you start.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Your library has {#0} movies and series – the limit for automatic genres is {#1}. In Settings > Playlists > “Content languages”, hide the languages you don’t need. Genres are then detected in the background.
@@ -636,6 +636,7 @@ Bereit¦Ready
 Bereitet die Vorschläge nach einem Playlist-Update im Hintergrund neu vor. Aus: erst beim Öffnen von Discover.¦Prepares the suggestions again in the background after a playlist update. Off: only when you open Discover.
 Bereits gesehene Titel werden nicht vorgeschlagen, dein Verlauf fließt in die Vorschläge ein.¦Titles you have already watched are not suggested, and your history shapes the suggestions.
 Bericht kopieren¦Copy report
+Beschädigte Stelle übersprungen¦Damaged part skipped
 Besessenheit und Exorzismus¦Possession and exorcism
 Besetzung¦Cast
 Best match¦Best match
@@ -844,6 +845,7 @@ Die App startet schneller und ist kleiner¦The app starts faster and is smaller
 Die App sucht die Programmdaten automatisch (Xtream-Schnittstelle oder XMLTV-Adresse aus der Playlist). Wenn dein Anbieter eine eigene XMLTV-Adresse nennt, trage sie hier ein.¦The app finds the schedule data automatically (Xtream interface or XMLTV address from the playlist). If your provider gives its own XMLTV address, enter it here.
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦The app switches to the simple screen right away. Set everything up first. Back to the normal app: hold the Back button for 10 seconds, then enter the PIN.
 Die Bearbeitung über das Handy ist gerade nicht verfügbar. Prüfe das WLAN.¦Editing on the phone is not available right now. Check the Wi-Fi.
+Die Datei des Anbieters ist unvollständig: Hier geht es nicht weiter.¦The provider's file is incomplete: it cannot go on from here.
 Die Datei gehört zu einer anderen App.¦The file belongs to a different app.
 Die Datei ist keine gültige App-Datei.¦The file is not a valid app file.
 Die Datei ist leer.¦The file is empty.

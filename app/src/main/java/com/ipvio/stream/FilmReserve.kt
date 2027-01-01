@@ -76,6 +76,9 @@ class FilmReserve<S : Any>(
     private var parked = false
     private var lineAt = -1L
     private var openedAt = -1L
+    /** T-727: a connection was accepted and brought nothing, although bytes are missing: where, and how often in a row. */
+    private var emptyAt = -1L
+    private var empties = 0
     private var full = false
     private var off = false
     private var offAt = 0L
@@ -270,6 +273,19 @@ class FilmReserve<S : Any>(
                 while (mine == run && !off && reader?.let { !it.waits && !it.closed } == true && clock() < until) lock.wait(minOf(LOOK_MS, until - clock()).coerceAtLeast(1L))
             }
         }
+        /**
+         * T-727: nothing came at [pos] although the length of the film is known. A busy server does that too, so it is believed only the third time;
+         * before, one such answer counted as the end and cost the whole reserve. False = believed.
+         */
+        fun emptyAnswer(pos: Long): Boolean = synchronized(lock) {
+            if (mine != run) return@synchronized true
+            if (emptyAt != pos) { emptyAt = pos; empties = 0 }
+            if (++empties >= EMPTIES) return@synchronized false
+            shut(); lineAt = -1L; openedAt = -1L; hidden++; ticked = 0L
+            val until = clock() + EMPTY_MS * empties
+            while (mine == run && !off && clock() < until) lock.wait((until - clock()).coerceAtLeast(1L))
+            true
+        }
         try {
             while (true) {
                 var fresh = false
@@ -297,6 +313,11 @@ class FilmReserve<S : Any>(
                     l = next
                     synchronized(lock) { lastData = clock() }
                     val rest = try { next.open(synchronized(lock) { request } ?: return, pos) } catch (e: IOException) { failed(e); continue }
+                    if (rest == 0L && synchronized(lock) { total > pos }) {
+                        if (emptyAnswer(pos)) continue
+                        shut(); synchronized(lock) { if (mine == run) { total = pos; lineAt = -1L; openedAt = -1L; lock.notifyAll() } }
+                        continue
+                    }
                     synchronized(lock) {
                         if (mine != run) return
                         opens++
@@ -318,6 +339,7 @@ class FilmReserve<S : Any>(
                 if (!into.pieces.containsKey(pos / FilmReserveLogic.PIECE) && !newPiece(mine, into, pos)) return
                 val n = try { l!!.read(buf, minOf(BLOCK.toLong(), FilmReserveLogic.PIECE - pos % FilmReserveLogic.PIECE).toInt()) } catch (e: IOException) { failed(e); continue }
                 if (n < 0) {
+                    if (empty && synchronized(lock) { total > pos } && emptyAnswer(pos)) continue
                     val ended = synchronized(lock) { if (total < 0L || empty) total = pos; lock.notifyAll(); pos >= total }   // empty: the file is shorter than announced
                     if (ended) { shut(); synchronized(lock) { lineAt = -1L; openedAt = -1L } } else failed(IOException("the connection ended early"))
                     continue
@@ -334,7 +356,7 @@ class FilmReserve<S : Any>(
                 }
                 val wrote = clock() - began
                 writeMs = maxOf(writeMs, wrote)
-                brought += n; empty = false
+                brought += n; empty = false; emptyAt = -1L
                 if (brought >= GOOD_BYTES) tries = 0
                 synchronized(lock) {
                     writingSince = 0L
@@ -474,6 +496,8 @@ class FilmReserve<S : Any>(
         private const val BLOCK = 64 * 1024
         private const val GOOD_BYTES = 256 * 1024L
         private const val LOOK_MS = 500L
+        private const val EMPTIES = 3
+        private const val EMPTY_MS = 1_500L
         /** Nobody reads any more: the connection ends after this time. */
         const val IDLE_MS = 20_000L
         private const val HANGS_MS = 8_000L

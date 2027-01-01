@@ -42,6 +42,7 @@ class PlaybackLogicTest {
         assertEquals(2, QualityLogic.fallback(qs, 1, setOf(0, 1), sameFirst = true))  // dead link: first another source of equal quality
         assertNull(QualityLogic.fallback(qs, 3, setOf(0, 1, 3)))                      // never larger than before
         assertNull(QualityLogic.fallback(listOf("FHD"), 0, setOf(0)))
+        assertNull("T-727: one of the same size is no help", QualityLogic.fallback(listOf("FHD", "FHD"), 0, setOf(0), smaller = true)); assertEquals(1, QualityLogic.fallback(listOf("FHD", "HD", "FHD"), 0, setOf(0), smaller = true))
     }
 
     @Test fun ruckeln() {

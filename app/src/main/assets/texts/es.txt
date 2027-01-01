@@ -1,4 +1,4 @@
-3422
+3424
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦La app pide a TMDB con tu clave las listas de títulos y, para cada título adecuado, la clasificación por edad: como máximo {#0} solicitudes al principio, después para títulos nuevos y para actualizar. Para la clasificación se envían los números TMDB de esos títulos, nada más de tu lista. La carga se ejecuta en segundo plano y se pausa durante la reproducción.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦Un búfer mayor carga más película por adelantado y evita los tirones con una conexión débil; a cambio el inicio tarda algo más y se usa más memoria. “Automático” empieza con normalidad y amplía el búfer por sí solo si hay tirones repetidos (actualmente nivel {#0}). Se aplica desde el siguiente título que inicies.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Tu biblioteca tiene {#0} películas y series; el límite para los géneros automáticos es {#1}. En Ajustes > Listas > «Idiomas del contenido», oculta los idiomas que no necesites. Después, los géneros se detectan en segundo plano.
@@ -636,6 +636,7 @@ Bereit¦Listo
 Bereitet die Vorschläge nach einem Playlist-Update im Hintergrund neu vor. Aus: erst beim Öffnen von Discover.¦Vuelve a preparar las sugerencias en segundo plano tras actualizar la lista. Desactivado: solo al abrir Discover.
 Bereits gesehene Titel werden nicht vorgeschlagen, dein Verlauf fließt in die Vorschläge ein.¦Los títulos ya vistos no se sugieren y tu historial influye en las sugerencias.
 Bericht kopieren¦Copiar informe
+Beschädigte Stelle übersprungen¦Parte dañada omitida
 Besessenheit und Exorzismus¦Posesiones y exorcismos
 Besetzung¦Reparto
 Best match¦Mejor coincidencia
@@ -844,6 +845,7 @@ Die App startet schneller und ist kleiner¦La app arranca más rápido y ocupa m
 Die App sucht die Programmdaten automatisch (Xtream-Schnittstelle oder XMLTV-Adresse aus der Playlist). Wenn dein Anbieter eine eigene XMLTV-Adresse nennt, trage sie hier ein.¦La app busca los datos de programación automáticamente (interfaz Xtream o dirección XMLTV de la lista). Si tu proveedor indica su propia dirección XMLTV, introdúcela aquí.
 Die App wechselt sofort zur einfachen Oberfläche. Stelle vorher alles ein. Zurück zur normalen App: Zurück-Taste 10 Sekunden halten, dann PIN.¦La app cambia enseguida a la pantalla sencilla. Configura todo antes. Para volver a la app normal: mantén pulsado Atrás durante 10 segundos y luego el PIN.
 Die Bearbeitung über das Handy ist gerade nicht verfügbar. Prüfe das WLAN.¦La edición desde el teléfono no está disponible ahora. Comprueba el Wi-Fi.
+Die Datei des Anbieters ist unvollständig: Hier geht es nicht weiter.¦El archivo del proveedor está incompleto: no se puede continuar desde aquí.
 Die Datei gehört zu einer anderen App.¦El archivo pertenece a otra app.
 Die Datei ist keine gültige App-Datei.¦El archivo no es un archivo de app válido.
 Die Datei ist leer.¦El archivo está vacío.
