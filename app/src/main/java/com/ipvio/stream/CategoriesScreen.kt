@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -102,7 +103,7 @@ internal object CatFolderCache {
 
 /** T-507: sorted posters of the last categories shown beside the list (value: info state, posters); emptied by [ScreenCaches]. */
 internal object CatPreviewCache {
-    val v = LastResults<Pair<Int, List<Item>>>(max = 24)
+    val v = LastResults<Pair<Int, CatPosters>>(max = 24)
 }
 
 /** T-507: a sort pill that names what it sorts ("Categories: A–Z", "Titles: Year"). [name] is a German key, [value] and [options] too. */
@@ -467,6 +468,7 @@ private fun ListMode(
     val restoreIdx = remember {
         if (CatMemory.restore.remove(title) == true) CatMemory.item[title + "|" + (entries.getOrNull(sel)?.first ?: "")] else null
     }
+    val startCat = remember { cur?.first }   // [restoreIdx] belongs to it
     val catState = rememberLazyListState(maxOf(sel - 3, 0))
     val previewState = remember(cur?.first) { androidx.compose.foundation.lazy.grid.LazyGridState() }
     // Stalker portal: titles of the category loaded on demand belong to it (see [StalkerMore])
@@ -474,34 +476,45 @@ private fun ListMode(
     val ctx = LocalContext.current
     // T-076: the same film from several entries (e.g. German and English title) is shown once
     val unique = { l: List<Item> -> TopRatedLogic.collapse(l, { it.tmdb }, { MetaRepo.cached(it)?.tmdbId ?: 0 }, { it.kind == Kind.SERIES }) }
+    val repeatKey = { i: Item -> TopRatedLogic.keyOf(i.tmdb, MetaRepo.cached(i)?.tmdbId ?: 0, i.kind == Kind.SERIES) }
     // T-507: top entries keep their own order (sortFor); every other category is sorted like the opened one
     val top = cur != null && isTopEntry(cur.first)
     val prefs = LangVersions.pref()
     val extra = listOf(cur?.first, sort, System.identityHashCode(more), prefs)
-    val cached = remember(cur?.first, cur?.second, more, sort) {
+    var dbRetry by remember(cur?.first) { mutableIntStateOf(0) }   // T-734: pages of the category that could not be read
+    val cached = remember(cur?.first, cur?.second, more, sort, dbRetry) {
         cur?.takeIf { !top }?.let { c -> CatPreviewCache.v.peek(c.second, extra) }
-            ?.takeIf { CatPreviewLogic.usable(it.first, Classifier.version, sort, restoreIdx != null) }?.second
+            ?.takeIf { CatPreviewLogic.usable(it.first, Classifier.version, sort, restoreIdx != null) && it.second.paged?.broken != true }?.second
     }
     // Sorted off the main thread, with its category name: posters of another category are never shown
-    val built by produceState<Pair<String, List<Item>>?>(null, cur?.first, cur?.second, more, sort) {
+    val built by produceState<Pair<String, CatPosters>?>(null, cur?.first, cur?.second, more, sort, dbRetry) {
         val c = cur ?: return@produceState
         if (top || cached != null) return@produceState
         if (value != null && value?.first != c.first) kotlinx.coroutines.delay(CatPreviewLogic.WAIT_MS)
         val ver = Classifier.version
         val all = if (stalker) StalkerMore.withAdded(c.first, c.second) else c.second
-        val out = categoryPreview(ctx, c.first, all, sort, dbKindOf(c.first), more.orEmpty(), unique)
+        val out = categoryPreview(ctx, c.first, all, sort, dbKindOf(c.first), more.orEmpty(), restoreIdx?.takeIf { c.first == startCat } ?: 0, dbRetry, repeatKey, unique)
         CatPreviewCache.v.put(c.second, extra, ver to out)
         value = c.first to out
     }
     // T-605: filtered inside remember, so the cards get the same list until something changes
-    val prev = remember(cur?.first, cur?.second, cached, built) {
+    val posters = remember(cur?.first, cur?.second, cached, built) {
         val c = cur
-        val l = if (c == null) emptyList<Item>()
-        else if (FoundLogic.isFound(c.first)) c.second.take(FoundLogic.POSTERS)   // T-687: already one entry per title
-        else if (top) unique(c.second).take(CatPreviewLogic.MAX)
-        else cached ?: built?.takeIf { it.first == c.first }?.second.orEmpty()
-        l.filterNot { CatPlaceholder.isPlaceholder(it) }
+        if (c == null) CatPosters.NONE
+        else if (top) CatPosters.of((if (FoundLogic.isFound(c.first)) c.second else unique(c.second)).filterNot { CatPlaceholder.isPlaceholder(it) })   // T-687: found titles are already one entry per title
+        else cached ?: built?.takeIf { it.first == c.first }?.second ?: CatPosters.NONE
     }
+    val prev = posters.items
+    val paged = posters.paged
+    val firstTitle = remember(posters) { if (paged != null) paged.peek(0) else prev.firstOrNull() }
+    // T-734: the pages of the posters on screen and the next ones are read ahead, far ones are freed
+    LaunchedEffect(paged, previewState) {
+        if (paged == null) return@LaunchedEffect
+        snapshotFlow { previewState.layoutInfo.visibleItemsInfo.let { (it.firstOrNull()?.index ?: 0) to (it.lastOrNull()?.index ?: 0) } }
+            .collect { (a, b) -> paged.want(a, b) }
+    }
+    LaunchedEffect(paged?.broken) { if (paged?.broken == true) dbRetry++ }
+    DisposableEffect(paged) { onDispose { paged?.trim(CatMemory.item[title + "|" + cur?.first] ?: 0) } }
     // Stayed on the category briefly: fetch the next portion from the portal (not while scrolling quickly)
     LaunchedEffect(cur?.first) {
         val c = cur ?: return@LaunchedEffect
@@ -539,9 +552,9 @@ private fun ListMode(
     var floating by remember { mutableStateOf<String?>(null) }
     BackHandler(enabled = floating != null) { floating = null }
     BackHandler(enabled = inPreview) { runCatching { firstFocus.requestFocus() } }
-    LaunchedEffect(cur?.first, prev.firstOrNull()?.id) {
+    LaunchedEffect(cur?.first, firstTitle?.id) {
         if (inGrid) return@LaunchedEffect
-        focusedItem = prev.firstOrNull()
+        focusedItem = firstTitle
         focusedItem?.let(onFocusItem)
     }
     // T-507: another title sort starts the posters at the top again (the cursor is on a pill, not in the grid)
@@ -681,12 +694,11 @@ private fun ListMode(
                 if (prev.isEmpty() && FoundLogic.isFound(cur.first)) Box(Modifier.padding(top = gridTop)) {
                     if (findBusy) LoadingLine("Suche …") else Text("Keine Treffer", color = Muted, fontSize = 18.sp)
                 }
-                // T-266: unique keys (a title can be in a category twice); the index stays the focus position
-                val prevKeys = remember(prev) { LazyKeysLogic.uniqueBy(prev) { it.id } }
+                val prevKeys = posters.keys   // the index stays the focus position
                 // R-11: keys keep the first visible title in place when titles arrive in front of it (portal prefetch, database
                 // preview): go back to the first row when the first title changed and the focus is not in the grid
                 val firstKeySeen = remember(cur?.first) { arrayOfNulls<String>(1) }
-                val firstKey = prevKeys.firstOrNull()
+                val firstKey = firstTitle?.id
                 LaunchedEffect(firstKey) {
                     val before = firstKeySeen[0]
                     firstKeySeen[0] = firstKey
@@ -701,9 +713,10 @@ private fun ListMode(
                     modifier = Modifier.returnLevel().fillMaxSize()   // T-228: Right from the sidebar back to the title
                 ) {
                     itemsIndexed(prev, key = { i, _ -> prevKeys[i] }, contentType = { _, _ -> "poster" }) { i, item ->
-                        RowPosterCard(
-                            item, posterW,
-                            Modifier.onPreviewKeyEvent { ev ->
+                        val unread = paged != null && paged.at(i) == null
+                        var waiting by remember { mutableStateOf(false) }
+                        val cardReq = remember { FocusRequester() }
+                        val cell = Modifier.onPreviewKeyEvent { ev ->
                                 val code = ev.nativeKeyEvent.keyCode
                                 if (ev.type == KeyEventType.KeyUp && HeldKeyLogic.isDpad(code)) { catGridHeld.release(code, android.os.SystemClock.uptimeMillis()); false }
                                 else if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp && i < cols) {
@@ -718,14 +731,20 @@ private fun ListMode(
                                 else false
                             }.onFocusChanged {
                                 if (it.hasFocus) {
-                                    focusedItem = item; onFocusItem(item)
+                                    if (!unread) { focusedItem = item; onFocusItem(item) }
                                     CatMemory.item[title + "|" + cur.first] = i
                                 }
                             }
                                 .then(if (i == restoreIdx && i != 0) Modifier.focusRequester(restoreReq) else Modifier)
-                                .then(if (i == 0) Modifier.focusRequester(firstPreview) else Modifier),
-                            overlay = if (i % cols >= cols / 2) 2 else 1, quick = true
+                                .then(if (i == 0) Modifier.focusRequester(firstPreview) else Modifier)
+                        if (!unread) RowPosterCard(
+                            item, posterW, cell.focusRequester(cardReq), overlay = if (i % cols >= cols / 2) 2 else 1, quick = true
                         ) { CatMemory.restore[title] = true; onOpen(item) }
+                        // T-734: the cursor was here before the card was read: the placeholder stays until the card has the cursor
+                        if (unread || waiting) {
+                            SkeletonBox(cell.onFocusChanged { waiting = it.hasFocus }.width(posterW).height(posterW * 1.5f + posterCaptionHeight()).focusable(), rememberItemShimmerAlpha(), RoundedCornerShape(DS.RadiusM))
+                            LaunchedEffect(unread) { if (!unread) { withFrameNanos { }; runCatching { cardReq.requestFocus() }; waiting = false } }
+                        }
                     }
                 }
             }

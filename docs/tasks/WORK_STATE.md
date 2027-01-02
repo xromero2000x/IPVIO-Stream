@@ -1,3 +1,9 @@
+## UPDATE 2027-01-02 - T-734: the posters beside the category list go to the end (on the branch, not in main)
+
+- `docs/tasks/T-734-posters-to-the-end.md`, B-1027. Reported and approved by the owner.
+- Checks: 5,216 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; laboratory `PreviewLab`. **Not device tested.**
+- Next free: T-735, B-1028, TESTING T584, ADR 0016.
+
 ## UPDATE 2027-01-02 - T-730 to T-733: the provider first, TMDB fills the gaps (goes into main)
 
 - `docs/tasks/T-730-provider-first.md`, B-1026. Approved by the owner, with the wish that TMDB only complements the playlist.
