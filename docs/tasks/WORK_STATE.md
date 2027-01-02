@@ -1,3 +1,10 @@
+## UPDATE 2027-01-02 - audit of what can still be made lighter (no code)
+
+- `docs/audit/optimisation-functions-2027-01-02.md`, measuring tools `docs/testing/ChangeLab.kt.txt` and `docs/testing/SaveLab.kt.txt`. Main finding: the place of a movie is saved every 5 s by writing two whole files.
+- Proposed, **not approved**: T-728 (fewer writes while a movie plays), T-729 (try the API again), T-730 (detail page in parts), T-731 (files of gone titles).
+- Open: the owner's device test of T-722 to T-727. Nothing of this audit was measured on a TV.
+- Next free: T-732 (T-728 to T-731 are proposed here), B-1026, TESTING T582, ADR 0016.
+
 ## UPDATE 2026-12-31 - T-727: a movie gets over faults of the file and the provider (goes into main)
 
 - `docs/tasks/T-727-movie-faults.md`, B-1025. Five corrections approved by the owner.

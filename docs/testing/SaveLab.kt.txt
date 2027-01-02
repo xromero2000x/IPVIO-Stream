@@ -1,0 +1,24 @@
+package com.ipvio.stream
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [33])
+class SaveLab {
+    @Test fun all() {
+        val c = RuntimeEnvironment.getApplication(); Profiles.init(c)
+        for (titles in listOf(5, 60, 200, 400)) {
+            for (i in 0 until titles) { val id = "s" + (1_000_000 + i); val eps = if (i % 3 == 0) 30 else 1
+                for (e in 1..eps) EpProgress.put(c, id, if (eps > 1) 1 else 0, if (eps > 1) e else 0, 2_400_000, 2_500_000) }
+            for (i in 0 until minOf(30, titles)) WatchStore.save(c, Entry("s" + (1_000_000 + i), "A title of a usual length $i S1E4", "http://host.example:8080/series/username12/password12/$i.mkv", 1_200_000, 2_500_000, 1L, 1, 4))
+            Thread.sleep(500)
+            val files = File(c.applicationInfo.dataDir, "shared_prefs").listFiles().orEmpty().associate { it.name to it.length() }
+            val n = 300; val t = System.nanoTime(); val th = java.lang.management.ManagementFactory.getThreadMXBean(); val c0 = th.currentThreadCpuTime
+            for (k in 1..n) { EpProgress.put(c, "s1000001", 0, 0, 1_200_000L + k * 5000, 9_000_000)
+                WatchStore.save(c, Entry("s1000001", "A title of a usual length", "http://host.example:8080/movie/username12/password12/1.mkv", 1_200_000L + k * 5000, 9_000_000, 1L, 0, 0)) }
+            println("PERF saves, $titles titles: files $files, main thread ${(th.currentThreadCpuTime - c0) / n / 1000} us per save")
+        }
+    }
+}
