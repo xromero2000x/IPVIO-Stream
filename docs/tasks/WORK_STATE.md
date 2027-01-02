@@ -1,4 +1,4 @@
-## UPDATE 2027-01-02 - T-735: an episode picked from the list goes on at its place (on the branch, not merged)
+## UPDATE 2027-01-02 - T-735: an episode picked from the list goes on at its place (goes into main)
 
 - `docs/tasks/T-735-episode-goes-on.md`, B-1029. Ordered by the owner.
 - Checks: 5,223 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; laboratory `docs/testing/PickLab.kt.txt`: OK on the page starts episodes at 1,800, 0 (new), 0 (finished) and 2,100 s. The buttons of the player were not run in the laboratory. **Not device tested.**
