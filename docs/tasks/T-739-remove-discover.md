@@ -1,6 +1,6 @@
 # T-739: the app without Discover
 
-**Status:** way A approved by the owner and coded on 2 January 2027; not device tested, not merged. Asked for by the owner on 2 January 2027: Discover is not wanted in this app.
+**Status:** way A approved by the owner and coded on 2 January 2027; not device tested. Goes into `main` with the yes of the owner. Asked for by the owner on 2 January 2027: Discover is not wanted in this app.
 
 ## What it is
 

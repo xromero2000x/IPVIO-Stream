@@ -1,4 +1,4 @@
-## UPDATE 2027-01-02 - T-739: the app without Discover (on the branch, not merged)
+## UPDATE 2027-01-02 - T-739: the app without Discover (goes into main)
 
 - `docs/tasks/T-739-remove-discover.md`, B-1028. Ordered by the owner: one fixed switch (`DiscoverMenuLogic.AVAILABLE`), the code behind it stays.
 - Checks: 5,219 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; pictures of Settings and Home with a working TMDB key show no Discover. **Not device tested.**
