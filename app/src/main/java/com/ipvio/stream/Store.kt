@@ -820,6 +820,9 @@ object EpProgress {
     @Synchronized
     fun of(c: Context, seriesId: String): Map<Long, ResumeLogic.EpPos> = load(c, seriesId)
 
+    /** T-735: where the episode starts when it is picked from a list (milliseconds, 0 = the beginning). */
+    fun startAt(c: Context, seriesId: String, season: Int, ep: Int): Long = ResumeLogic.startAt(of(c, seriesId)[ResumeLogic.key(season, ep)])
+
     private fun load(c: Context, id: String): LinkedHashMap<Long, ResumeLogic.EpPos> =
         cache.getOrPut(id) { ResumeLogic.decode(prefs(c).getString(id, null)?.substringAfter('|')) }
 

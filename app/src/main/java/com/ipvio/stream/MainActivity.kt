@@ -990,7 +990,7 @@ private fun AppContent() {
                 if (ep != null) {
                     // Same episode already started: continue at the remembered position
                     val we = WatchStore.entries.firstOrNull { w -> w.itemId == it.id && !w.next && w.season == ep.season && w.ep == ep.num }
-                    start(it, it.title + " S" + ep.season + "E" + ep.num, pickVariant(ep, null, null, null, PlaybackPrefs.cap(ctx)).url, we?.pos ?: 0L)
+                    start(it, it.title + " S" + ep.season + "E" + ep.num, pickVariant(ep, null, null, null, PlaybackPrefs.cap(ctx)).url, we?.pos ?: EpProgress.startAt(ctx, it.id, ep.season, ep.num))
                 }
             }
         }
