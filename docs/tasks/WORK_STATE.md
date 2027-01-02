@@ -1,3 +1,9 @@
+## UPDATE 2027-01-02 - T-739: the app without Discover (on the branch, not merged)
+
+- `docs/tasks/T-739-remove-discover.md`, B-1028. Ordered by the owner: one fixed switch (`DiscoverMenuLogic.AVAILABLE`), the code behind it stays.
+- Checks: 5,219 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; pictures of Settings and Home with a working TMDB key show no Discover. **Not device tested.**
+- T-735 to T-738 (resume, history) are still proposals. Next free: T-740, B-1029, TESTING T585, ADR 0016.
+
 ## UPDATE 2027-01-02 - audit of resume, history and hidden limits (no code)
 
 - `docs/audit/places-and-history-2027-01-02.md`, laboratory `docs/testing/PlaceLab.kt.txt` (ran, results in the audit). No app code changed, so no unit tests or builds of the app were run.

@@ -177,7 +177,7 @@ private fun MenuRail(st: StudioState) {
     val absent = remember(SmartCatSettings.version, Profiles.active) {
         val s = SmartCatSettings.settings(ctx)
         val works = MetaRepo.enabled()
-        setOfNotNull(MenuLogic.ANIME.takeIf { !s.animeHub(works) }, MenuLogic.KIDS.takeIf { !s.kidsHub(works) })
+        setOfNotNull(MenuLogic.ANIME.takeIf { !s.animeHub(works) }, MenuLogic.KIDS.takeIf { !s.kidsHub(works) }, MenuLogic.DISCOVER.takeIf { !DiscoverMenuLogic.AVAILABLE })   // T-739
     }
     AppSettings.menuOrder.filter { it !in absent }.forEachIndexed { i, id ->
         key(id) {

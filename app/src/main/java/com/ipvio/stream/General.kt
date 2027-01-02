@@ -306,6 +306,8 @@ object General {
 
     /** One-time: delete files of earlier versions (old IMDb data set, about 20 MB). Runs in the background. */
     fun cleanupLegacy(c: Context) {
+        // T-739: the title list an earlier version built for Discover (made from the playlist, nothing of the user)
+        if (!DiscoverMenuLogic.AVAILABLE) runCatching { File(c.filesDir, "discover").deleteRecursively() }
         val p = prefs(c)
         if (p.getInt("cleanup_v", 0) >= 1) return
         listOf("imdb_ratings.bin", "imdb_ratings.bin.tmp").forEach { runCatching { File(c.filesDir, it).delete() } }

@@ -76,6 +76,7 @@ object DiscoverGate {
 
 /** Menu entry of Discover for the active profile ([L.entry]). Reads one small preferences file; nothing is computed. */
 fun discoverEntry(ctx: android.content.Context): L.Entry {
+    if (!L.AVAILABLE) return L.Entry.GONE   // T-739
     val s = DiscoverStore.settings(ctx)
     return L.entry(DiscoverSettingsLogic.effectiveOn(s.on, MetaRepo.enabled()), s.menuOff)
 }

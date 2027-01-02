@@ -1,6 +1,6 @@
 # T-739: the app without Discover
 
-**Status:** analysed, **not approved**, no code. Asked for by the owner on 2 January 2027: Discover is not wanted in this app.
+**Status:** way A approved by the owner and coded on 2 January 2027; not device tested, not merged. Asked for by the owner on 2 January 2027: Discover is not wanted in this app.
 
 ## What it is
 
@@ -23,8 +23,12 @@ Discover suggests titles of the playlist by genre, mood and time. It needs a TMD
 
 | Way | Content | For | Against |
 |---|---|---|---|
-| A, recommended | One fixed switch in the code, off: no menu entry, no question, no settings, no recommendations on the home screen of the TV, no list built. Cards already on that screen are taken away at the next start. Nobody can switch it on in the app | small change, easy to take back, stored data and backups stay valid, updates of the official project still fit | the unused code stays in the APK (small, not measured) |
+| A, recommended | One fixed switch in the code, off: no menu entry, no question, no settings, no recommendations on the home screen of the TV, no list built. Cards already on that screen are taken away when the app is left the next time. Nobody can switch it on in the app | small change, easy to take back, stored data and backups stay valid, updates of the official project still fit | the unused code stays in the APK (small, not measured) |
 | B | Delete the files, tests and texts as well | nothing left over | about 3,000 lines and 13 test files, later merges of the official project collide there every time; no gain in speed over A |
 
 In both ways the key and the backup entry `ipvio_discover` and the menu number 13 stay, so old backups and stored menu orders keep working.
-Register entries to change or remove with the code: B-360 to B-364, B-429, B-430, B-500 to B-503.
+## Done
+
+- The switch is `DiscoverMenuLogic.AVAILABLE`. It is asked at the menu, the menu settings, the question after the first playlist, the switch and the row for the TV home screen. The tile left the overview, and the search of the settings shows only tiles that are in it (this also hides "Updates", T-637).
+- The list of titles an earlier version built for Discover (`files/discover`) is deleted at the start. It is made from the playlist and holds nothing of the user.
+- Register: new B-1028; B-360, B-361, B-363, B-364, B-429, B-430, B-442 and B-500 to B-503 are marked as switched off. B-362 (backup) stays.
