@@ -4,7 +4,9 @@
 - Checks: 5,212 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; laboratory `KeyLab`. **Not device tested**; neither the owner's provider nor the real TMDB was asked.
 - Goes into `main` with the yes of the owner (no release, the version stays). The result of B-1026 on the TV is not known yet.
 - An APK with the key needs the variable `TMDB_KEY` of the cloud environment, which was not loaded in this session yet; never commit or print it.
-- Still open and **not approved**: T-728 (fewer writes while a movie plays), T-729 (try the API again).
+- Report of the owner, 2 January 2027: movies and episodes start and play without stops now (T-721 to T-727). The device and the version were not named; the single test steps of the register were not reported.
+- T-728 (fewer writes while a movie plays): **not wanted**, playback stays as it is. Still open and not approved: T-729 (try the API again).
+- A test APK with the owner's TMDB key was built and sent; TMDB accepts the key. The key is not in the repository.
 - Next free: T-734, B-1027, TESTING T583, ADR 0016.
 
 ## UPDATE 2027-01-02 - audit of what can still be made lighter (no code)
