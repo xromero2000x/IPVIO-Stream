@@ -636,7 +636,7 @@ private const val SIMILAR_TIMEOUT_MS = 6_000L
  * language version counts through its TMDB key.
  */
 private suspend fun similarIds(ctx: android.content.Context, item: Item, pool: List<DiscoverLogic.Candidate>): Set<String> {
-    val m = MetaRepo.cached(item) ?: MetaRepo.extended(ctx, item) ?: return emptySet()
+    val m = MetaRepo.cached(item)?.takeIf { it.tmdbId > 0 } ?: MetaRepo.extended(ctx, item) ?: return emptySet()
     if (m.tmdbId <= 0) return emptySet()
     val c = CreditsRepo.credits(ctx, m) ?: return emptySet()
     val hits = withContext(BgWork.io) { DbMatch.matches(c.similar, 40) ?: LibMatch.matches(PlaylistStore.channels, c.similar, 40) }

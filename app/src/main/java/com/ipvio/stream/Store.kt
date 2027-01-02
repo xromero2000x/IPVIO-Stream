@@ -958,18 +958,37 @@ object Classifier {
         val old = job
         job = scope.launch {
             old?.cancelAndJoin()
-            if (!MetaRepo.enabled() || all.isEmpty()) return@launch
+            if (!MetaRepo.enabled() || all.isEmpty()) { tidy(app); return@launch }
             // T-108 (E19): database mode: the whole playlist decides, not the window in memory
             // T-291b: above MAX_TITLES not every title but a bounded target (newest titles and the user's titles)
             val vod = all.filter { it.kind == Kind.SERIES } + all.filter { it.kind == Kind.MOVIE }
             val dbTotal = PlaylistStore.dbVodTotal
+            // T-730: the provider's own information comes first; TMDB then only looks up a small part
+            val fed = !AppSettings.ipvioFilter && vod.lastOrNull()?.let { ProviderLogic.supports(it) } == true
             val items = ClassifierLogic.target(
-                vod, dbTotal, MAX_TITLES, ClassifierLogic.GENRE_TARGET, PlaylistStore.userRefIds(app),
+                vod, if (fed) Int.MAX_VALUE else dbTotal, MAX_TITLES, if (fed) ClassifierLogic.FED_TARGET else ClassifierLogic.GENRE_TARGET, PlaylistStore.userRefIds(app),
                 { it.id }, { it.added }, { if (it.kind == Kind.SERIES) 0 else 1 })
             if (ClassifierLogic.bounded(dbTotal, MAX_TITLES) && dbTotal != null)
                 note(ClassifierLogic.targetLine(dbTotal, items.size, MetaRepo.tmdbRequests.get()))
             run(app, items, vod, dbTotal)
+            tidy(app)
         }
+    }
+
+    private val tidied = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** T-731: once per app start, after the detection. */
+    private suspend fun tidy(ctx: Context) {
+        if (DemoMode.active || tidied.get()) return
+        val files = MetaRepo.tidyFiles(ctx)
+        // A list in the database: it says which old titles are gone, never the window in memory
+        val cat = if (PlaylistStore.dbVodTotal != null) PlaylistStore.catalogNow() else null
+        val old = if (cat == null) emptySet() else MetaRepo.oldKeys(System.currentTimeMillis()).filterTo(HashSet()) { CatalogLogic.mergeKeyOfMk(it) != null }
+        val there = if (cat == null || old.isEmpty()) null else runCatching { cat.byMks(old).mapTo(HashSet()) { it.mk } }.getOrNull()
+        val gone = if (there == null) 0 else MetaRepo.dropGone(there, System.currentTimeMillis(), only = old)
+        if (gone > 0) MetaRepo.saveIndex(ctx)
+        tidied.set(true)
+        if (files + gone > 0) note("Metadata cleanup: $files files, $gone titles that left the playlist")
     }
 
     private fun stateOf(i: Item): ClassifierLogic.State {

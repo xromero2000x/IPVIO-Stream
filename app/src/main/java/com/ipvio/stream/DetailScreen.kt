@@ -206,10 +206,13 @@ private fun DetailScreenFull(
     // The age rating is fetched for older stored details only on the real detail page, not in the list preview (1.4.5)
     val needAge = !embedded || showActions
     LaunchedEffect(item.id, needAge) {
-        MetaRepo.extended(ctx, item, needAge = needAge)?.let { meta = it }
+        if (meta?.overview == null && MetaRepo.usable(item) && item.kind != Kind.LIVE) metaDone = false
+        // T-730: what the provider says (or is stored) shows at once; TMDB then fills the gaps
+        MetaRepo.extended(ctx, item, needAge = needAge, onFirst = { meta = it })?.let { meta = it }
         metaDone = true
     }
-    val credits by produceState<Credits?>(null, meta?.tmdbId) {
+    val credits by produceState<Credits?>(null, meta?.tmdbId, metaDone) {
+        if (!metaDone) return@produceState   // T-730: the cast comes with the details, not with a request of its own
         val m = meta
         value = if (m != null && m.tmdbId > 0) CreditsRepo.credits(ctx, m) else null
     }
@@ -332,7 +335,8 @@ private fun DetailScreenFull(
     var epCache by remember(item.id, tmdbId) { mutableStateOf<Map<Int, List<EpMeta>>>(emptyMap()) }
     var epLoading by remember(item.id, tmdbId) { mutableStateOf(false) }
     LaunchedEffect(tmdbId, imdbId, metaSeason) {
-        val load = DetailLoadLogic.seasonNeeded(item.kind == Kind.SERIES, isTv, tmdbId, metaSeason, epCache[metaSeason] != null)
+        val load = DetailLoadLogic.seasonNeeded(item.kind == Kind.SERIES, isTv, tmdbId, metaSeason, epCache[metaSeason] != null) &&
+            !(Config.OMDB_KEY.isBlank() && shown.isNotEmpty() && shown.all { InfoFirstLogic.complete(it.info) })   // T-730: the provider said it all
         // T-588: also ends the "loading" of a season that was left before its info was there
         epLoading = load
         if (load && tmdbId != null) {

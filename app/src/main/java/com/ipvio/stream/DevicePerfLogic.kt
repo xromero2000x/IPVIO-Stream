@@ -99,9 +99,8 @@ object DevicePerfLogic {
      */
     fun switchesToGrid(old: Int, new: Int): Boolean = new == WEAK && old != WEAK
 
-    /** TMDB poster address for a card: w342 (as before), w185 with [small]. */
-    fun cardPoster(url: String, small: Boolean): String =
-        url.replace("/t/p/w500/", if (small) "/t/p/w185/" else "/t/p/w342/")
+    /** TMDB poster address for a card: w342 (as before), w185 with [small]. T-730: also the TMDB addresses a provider sends. */
+    fun cardPoster(url: String, small: Boolean): String = InfoFirstLogic.narrowed(url, if (small) 185 else 342)
 
     /** TMDB landscape address for a small card (landscape cards, tiles): w780 (as before), w300 with [small]. */
     fun smallBackdrop(url: String, small: Boolean): String =

@@ -84,12 +84,14 @@ object LazySeries {
         return withContext(Dispatchers.IO) {
             val api = PlaylistStore.xtreamApi(ctx)
             var eps: List<Episode>? = null
+            var info: ProviderLogic.Info? = null
             for ((url, label, season) in parts) {
                 val (acct, sid) = XtreamLogic.parseLazy(url) ?: continue
                 // #151: a combined series has one placeholder per season; episodes numbered from season 1 move to that season
-                val l = SeasonMergeLogic.remap(api.episodeList(acct, sid) ?: continue, season)
+                val l = SeasonMergeLogic.remap(api.episodeList(acct, sid) { if (info == null) info = it } ?: continue, season)
                 eps = if (eps == null) l else MultiLogic.mergeEpisodes(eps, l, label.ifBlank { "2" })
             }
+            info?.let { MetaRepo.providerSaid(ctx, i, it) }   // T-730: before the page asks for it
             val e = eps ?: return@withContext null
             if (e.isEmpty()) return@withContext null
             val r = i.copy(episodes = e)

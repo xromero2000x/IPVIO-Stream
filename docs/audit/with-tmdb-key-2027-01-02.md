@@ -4,6 +4,8 @@ Asked by the owner: the audit of `details-and-files-2027-01-02.md` again, on the
 
 "Measured" = `docs/testing/KeyLab.kt.txt`, one run on the build computer, own server, every answer 300 ms late, invented names. The real TMDB could not be asked: the key was not loaded in this session yet and the stored access token was refused (HTTP 401). **Nothing was measured on a TV.**
 
+**Done since:** T-730 to T-733, with the provider first (`docs/tasks/T-730-provider-first.md`).
+
 ## What the key changes
 
 - Posters, texts, genres, cast and trailers come from TMDB; the provider is asked only for what TMDB does not know.

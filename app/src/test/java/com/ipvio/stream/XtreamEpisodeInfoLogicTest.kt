@@ -51,11 +51,13 @@ class XtreamEpisodeInfoLogicTest {
         assertSame(single, L.dropSharedTitle(single))
     }
 
-    @Test fun `TMDB comes first, the provider fills the gaps`() {
+    @Test fun `the provider comes first, TMDB fills the gaps`() {
         val info = EpInfo("Prov", "Prov plot", "http://h/i.jpg", 40, "2020-01-01", 6.0)
         val tmdb = EpMeta(3, "Tmdb", null, null, 8.0, "7.9", null, "2021-02-02")
-        assertEquals(EpMeta(3, "Tmdb", "Prov plot", "http://h/i.jpg", 8.0, "7.9", 40, "2021-02-02"), L.fill(tmdb, info, 3))
+        assertEquals(EpMeta(3, "Prov", "Prov plot", "http://h/i.jpg", 6.0, "7.9", 40, "2020-01-01"), L.fill(tmdb, info, 3))
         assertEquals(EpMeta(3, "Prov", "Prov plot", "http://h/i.jpg", 6.0, null, 40, "2020-01-01"), L.fill(null, info, 3))
+        assertEquals("a bare number says less than TMDB", "Tmdb", L.fill(tmdb, info.copy(title = "Episode 3"), 3)!!.name)
+        assertEquals("Tmdb", L.fill(tmdb.copy(overview = "text"), EpInfo(), 3)!!.name)
         assertSame(tmdb, L.fill(tmdb, null, 3))
         assertNull(L.fill(null, null, 3))
     }

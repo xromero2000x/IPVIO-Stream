@@ -37,7 +37,11 @@ fun kindLabel(k: Kind) = when (k) { Kind.LIVE -> "LIVE"; Kind.MOVIE -> "FILM"; K
 
 fun qualityOf(item: Item): String? = QualityStore.get(item.id) ?: item.quality
 
-class MetaState(val meta: Meta?, val done: Boolean)
+/**
+ * [picture] = the card's poster: the one of the playlist (T-730), else TMDB's ([ofTmdb]); null = not known yet, or there is none.
+ * [failed]: call it when the picture did not load; TMDB is then asked for one.
+ */
+class MetaState(val meta: Meta?, val done: Boolean, val picture: String? = null, val ofTmdb: Boolean = false, val failed: () -> Unit = {})
 
 /**
  * T-096: the same stroke as `border(width, color, RoundedCornerShape(radius))`, but the color is read while drawing. The
@@ -55,18 +59,22 @@ fun Modifier.drawnBorder(width: Dp, radius: Dp, color: () -> Color): Modifier = 
     )
 }
 
+/** [wide] = for the big picture and the billboard, which want a background: the provider is asked, then TMDB. A card only needs its poster. */
 @Composable
-fun rememberMetaState(item: Item): MetaState {
+fun rememberMetaState(item: Item, wide: Boolean = false): MetaState {
     val ctx = LocalContext.current
+    val own = InfoFirstLogic.hasPicture(item.logo)
+    var broken by remember(item.id) { mutableStateOf(false) }
     var m by remember(item.id) { mutableStateOf(MetaRepo.cached(item)) }
     var done by remember(item.id) {
-        mutableStateOf(m != null || !MetaRepo.enabled() || item.kind == Kind.LIVE || MetaRepo.missed(item))
+        mutableStateOf(m != null || !MetaRepo.enabled() || item.kind == Kind.LIVE || MetaRepo.missed(item) || (own && !wide))
     }
-    LaunchedEffect(item.id) {
-        if (m == null && !done) {
+    LaunchedEffect(item.id, broken) {
+        if (item.kind != Kind.LIVE && (m == null && !done || broken && (m?.poster ?: item.logo) == item.logo)) {
             // Short pause: cards that only fly past while scrolling start no TMDB search (the effect is cancelled)
             kotlinx.coroutines.delay(250)
-            m = MetaRepo.basic(ctx, item); done = true
+            m = (if (wide) MetaRepo.pictured(ctx, item) else MetaRepo.basic(ctx, item)) ?: m
+            done = true
         }
         // The slim cache lacks the description: reload the full entry from the device, but only for cards that stay
         // on screen. Before, every card read its file and recomposed while a grid was scrolled.
@@ -77,11 +85,16 @@ fun rememberMetaState(item: Item): MetaState {
             }
         }
     }
-    return MetaState(m, done)
+    val poster = m?.poster
+    val first = own && !(broken && poster != null)
+    return MetaState(
+        m, done, if (first) item.logo?.let { cardPoster(it) } else if (poster != null) cardPoster(poster) else if (done) item.logo else null,
+        ofTmdb = !first && poster != null, failed = { if (own && MetaRepo.enabled()) broken = true }
+    )
 }
 
 @Composable
-fun rememberMeta(item: Item): Meta? = rememberMetaState(item).meta
+fun rememberMeta(item: Item): Meta? = rememberMetaState(item, wide = true).meta
 
 /**
  * Pill button. [light] = the main button of its place. [danger] = true marks a data-removing action: red outline and red text,
@@ -233,9 +246,7 @@ fun PosterCard(
     val live = item.kind == Kind.LIVE
     val img: String? = when {
         live -> Xmltv.logoFor(item)
-        m?.poster != null -> cardPoster(m.poster)
-        st.done -> item.logo
-        else -> null
+        else -> st.picture
     }
     val posterMod = if (fixedPosterHeight != null) Modifier.fillMaxWidth().height(fixedPosterHeight)
     else Modifier.fillMaxWidth().aspectRatio(2f / 3f)
@@ -264,7 +275,7 @@ fun PosterCard(
                 img, item.title,
                 if (live) Modifier.fillMaxSize().padding(20.dp) else Modifier.fillMaxSize(),
                 contentScale = if (live) ContentScale.Fit else ContentScale.Crop,
-                onLoaded = if (!live && lean) { { loaded = true } } else null
+                onLoaded = if (!live && lean) { { loaded = true } } else null, onFailed = if (live) null else st.failed
             )
             Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
                 // Broken (on playback "no longer available" or failed several times): warning icon instead of artwork

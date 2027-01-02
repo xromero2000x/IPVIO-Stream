@@ -283,4 +283,59 @@ class MetaRepoRequestsTest {
     private companion object {
         val SCREEN: Executor = Executors.newSingleThreadExecutor { r -> Thread(r, "screen").apply { isDaemon = true } }
     }
+
+    // ---- T-730 to T-732: the provider first ----
+
+    private fun provided(name: String, s: Server, number: Int = 0) = Item("$name-id", Kind.MOVIE, name, null, s.base + "/movie/u/p/" + name.hashCode().and(0xffff) + ".mkv", null, "g", tmdb = number)
+    private fun vod(text: String, back: String = "http://p/b.jpg", number: Int = 0) =
+        ok("""{"info":{"plot":"$text","cover_big":"http://p/c.jpg","backdrop_path":["$back"],"genre":"Action","tmdb_id":"$number"}}""")
+
+    @Test fun theProvidersTextShowsFirstAndStaysAndOneAnswerOfTmdbBringsTheRest() {
+        val s = serve { p -> if ("get_vod_info" in p) vod("provider", number = 7) else if ("/movie/7" in p) ok(
+            """{"id":7,"title":"Prova","overview":"tmdb","imdb_id":"tt9","runtime":90,"genres":[{"id":18,"name":"Drama"}],"credits":{"cast":[{"id":1,"name":"Ann"}]}}""") else ok("{}") }
+        val first = ArrayList<Meta>()
+        val i = provided("Prova", s)
+        val m = runBlocking { MetaRepo.extended(ctx, i, needAge = true, onFirst = { first.add(it) }) }!!
+        assertEquals(listOf("provider"), first.map { it.overview })
+        assertEquals(listOf<Any?>("provider", 7, 90, listOf("Action"), listOf(18)), listOf(m.overview, m.tmdbId, m.runtime, m.genres, m.genreIds))
+        assertEquals("Ann", runBlocking { CreditsRepo.credits(ctx, m) }!!.cast[0].name)
+        assertEquals("no search, one details request with the cast", listOf(0, 1), listOf(s.count("/search/"), s.count("/3/")))
+        runBlocking { MetaRepo.extended(ctx, i, needAge = true) }
+        assertEquals("stored: nothing is asked again", 1, s.count("/3/"))
+    }
+
+    @Test fun aCardAsksTmdbOnlyWhenTheProviderSaysTooLittle() {
+        val s = serve { p -> if ("get_vod_info" in p) vod("text", if (("vod_id=" + "Cardb".hashCode().and(0xffff)) in p) "" else "http://p/b.jpg") else if ("/search/" in p) hit("Cardb") else details("Cardb", "tt1") }
+        assertEquals("text", runBlocking { MetaRepo.extended(ctx, provided("Carda", s), quick = true) }!!.overview)
+        assertEquals(0, s.count("/3/"))
+        runBlocking { MetaRepo.extended(ctx, provided("Cardb", s), quick = true) }
+        assertEquals(1, s.count("/search/"))
+    }
+
+    @Test fun aNumberThatMeansAnotherTitleIsNotUsed() {
+        val s = serve { p -> when { "get_vod_info" in p -> ok("{}"); "/movie/5" in p -> details("Somebody else", "tt5"); "/search/" in p -> hit("Numa"); else -> details("Numa", "tt7") } }
+        assertEquals(7, runBlocking { MetaRepo.basic(ctx, provided("Numa", s, number = 5)) }!!.tmdbId)
+        assertEquals(1, s.count("/search/"))
+    }
+
+    @Test fun aProviderThatDoesNotAnswerHoldsTheTitleForThreeSecondsAtMost() {
+        val s = serve { p -> if ("get_vod_info" in p) null else if ("/search/" in p) hit("Slowa") else details("Slowa", "tt1") }
+        val t0 = System.nanoTime()
+        assertEquals("text", runBlocking { MetaRepo.extended(ctx, provided("Slowa", s)) }!!.overview)
+        assertTrue((System.nanoTime() - t0) / 1_000_000 in 2_900..6_000)
+        assertTrue("the connection is given back", s.hungUp.await(2, TimeUnit.SECONDS))
+    }
+
+    @Test fun aRefusedKeyLeavesWhatTheProviderSays() {
+        val s = serve { p -> if ("get_vod_info" in p) vod("alone") else Answer(401, "{}") }
+        assertEquals("alone", runBlocking { MetaRepo.extended(ctx, provided("Refusa", s), needAge = true) }!!.overview)
+    }
+
+    @Test fun deadFilesAreDeletedAndTheRestStays() {
+        fun f(path: String, days: Int) = File(dir, path).apply { parentFile!!.mkdirs(); writeText("x"); setLastModified(System.currentTimeMillis() - days * 24L * 3600 * 1000) }
+        val keep = listOf(f("credits1/new", 13), f("meta3/tvs_new", 2), f("meta3/123", 900), f("meta3/_slim.idx", 900))
+        val dead = listOf(f("credits1/old", 15), f("meta3/tvs_old", 4))
+        assertEquals(2, runBlocking { MetaRepo.tidyFiles(ctx) })
+        assertTrue(keep.all { it.exists() }); assertFalse(dead.any { it.exists() })
+    }
 }

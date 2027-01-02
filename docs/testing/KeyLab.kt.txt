@@ -11,11 +11,14 @@ import java.net.*
 import kotlin.concurrent.thread
 @RunWith(RobolectricTestRunner::class) @Cfg(sdk = [33])
 class KeyLab {
-    private val log = java.util.Collections.synchronizedList(ArrayList<String>()); @Volatile private var refuse = false; @Volatile private var wait = 300L; @Volatile private var noText = false
+    private val log = java.util.Collections.synchronizedList(ArrayList<String>()); @Volatile private var refuse = false; @Volatile private var wait = 300L; @Volatile private var noText = false; @Volatile private var silent = false
     private val plot = "Une description inventee d'une longueur courante, avec plusieurs phrases. ".repeat(5)
     private val series by lazy { ("[" + (0 until 13_694).joinToString(",") { "{\"num\":$it,\"name\":\"Serie numero $it\",\"plot\":\"$plot\",\"cover\":\"http://p.example/a$it.jpg\"}" } + "]") }
     private fun answer(p: String): String {
         val tv = "/tv" in p; val name = if (tv) "name" else "title"
+        if ("get_series_info" in p) return if (silent) "{\"info\":[],\"episodes\":{}}" else "{\"seasons\":[],\"info\":{\"name\":\"x\",\"plot\":\"$plot\",\"cover\":\"http://p.example/c.jpg\",\"backdrop_path\":[\"http://p.example/b.jpg\"],\"genre\":\"Drame\"},\"episodes\":{\"1\":[" +
+            (1..200).joinToString(",") { "{\"id\":\"$it\",\"episode_num\":$it,\"title\":\"E$it\",\"container_extension\":\"mkv\",\"season\":1,\"info\":{\"plot\":\"$plot\",\"movie_image\":\"http://p.example/e.jpg\"}}" } + "]}}"
+        if ("get_vod_info" in p) return if (silent) "{\"info\":[]}" else "{\"info\":{\"plot\":\"$plot\",\"cover_big\":\"http://p.example/c.jpg\",\"backdrop_path\":[\"http://p.example/b.jpg\"],\"genre\":\"Drame\"}}"
         if ("get_series" in p) return series
         if ("/search/" in p) { val q = URLDecoder.decode(p.substringAfter("query=").substringBefore("&"), "UTF-8"); if ("Inconnue" in q) return "{\"results\":[]}"
             return "{\"results\":[{\"id\":${q.filter { it.isDigit() }.ifEmpty { "7" }},\"$name\":\"$q\",\"overview\":\"${if (noText) "" else plot}\",\"poster_path\":\"/a.jpg\",\"backdrop_path\":\"/b.jpg\",\"genre_ids\":[18],\"vote_average\":7.1,\"vote_count\":900${if (tv) ",\"origin_country\":[\"FR\"]" else ""}}]}" }
@@ -35,16 +38,20 @@ class KeyLab {
         fun local() { HostFailover.setGroups(listOf(listOf("https://api.themoviedb.org/3", "$base/3"))); HostFailover.markWorking("$base/3/x") }
         val c = RuntimeEnvironment.getApplication(); Profiles.init(c); local(); Config.save(c, "tmdbkey", ""); runBlocking { MetaRepo.loadIndex(c) }
         fun mov(i: Int) = Item("m$i", Kind.MOVIE, "Film $i", null, "$base/movie/u/p/$i.mkv", null, "g")
-        fun ser(i: Int, n: String = "Serie $i") = Item("s$i", Kind.SERIES, n, null, "", null, "g", episodes = listOf(Episode(1, 1, "", "$base/series/u/p/$i.mkv")))
+        fun ser(i: Int, n: String = "Serie $i") = Item("s$i", Kind.SERIES, n, null, "", null, "g", episodes = listOf(Episode(1, 1, "", "$base/series/u/p/$i.xtser")))
         fun t(name: String, b: suspend () -> Any?) { local(); val from = log.size; val t0 = System.nanoTime(); val r = runBlocking { b() }; println("KEY $name: ${(System.nanoTime() - t0) / 1_000_000} ms${if (r is String) " $r" else ""}"); log.toList().drop(from).forEach { println("KEY      $it") } }
         runBlocking { MetaRepo.extended(c, mov(1)) }
         suspend fun page(i: Item): String {
             val t0 = System.nanoTime(); fun ms() = (System.nanoTime() - t0) / 1_000_000
-            val b = MetaRepo.basic(c, i); val known = ms()
-            val m = MetaRepo.extended(c, i, needAge = true); val shown = ms()
+                        var first = -1L; val m = MetaRepo.extended(c, i, needAge = true, onFirst = { if (first < 0) first = ms() }); val shown = ms()
             if (m != null) CreditsRepo.credits(c, m)
-            return "text known after $known ms (${b?.overview?.isNotEmpty()}), shown after $shown ms (${m?.overview?.isNotEmpty()}), cast after ${ms()} ms"
+            return "text shown after ${if (first < 0) shown else first} ms, all after $shown ms (${m?.overview?.isNotEmpty()}), cast after ${ms()} ms"
         }
+        t("card of a movie") { MetaRepo.extended(c, mov(49), quick = true) }
+        t("card of a series") { MetaRepo.extended(c, ser(59), quick = true) }
+        t("series opened: episodes") { LazySeries.load(c, ser(61))!!.episodes.size.toString() }
+        t("series opened: page") { page(LazySeries.full(ser(61))) }
+        silent = true; t("new movie, provider says nothing") { page(mov(53)) }; silent = false
         t("new movie") { page(mov(50)) }
         t("new series") { page(ser(60)).also { MetaRepo.tvSeasons(c, 60); MetaRepo.season(60, 1, null) } }
         noText = true; t("movie without a text in the language") { page(mov(51)) }; noText = false

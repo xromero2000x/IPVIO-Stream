@@ -1,3 +1,11 @@
+## UPDATE 2027-01-02 - T-730 to T-733: the provider first, TMDB fills the gaps (on the branch, not in main)
+
+- `docs/tasks/T-730-provider-first.md`, B-1026. Approved by the owner, with the wish that TMDB only complements the playlist.
+- Checks: 5,212 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; laboratory `KeyLab`. **Not device tested**; neither the owner's provider nor the real TMDB was asked.
+- An APK with the key needs the variable `TMDB_KEY` of the cloud environment, which was not loaded in this session yet; never commit or print it.
+- Still open and **not approved**: T-728 (fewer writes while a movie plays), T-729 (try the API again).
+- Next free: T-734, B-1027, TESTING T583, ADR 0016.
+
 ## UPDATE 2027-01-02 - audit of what can still be made lighter (no code)
 
 - `docs/audit/optimisation-functions-2027-01-02.md`, measuring tools `docs/testing/ChangeLab.kt.txt` and `docs/testing/SaveLab.kt.txt`. Main finding: the place of a movie is saved every 5 s by writing two whole files.
