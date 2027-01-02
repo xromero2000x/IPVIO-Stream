@@ -9,17 +9,13 @@ class SettingsGroupsTest {
     private val all = SettingsGroups.GROUPS.flatMap { it.second } + SettingsGroups.FOOTER
 
     @Test fun everyPageAppearsExactlyOnce() {
-        assertEquals((0..26).toList() - SettingsNav.UPDATES, all.sorted())   // T-637: no Updates
+        assertEquals((0..26).toList() - SettingsNav.UPDATES - SettingsNav.DISCOVER, all.sorted())   // T-637: no Updates, T-739: no Discover
     }
 
     @Test fun groupsFitOneScreenGrid() {
         assertTrue(SettingsGroups.GROUPS.size <= 5)
-        // T-637: System has four since the Updates tile is gone
-        assertEquals(listOf(4, 5, 5, 4, 4), SettingsGroups.GROUPS.map { it.second.size })
-    }
-
-    @Test fun discoverPageIsInTheGrid() {
-        assertTrue(SettingsGroups.GROUPS.any { DiscoverSettingsLogic.PAGE in it.second })
+        // T-637: System has four since the Updates tile is gone; T-739: Account too, without Discover
+        assertEquals(listOf(4, 4, 5, 4, 4), SettingsGroups.GROUPS.map { it.second.size })
     }
 
     @Test fun firstTileIsTopLeftOfTheGrid() {
