@@ -3,7 +3,7 @@
 - `docs/audit/places-and-history-2027-01-02.md`, laboratory `docs/testing/PlaceLab.kt.txt` (ran, results in the audit). No app code changed, so no unit tests or builds of the app were run.
 - Main findings: an episode chosen in the list starts at 0 and loses its place; the 31st started title pushes the oldest out of "Continue watching"; zapping through 80 channels empties "Recently watched" of movies.
 - Proposed, **not approved**: T-735, T-736, T-737 (together), T-738 (later).
-- Next free: T-739 (T-735 to T-738 are proposed here), B-1028, TESTING T584, ADR 0016.
+- Next free: T-740 (T-735 to T-739 are proposed; T-739 = the app without Discover, `docs/tasks/T-739-remove-discover.md`), B-1028, TESTING T584, ADR 0016.
 
 ## UPDATE 2027-01-02 - T-734: the posters beside the category list go to the end (goes into main)
 
