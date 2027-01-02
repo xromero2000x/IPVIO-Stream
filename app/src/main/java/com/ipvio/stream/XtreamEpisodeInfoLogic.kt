@@ -67,13 +67,13 @@ object XtreamEpisodeInfoLogic {
         return eps.map { e -> e.copy(info = e.info?.copy(title = null)?.takeIf { it != EpInfo() }) }
     }
 
-    /** TMDB's [em] with the gaps filled from the provider's [info]; null = neither knows anything. */
+    /** The provider's [info] with the gaps filled from TMDB's [em] (T-730, before the other way round); null = neither knows anything. */
     fun fill(em: EpMeta?, info: EpInfo?, num: Int): EpMeta? {
         if (info == null) return em
         val m = em ?: EpMeta(num, null, null, null, null, null, null, null)
         return m.copy(
-            name = m.name ?: info.title, overview = m.overview?.ifBlank { null } ?: info.plot, still = m.still ?: info.image,
-            rating = m.rating ?: info.rating, runtime = m.runtime?.takeIf { it > 0 } ?: info.minutes, air = m.air ?: info.air
+            name = InfoFirstLogic.named(info.title) ?: m.name ?: info.title, overview = info.plot ?: m.overview?.ifBlank { null }, still = info.image ?: m.still,
+            rating = info.rating ?: m.rating, runtime = info.minutes ?: m.runtime?.takeIf { it > 0 }, air = info.air ?: m.air
         )
     }
 }

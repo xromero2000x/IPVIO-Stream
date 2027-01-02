@@ -1,0 +1,39 @@
+// Laboratory for docs/audit/details-and-files-2027-01-02.md, not part of the app: what the description of a title costs without a TMDB key. Invented names, own server.
+package com.ipvio.stream
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+import java.net.*
+import kotlin.concurrent.thread
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [33])
+class InfoLab {
+    private val n = 13_694
+    private val plot = "Une description inventee d'une longueur courante, avec plusieurs phrases. ".repeat(5)
+    private fun fields(i: Int) = "\"name\":\"Serie numero $i\",\"cover\":\"http://pictures.example/poster/w500/abcdefghijklmnopqrstuvwxyz$i.jpg\",\"plot\":\"$plot\",\"cast\":\"${"Prenom Nom, ".repeat(6)}\",\"director\":\"\",\"genre\":\"Drame, Crime\",\"releaseDate\":\"2021-03-04\",\"last_modified\":\"1700000000\",\"rating\":\"7.2\",\"rating_5based\":\"3.6\",\"backdrop_path\":[\"http://pictures.example/back/w1280/abcdefghijklmnopqrstuvwxyz$i.jpg\"],\"youtube_trailer\":\"\",\"episode_run_time\":\"45\",\"category_id\":\"12\""
+    private val log = java.util.Collections.synchronizedList(ArrayList<String>())
+    @Test fun all() {
+        val list = ("[" + (0 until n).joinToString(",") { "{\"num\":$it,\"series_id\":${5000 + it}," + fields(it) + "}" } + "]").toByteArray()
+        val ss = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        thread(isDaemon = true) { while (true) { val s = ss.accept(); thread(isDaemon = true) { runCatching { s.use {
+            val r = s.getInputStream().bufferedReader(); val l = r.readLine(); while (r.readLine().isNotEmpty()) Unit
+            val a = l.substringAfter("action=").substringBefore(" ").substringBefore("&"); val id = l.substringAfter("_id=", "").substringBefore(" ").substringBefore("&")
+            val b = when (a) { "get_series" -> list
+                "get_series_info" -> ("{\"seasons\":[],\"info\":{" + fields(id.toInt() - 5000) + "},\"episodes\":{\"1\":[" + (1..20).joinToString(",") { "{\"id\":\"${it + 90000}\",\"episode_num\":$it,\"title\":\"E$it\",\"container_extension\":\"mkv\",\"season\":1}" } + "]}}").toByteArray()
+                "get_vod_info" -> ("{\"info\":{" + fields(1) + "}}").toByteArray()
+                else -> "{}".toByteArray() }
+            log.add("$a ${b.size / 1000} KB"); s.getOutputStream().apply { write("HTTP/1.1 200 OK\r\nContent-Length: ${b.size}\r\nConnection: close\r\n\r\n".toByteArray()); write(b); flush() } } } } } }
+        val c = RuntimeEnvironment.getApplication(); Profiles.init(c); val host = "http://127.0.0.1:${ss.localPort}"
+        fun ser(i: Int) = Item("s$i", Kind.SERIES, "Serie numero $i", null, "$host/series/u/p/${5000 + i}.xtser", null, "g", episodes = listOf(Episode(1, 1, "", "$host/series/u/p/${5000 + i}.xtser")))
+        println("INFO TMDB key: ${MetaRepo.enabled()}, provider can answer: ${MetaRepo.usable(ser(1))}")
+        fun t(name: String, b: suspend () -> Any?) { log.clear(); val cp = java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.OperatingSystemMXBean::class.java); val c0 = cp.processCpuTime; val t0 = System.nanoTime(); val r = runBlocking { b() }; println("INFO $name: ${(System.nanoTime() - t0) / 1_000_000} ms, cpu ${(cp.processCpuTime - c0) / 1_000_000} ms, found ${r != null}, asked $log") }
+        t("warm up, movie") { MetaRepo.extended(c, Item("m1", Kind.MOVIE, "Film", null, "$host/movie/u/p/1.mkv", null, "g"), needAge = true) }
+        for (i in listOf(13_000, 12_000, 6_000, 100)) { t("series $i, details") { MetaRepo.extended(c, ser(i), needAge = true) }; t("series $i, episodes") { LazySeries.load(c, ser(i)) } }
+        t("series 6000 again") { MetaRepo.extended(c, ser(6_000), needAge = true) }
+        val f = File(c.filesDir, "meta3").listFiles().orEmpty(); println("INFO files: ${f.size}, bytes ${f.map { it.length() }}; stored series list ${c.cacheDir.listFiles().orEmpty().sumOf { it.length() } / 1000} KB")
+        println("INFO cleanup with the window of the owner's list: ${MetaRefreshLogic.wholeList(5_000, 67_012)}")
+    }
+}

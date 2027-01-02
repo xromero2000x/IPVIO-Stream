@@ -159,8 +159,7 @@ private fun WelcomePosters(on: Boolean) {
 /** One poster of the welcome strip: the TMDB poster, else the provider's cover; a ghost outline while nothing has loaded. */
 @Composable
 private fun WelcomePoster(item: Item) {
-    val m = rememberMeta(item)
-    val url = m?.poster?.let { cardPoster(it) } ?: item.logo?.takeIf { it.isNotBlank() }
+    val url = rememberMetaState(item).picture
     val shape = RoundedCornerShape(DS.RadiusCard)
     Box(Modifier.fillMaxSize().clip(shape).ghostOutline()) {
         if (url != null) ArtImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)

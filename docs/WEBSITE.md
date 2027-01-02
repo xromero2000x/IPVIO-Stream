@@ -128,5 +128,6 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-722, T-723 | Player, problems with playback | A channel is connected anew behind the picture; new switch "Small reserve for Live TV" in the player settings (3% slower at the start, picture 3 to 5 seconds later) |
 | T-721 | Player, problems with playback | Movies and series load ahead on the storage (switch "Load movies and series ahead" in the player settings); new message "This title arrives more slowly than it plays." with "Load ahead", "Watch now", "Other source", "Download" |
 | T-667 | none | Nothing to operate |
+| T-730 | API keys | TMDB is optional and only adds what the provider does not send (cast, similar titles, missing texts and pictures) |
 
 The list was started on 2026-12-23 from the CHANGELOG since 1.5.8. The page texts were searched for these topics, not read line by line. Only the English source was searched.

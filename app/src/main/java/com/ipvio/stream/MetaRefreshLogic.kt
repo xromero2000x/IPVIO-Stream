@@ -20,12 +20,26 @@ object MetaRefreshLogic {
     /** Clean up only when the list in hand is the whole library ([dbTotal] null = it always is), never from a part of it. */
     fun wholeList(titles: Int, dbTotal: Int?): Boolean = titles > 0 && (dbTotal == null || titles >= dbTotal)
 
+    /** T-731: how long the stored cast and seasons are used ([CreditsRepo], [MetaRepo.tvSeasons]); after that the files are dead. */
+    const val CAST_MS = 14 * DAY_MS
+    const val SEASONS_MS = 3 * DAY_MS
+    /** T-731: most title files kept (about 24 MB). The index with the data of the lists is not limited by it. */
+    const val MAX_FILES = 6_000
+
+    /** [at] = last written; a time of the future (clock set back) never counts as old. */
+    fun expired(at: Long, now: Long, age: Long): Boolean = now - at > age
+    fun old(ts: Long, now: Long): Boolean = expired(ts, now, DROP_MS)
+
+    /** The [files] (with the time they were written) above [max], the oldest ones. */
+    fun <T> tooMany(files: List<Pair<T, Long>>, max: Int = MAX_FILES): List<T> =
+        if (files.size <= max) emptyList() else files.sortedBy { it.second }.take(files.size - max).map { it.first }
+
     /**
      * The stored titles to forget: not in the playlist ([present]) and not fetched for 180 days. The age keeps the data
      * of another playlist, or of a hidden language, for half a year.
      */
     fun gone(stamps: Map<String, Long>, present: Set<String>, now: Long): List<String> =
-        stamps.filter { (key, ts) -> key !in present && now - ts > DROP_MS }.keys.toList()
+        stamps.filter { (key, ts) -> key !in present && old(ts, now) }.keys.toList()
 
     /** Titles that may still be fetched today: the daily slice minus what was fetched in the last 24 hours. */
     fun budget(total: Int, fetchedToday: Int): Int = maxOf(0, (total + DAYS - 1) / DAYS - fetchedToday)

@@ -62,8 +62,10 @@ fun ArtImage(
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Fit,
     alignment: androidx.compose.ui.Alignment = androidx.compose.ui.Alignment.Center,
-    onLoaded: (() -> Unit)? = null   // T-318e: called when the picture has loaded (cards drop the fill under it)
+    onLoaded: (() -> Unit)? = null,   // T-318e: called when the picture has loaded (cards drop the fill under it)
+    onFailed: (() -> Unit)? = null   // T-730: the picture did not load
 ) {
     if (DemoMode.active) Box(modifier.background(Surf2))
-    else AsyncImage(model, contentDescription, modifier, contentScale = contentScale, alignment = alignment, onSuccess = if (onLoaded != null) { _ -> onLoaded() } else null)
+    else AsyncImage(model, contentDescription, modifier, contentScale = contentScale, alignment = alignment, onSuccess = if (onLoaded != null) { _ -> onLoaded() } else null,
+        onError = if (onFailed != null) { _ -> onFailed() } else null)
 }

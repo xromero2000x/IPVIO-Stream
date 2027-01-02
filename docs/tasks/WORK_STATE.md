@@ -1,3 +1,21 @@
+## UPDATE 2027-01-02 - T-730 to T-733: the provider first, TMDB fills the gaps (goes into main)
+
+- `docs/tasks/T-730-provider-first.md`, B-1026. Approved by the owner, with the wish that TMDB only complements the playlist.
+- Checks: 5,212 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; laboratory `KeyLab`. **Not device tested**; neither the owner's provider nor the real TMDB was asked.
+- Goes into `main` with the yes of the owner (no release, the version stays). The result of B-1026 on the TV is not known yet.
+- An APK with the key needs the variable `TMDB_KEY` of the cloud environment, which was not loaded in this session yet; never commit or print it.
+- Still open and **not approved**: T-728 (fewer writes while a movie plays), T-729 (try the API again).
+- Next free: T-734, B-1027, TESTING T583, ADR 0016.
+
+## UPDATE 2027-01-02 - audit of what can still be made lighter (no code)
+
+- `docs/audit/optimisation-functions-2027-01-02.md`, measuring tools `docs/testing/ChangeLab.kt.txt` and `docs/testing/SaveLab.kt.txt`. Main finding: the place of a movie is saved every 5 s by writing two whole files.
+- Proposed, **not approved**: T-728 (fewer writes while a movie plays), T-729 (try the API again), T-730 (detail page in parts), T-731 (files of gone titles).
+- Closer look at T-730 and T-731: `docs/audit/details-and-files-2027-01-02.md`. Without a TMDB key one description of a series loads the provider's whole series list (12 MB in the laboratory, `docs/testing/InfoLab.kt.txt`). **Not approved.**
+- Again with a TMDB key in the APK: `docs/audit/with-tmdb-key-2027-01-02.md`; new proposals T-732 (find titles by the provider's TMDB number) and T-733 (Home during the genre detection). **Not approved.** The key comes from the variable `TMDB_KEY` of the cloud environment; never commit or print it.
+- Open: the owner's device test of T-722 to T-727. Nothing of this audit was measured on a TV.
+- Next free: T-734 (T-728 to T-733 are proposed here), B-1026, TESTING T582, ADR 0016.
+
 ## UPDATE 2026-12-31 - T-727: a movie gets over faults of the file and the provider (goes into main)
 
 - `docs/tasks/T-727-movie-faults.md`, B-1025. Five corrections approved by the owner.
