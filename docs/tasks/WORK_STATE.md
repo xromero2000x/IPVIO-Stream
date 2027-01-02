@@ -2,6 +2,7 @@
 
 - `docs/audit/optimisation-functions-2027-01-02.md`, measuring tools `docs/testing/ChangeLab.kt.txt` and `docs/testing/SaveLab.kt.txt`. Main finding: the place of a movie is saved every 5 s by writing two whole files.
 - Proposed, **not approved**: T-728 (fewer writes while a movie plays), T-729 (try the API again), T-730 (detail page in parts), T-731 (files of gone titles).
+- Closer look at T-730 and T-731: `docs/audit/details-and-files-2027-01-02.md`. Without a TMDB key one description of a series loads the provider's whole series list (12 MB in the laboratory, `docs/testing/InfoLab.kt.txt`). **Not approved.**
 - Open: the owner's device test of T-722 to T-727. Nothing of this audit was measured on a TV.
 - Next free: T-732 (T-728 to T-731 are proposed here), B-1026, TESTING T582, ADR 0016.
 

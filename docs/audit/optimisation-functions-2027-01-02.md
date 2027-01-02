@@ -3,6 +3,8 @@
 Read at `dfb238a9`. Findings only, no app code changed. Goes on from `optimisation-2026-12-30.md` and `small-devices-2026-12-30.md`; what stands there is not repeated.
 Reference device: Hitachi 65HAK5751 (1.5 to 2 GB memory, 8 GB storage). **Nothing here was measured on a TV.** "Measured" means on the build computer, which is much faster: the numbers compare two ways of doing something, they are not the time on the device.
 
+**OF-04 and OF-05 were looked at again the same day: `details-and-files-2027-01-02.md` corrects both, and the proposals T-730 and T-731.**
+
 ## Findings
 
 | ID | Function | Severity | State | Finding |
