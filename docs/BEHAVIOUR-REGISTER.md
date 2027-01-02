@@ -555,7 +555,7 @@ Format used by `behaviour-check.sh`: one line `- Marker: \`text\` in \`path\`` p
 - Marker: `if (dbMode && BrowseDbLogic.needsPass(want) && pass != null) ids = runPass(cat, ids, pass())` in `app/src/main/java/com/ipvio/stream/BrowseDb.kt`
 - Marker: `val db = SearchDb.find(ctx, q)` in `app/src/main/java/com/ipvio/stream/SearchScreen.kt`
 - Marker: `val r = MovieSourcesLogic.fromRows(item, rows.filter(filter))` in `app/src/main/java/com/ipvio/stream/Playback.kt`
-- Marker: `val out = categoryPreview(ctx, c.first, all, sort, dbKindOf(c.first), more.orEmpty(), unique)` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `val out = categoryPreview(ctx, c.first, all, sort, dbKindOf(c.first), more.orEmpty(),` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
 - Test steps: see `docs/tasks/T-108-playlist-database.md`, section "T-108e (rest) device test steps".
 - Status: not device tested.
 
@@ -2544,7 +2544,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `val rowKeys = LazyKeysLogic.unique(rows.map { it.first })` in `app/src/main/java/com/ipvio/stream/LiveTab.kt`
 - Marker: `val tileKeys = remember(entries) { LazyKeysLogic.unique(entries.map { it.first }) }` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
 - Marker: `val favCats = LazyKeysLogic.favouriteCategoryRows(CatFavs.list, liveP.keys)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
-- Marker: `val prevKeys = remember(prev) { LazyKeysLogic.uniqueBy(prev) { it.id } }` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `fun of(items: List<Item>): CatPosters = CatPosters(items, LazyKeysLogic.uniqueBy(items) { it.id })` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
 - (R-16) The Favourites page shows each favourite live category once, also when the stored list holds a name twice (the row key is the name; a repeated key would crash the lazy list). Not reproducible without a synced duplicate: JVM test only.
 - Test steps (**not device tested**, Fire TV and Android TV; B-001, B-002, B-003 are the entries this change touches): 1. Movies, list view: open a category, move into the grid, press Left: the same category is selected; leave the screen and come back: the category is remembered. 2. Same for Series and for Live TV (Left from the channel list lands on the same category). 3. Open a title from a row, press Back: the focus is on the same card. 4. Scroll the Home rows and the Live TV start page down and up: no crash, no jump, cards keep their place. 5. Movies / Series category tiles view and the Live TV category column: open, move categories, scroll fast: no crash. 6. Switch tabs back and forth: each tab keeps its scroll position.
 - Status: not device tested. JVM test `LazyKeysLogicTest` 8/8 run with the bundled Kotlin 2.0.21 compiler and JUnit 4.13.2. The Compose call sites are not compiled here (no Android SDK): **unverified** until CI is green.
@@ -3648,12 +3648,12 @@ _Since T-650 only after `adb shell setprop log.tag.StartPerf D` (B-972)._
 
 ### B-408 Stalker portal in the database mode: category counts, preview and search include titles loaded later (T-358)
 
-- Expected: with a Stalker portal in the database mode (the default), the number next to a movie or series category on the Categories page is the portal's total while the category is not fully loaded (for example 43, not the 14 of the first page), and the first-page count plus the titles loaded later once it is. The preview grid of the selected category shows the database's cards and the titles loaded later, up to 40, in the title sort (B-787). The search shows, after the database's hits, the titles the app found on the portal after the first load (B-407) and the titles loaded on demand. Without the database (and for Xtream and M3U lists) counts, preview and search are unchanged.
+- Expected: with a Stalker portal in the database mode (the default), the number next to a movie or series category on the Categories page is the portal's total while the category is not fully loaded (for example 43, not the 14 of the first page), and the first-page count plus the titles loaded later once it is. The preview grid of the selected category shows the database's cards and the titles loaded later, up to 2,000 from the database (T-734), in the title sort (B-787). The search shows, after the database's hits, the titles the app found on the portal after the first load (B-407) and the titles loaded on demand. Without the database (and for Xtream and M3U lists) counts, preview and search are unchanged.
 - Marker: `CatStalkerLogic.count(countOf(e.first), portal,` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
 - Marker: `StalkerMore.total(ctx, group, setOfNotNull(kind))` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
 - Marker: `CatStalkerLogic.preview(fromDb, more, max) { it.id }?.let { base = it.asReversed() }` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
 - Marker: `val (lm, ls, _) = StalkerFindLogic.laterHits(all, later, q)` in `app/src/main/java/com/ipvio/stream/SearchScreen.kt`
-- Test steps (emulator with the replica mock; real device: **not device tested**): 1. Add the Stalker portal, "Load everything". 2. Movies > Categories: the counts are the portal totals (not 14 everywhere). 3. Select a category with more than 40 titles, wait a second, move Right into the preview and press Down: the grid scrolls past the first 14 cards, up to 40. 4. Open a category with 43 titles and scroll to the end (43 / 43), press Back twice: its count still shows 43 and the preview shows more than 13 cards. 5. Search "michael": the English "Michael 4K" (only on a later portal page) appears next to the French one. 6. An Xtream list: counts and preview as before.
+- Test steps (emulator with the replica mock; real device: **not device tested**): 1. Add the Stalker portal, "Load everything". 2. Movies > Categories: the counts are the portal totals (not 14 everywhere). 3. Select a category with more than 40 titles, wait a second, move Right into the preview and press Down: the grid scrolls past the first 14 cards, to the last loaded one. 4. Open a category with 43 titles and scroll to the end (43 / 43), press Back twice: its count still shows 43 and the preview shows more than 13 cards. 5. Search "michael": the English "Michael 4K" (only on a later portal page) appears next to the French one. 6. An Xtream list: counts and preview as before.
 - Status: steps 1 to 4 emulator tested 2026-12-19 with the replica mock; step 5 see T-358 task file. JVM tests `CatStalkerLogicTest` and `StalkerFindLogicTest` run and green.
 
 ### B-409 Live TV: Left and then Right returns to the channel that was focused (T-359, issue #432)
@@ -5224,8 +5224,8 @@ _Since T-637 there is no "Updates" tile, page or row in About (B-958). The rest 
 ### B-787 Categories: the posters beside the list follow the title sort (T-507)
 
 - Expected: in Movies and Series > Categories (list view) the posters of the selected category are in the same order as the list that opens with OK: the title sort ("Recently added" by default, key `cat_sort`, or the global default sort). One setting for both, for provider categories and automatic genres, also in the database mode. "Recently watched" and "My list" keep their own order. The tile view is unchanged. An active language filter of the opened list is not applied to the posters.
-- Marker: `val out = categoryPreview(ctx, c.first, all, sort, dbKindOf(c.first), more.orEmpty(), unique)` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
-- Marker: `unique(filterAndSort(base, key)).take(max)` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
+- Marker: `val out = categoryPreview(ctx, c.first, all, sort, dbKindOf(c.first), more.orEmpty(),` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `CatPosters.of(unique(filterAndSort(base, key, stop)))` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
 - Test steps (**not device tested**): 1. Movies > Categories: choose "Titles: A–Z" above the posters: they reorder at once. 2. OK on the category: the same order. 3. Choose "Year: newest first" in the quick settings: the posters follow. 4. Repeat in Series and with "Auto genres". 5. Hold Down through many large categories: no stutter, never posters of another category.
 - Status: pictures checked (test build), not device tested.
 
@@ -7312,4 +7312,17 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `val files = MetaRepo.tidyFiles(ctx)` in `app/src/main/java/com/ipvio/stream/Store.kt`
 - Test steps (**not device tested**, Hitachi 65HAK5751): 1. New installation with a TMDB key: posters appear at once on Home, Movies and Series. 2. Open five movies and five series: text first, then the cast; nothing jumps. 3. A series: names, texts and pictures of the episodes. 4. A title without a poster in the playlist gets one from TMDB. 5. Without internet to TMDB (wrong key): texts are still there. 6. The next day: favourites, posters and "continue watching" as before.
 - Status: **not device tested**. JVM `InfoFirstLogicTest`, `MetaRepoRequestsTest`; laboratory `docs/testing/KeyLab.kt.txt`.
+
+### B-1027 The posters beside the category list go to the last title (T-734)
+
+- Expected: 1. Movies and Series > Categories (list view): Down in the posters on the right reaches the last title of the selected category, also with thousands of titles; the same for genres, "Recently watched", "My list" and the search hits.
+- Expected: 2. The order is the one of the list that opens with OK. Moving through the categories is as fast as before.
+- Expected: 3. A card that is not read yet is a grey placeholder; the cursor goes on and is never lost, OK on it does nothing.
+- Expected: 4. Back from a title leads to the same poster, also far down.
+- Marker: `.collect { (a, b) -> paged.want(a, b) }` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `if (unread || waiting) {` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `LaunchedEffect(paged?.broken) { if (paged?.broken == true) dbRetry++ }` in `app/src/main/java/com/ipvio/stream/CategoriesScreen.kt`
+- Marker: `return@withContext CatPosters.of(paged)` in `app/src/main/java/com/ipvio/stream/BrowseScreen.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Movies > Categories, choose a category with some hundred titles, Right, hold Down: it goes on after the 8th row, to the last title. 2. Open a title far down, Back: same poster. 3. Press Down quickly through 20 categories: no stutter, never posters of another category. 4. The same in Series. 5. Change "Titles: …" to A–Z: the whole category is in that order.
+- Status: **not device tested**. JVM `CatPreviewPagesTest`; laboratory `docs/testing/PreviewLab.kt.txt`.
 

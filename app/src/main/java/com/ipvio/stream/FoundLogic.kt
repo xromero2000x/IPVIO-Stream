@@ -15,9 +15,6 @@ object FoundLogic {
     /** Pause in typing before the titles are searched: one search per word on a slow box, not one per letter. */
     const val PAUSE_MS = 400L
 
-    /** Posters beside the row; the opened row shows every hit. */
-    const val POSTERS = 120
-
     fun isFound(name: String): Boolean = name == MOVIES || name == SERIES
 
     fun wanted(area: Boolean, searching: Boolean, text: String): Boolean = area && searching && text.trim().length >= MIN
