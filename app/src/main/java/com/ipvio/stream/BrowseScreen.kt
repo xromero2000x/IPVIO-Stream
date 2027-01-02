@@ -266,32 +266,56 @@ private fun passOf(k: BrowseKey, whole: Boolean, stop: () -> Unit = {}): BrowseD
     }
 }
 
+/** T-734: posters beside the category list with one list key each; [items] may be a [BrowsePaged], whose cards are read on the way down. */
+internal class CatPosters(val items: List<Item>, val keys: List<Any>) {
+    val paged: BrowsePaged? get() = items as? BrowsePaged
+
+    companion object {
+        val NONE = CatPosters(emptyList(), emptyList())
+
+        /** T-266: unique keys (a title can be in a category twice). */
+        fun of(items: List<Item>): CatPosters = CatPosters(items, LazyKeysLogic.uniqueBy(items) { it.id })
+
+        fun of(paged: BrowsePaged): CatPosters = CatPosters(paged, object : AbstractList<Any>() {
+            override val size: Int get() = paged.size
+            override fun get(index: Int): Any = paged.keyAt(index)
+        })
+    }
+}
+
 /**
- * T-507: the first posters of the category [name] in Browse sort [sort], beside the category list: the same functions as the
- * opened category, so both show the same order. [items] = its titles in memory (with the ones a portal loaded later, [more]);
- * [dbKind] = set in the database mode for a provider category; [unique] leaves out second entries of a film.
+ * T-507: the posters of the category [name] in Browse sort [sort], beside the category list: the same functions as the opened
+ * category, so both show the same order. [items] = its titles in memory (with the ones a portal loaded later, [more]); [dbKind] =
+ * set in the database mode for a provider category; [unique] leaves out second entries of a film. T-734: the whole category; from
+ * the database only the first pages and the ones around [focus] are read here. [retry] = pages that could not be read so far.
  */
 internal suspend fun categoryPreview(
-    c: Context, name: String, items: List<Item>, sort: Int, dbKind: Kind?, more: List<Item>, unique: (List<Item>) -> List<Item>
-): List<Item> = withContext(Dispatchers.Default) {
-    val max = CatPreviewLogic.MAX
+    c: Context, name: String, items: List<Item>, sort: Int, dbKind: Kind?, more: List<Item>, focus: Int, retry: Int,
+    repeatKey: (Item) -> String?, unique: (List<Item>) -> List<Item>
+): CatPosters = withContext(Dispatchers.Default) {
+    val stop: () -> Unit = { ensureActive() }   // the cursor moved on to another category
     val key = BrowseKey(sort, 0, yearKey(0, 0), null, null, Classifier.version)
     var base = items
     if (dbKind != null) {
         val db = BrowseDbReq(dbKind, name)
-        val paged = BrowseDb.open(c, db, sort, browseWant(c, BrowseReq(name, items, sort, category = name, db = db), key), 0,
-            { emptyList() }, pass = { passOf(key, false) }, quiet = true)
-        if (paged != null) return@withContext unique((0 until minOf(paged.size, max * 2)).mapNotNull { paged.at(it) }).take(max)
+        val paged = if (!BrowseDbLogic.openFromDb(retry, PlaylistStore.dbKey != null)) null
+            else BrowseDb.open(c, db, sort, browseWant(c, BrowseReq(name, items, sort, category = name, db = db), key), 0,
+                { emptyList() }, pass = { passOf(key, false, stop) }, quiet = true)?.withoutRepeats(repeatKey)
+        if (paged != null) {
+            if (focus > 0) for (p in BrowseDbLogic.pagesFor(focus, paged.size)) paged.loadNow(p)   // back from a title far down
+            return@withContext CatPosters.of(paged)
+        }
         // No database list (several playlists, portal): the titles in memory. A portal category that is not fully in the
         // database (T-358), or a category without a title in memory, takes the database preview with the ones loaded later.
         val portal = more.isNotEmpty() || StalkerMore.total(c, name, setOf(dbKind)) != null
         if (portal || items.all { CatPlaceholder.isPlaceholder(it) }) {
-            val fromDb = runCatching { CatCounts.preview(c, dbKind, name) }.getOrNull()
+            val max = CatPreviewLogic.PORTAL_MAX
+            val fromDb = try { CatCounts.preview(c, dbKind, name, max, stop) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
             // The preview comes newest first; the sort expects the order of the list (oldest first)
             CatStalkerLogic.preview(fromDb, more, max) { it.id }?.let { base = it.asReversed() }
         }
     }
-    unique(filterAndSort(base, key)).take(max)
+    CatPosters.of(unique(filterAndSort(base, key, stop)))
 }
 
 @Composable

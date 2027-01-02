@@ -5,8 +5,24 @@ package com.ipvio.stream
  * `CatPreviewLogicTest`.
  */
 object CatPreviewLogic {
-    /** Posters shown beside the list. */
-    const val MAX = 40
+    /**
+     * T-734: the posters beside the list go to the end of the category. Only a portal category that is partly in the database is
+     * read in one go, newest first, up to this many.
+     */
+    const val PORTAL_MAX = 2_000
+
+    /**
+     * T-734: positions in [keys] whose key was there before: a film listed twice (same TMDB id) is shown once. A title without a
+     * key (null) always stays. Same rule as `TopRatedLogic.collapse`.
+     */
+    fun repeated(keys: List<String?>): Set<Int> {
+        val seen = HashSet<String>()
+        return keys.indices.filterTo(HashSet()) { i -> keys[i]?.let { !seen.add(it) } ?: false }
+    }
+
+    /** T-734: [rows] without the [drop] positions, in the same order. */
+    fun without(rows: IntArray, drop: Set<Int>): IntArray =
+        if (drop.isEmpty()) rows else rows.filterIndexed { i, _ -> i !in drop }.toIntArray()
 
     /** Wait before a category that has no stored result is sorted, so holding Up or Down does not sort every category passed. */
     const val WAIT_MS = 120L

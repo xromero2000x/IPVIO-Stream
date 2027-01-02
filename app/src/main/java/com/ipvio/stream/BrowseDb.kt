@@ -41,6 +41,29 @@ class BrowsePaged internal constructor(
 
     override fun get(index: Int): Item = at(index) ?: placeholder
 
+    /** T-734: the row number of a card: a list key that is known before the card is read. */
+    fun keyAt(index: Int): Int = rowids[index]
+
+    /** T-734: the card at [index] when it is read, without following later changes (a read page must not recompose the caller). */
+    fun peek(index: Int): Item? = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { at(index) }
+
+    /**
+     * T-734: this list without the films that stand twice (key from [key]) among its first two pages, which are read. Further
+     * down the list is the one that opens with OK. Background thread.
+     */
+    internal suspend fun withoutRepeats(key: (Item) -> String?): BrowsePaged {
+        val head = (0 until minOf(size, BrowseDbLogic.PAGE * 2)).map { at(it) }
+        val drop = CatPreviewLogic.repeated(head.map { i -> i?.let(key) })
+        if (drop.isEmpty()) return this
+        return BrowsePaged(catalog, CatPreviewLogic.without(rowids, drop), placeholder).also { it.loadNow(0) }
+    }
+
+    /** T-734: keeps the pages around [focus] and the first one: a list that is only kept for the way back stays small. Main thread. */
+    fun trim(focus: Int) {
+        val near = BrowseDbLogic.pagesFor(focus, size)
+        for (p in pages.keys.toList()) if (p != 0 && p !in near) pages.remove(p)
+    }
+
     /** Same object only: a list compare would read every card (Compose compares state values and effect keys). */
     override fun equals(other: Any?): Boolean = other === this
 
@@ -291,6 +314,9 @@ internal object CatCounts {
      * [HOME_WAIT_MS] after the delay, so the 9 s count of the categories does not run beside the Home rows.
      */
     private const val HOME_WAIT_MS = 20_000L
+
+    /** T-734: cards [preview] reads at a time; between two blocks it can be stopped. */
+    private const val PREVIEW_BLOCK = 200
     @Volatile private var homeSettled = CompletableDeferred<Unit>()
 
     /** Home's database lists are there (or failed, or were not needed): the counts may start. */
@@ -345,7 +371,7 @@ internal object CatCounts {
      * of the old path's category list (one entry per title and language, one card per title across languages, shown
      * languages and the in-memory filters). Background thread.
      */
-    fun preview(c: Context, kind: Kind, name: String, n: Int = 40): List<Item>? {
+    fun preview(c: Context, kind: Kind, name: String, n: Int, stop: () -> Unit = {}): List<Item>? {
         val cat = PlaylistStore.catalog(c) ?: return null
         val g = cat.category(kind, name) ?: return null
         val rows = BrowseDbLogic.withoutLids(cat.browseIds(kind, g.id), cat.lidsOf(cat.hiddenLangs(PlaylistStore.hiddenNow)))
@@ -358,7 +384,8 @@ internal object CatCounts {
         val once = BrowseDbLogic.firstPerKey<Item> { TopRatedLogic.keyOf(it.tmdb, MetaRepo.cached(it)?.tmdbId ?: 0, it.kind == Kind.SERIES) }
         // newest first; titles the in-memory filters leave out are skipped (read a little more than needed)
         while (end > 0 && out.size < n) {
-            val from = maxOf(0, end - n)
+            stop()
+            val from = maxOf(0, end - minOf(n, PREVIEW_BLOCK))
             out.addAll(cat.cards(ids.copyOfRange(from, end)).asReversed().filter { shown(it) && once(it) })
             end = from
         }
