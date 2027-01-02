@@ -7351,3 +7351,16 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `MenuLogic.DISCOVER.takeIf { !DiscoverMenuLogic.AVAILABLE }` in `app/src/main/java/com/ipvio/stream/StudioPages.kt`
 - Test steps (**not device tested**, Hitachi 65HAK5751): 1. Install over the older version: the menu has no Discover, the other entries are in the same order. 2. Settings: "Account" has four tiles; Right, Left, Up and Down reach every tile; search for "discover": nothing. 3. Settings > Menu: move an entry up and down, the menu follows at each step. 4. Uninstall, install, add the playlist: no question.
 - Status: **not device tested**. JVM `DiscoverOffTest`, `SettingsGroupsTest`.
+
+### B-1029 An episode picked from a list goes on at its place (T-735)
+
+- Expected: 1. An episode with a bar starts where it was left: from the episode list and "Up next" on the page of a series, from the episode list and the previous/next buttons and keys in the player, in Simple Mode and from the phone. Its place is not lost.
+- Expected: 2. A finished episode (check mark), a new one and one watched for less than 30 seconds start at the beginning.
+- Expected: 3. At the end of an episode the next one starts at the beginning, as before.
+- Expected: 4. Back from the player the bars of the episode list are up to date.
+- Marker: `fun startAt(p: EpPos?): Long` in `app/src/main/java/com/ipvio/stream/EpisodeLogic.kt`
+- Marker: `onPlay(local ?: v.url, item.title + " S" + ep.season + "E" + ep.num, EpProgress.startAt(ctx, item.id, ep.season, ep.num))` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
+- Marker: `val at = if (picked) EpProgress.startAt(ctx, si.id, ep.season, ep.num) else 0L` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Marker: `playEpisode(ep, picked = true)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Play episode 3 for 5 minutes, Back; play episode 4 for 2 minutes, Back: both have a bar. 2. OK on episode 3: it goes on at 5 minutes. 3. In the player open the episode list and choose episode 4: it goes on at 2 minutes. 4. Jump close to the end of an episode and let it end: the next one starts at 0. 5. OK on an episode with a check mark: starts at 0.
+- Status: **not device tested**. JVM `EpisodeStartTest`; laboratory `docs/testing/PickLab.kt.txt` (the keys on the page of a series).

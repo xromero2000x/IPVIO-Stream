@@ -1,3 +1,10 @@
+## UPDATE 2027-01-02 - T-735: an episode picked from the list goes on at its place (goes into main)
+
+- `docs/tasks/T-735-episode-goes-on.md`, B-1029. Ordered by the owner.
+- Checks: 5,223 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; laboratory `docs/testing/PickLab.kt.txt`: OK on the page starts episodes at 1,800, 0 (new), 0 (finished) and 2,100 s. The buttons of the player were not run in the laboratory. **Not device tested.**
+- T-736, T-737 and T-738 (resume of more than 30 titles, history, Live TV start page): **not wanted** by the owner, do not propose again.
+- Next free: T-740, B-1030, TESTING T586, ADR 0016.
+
 ## UPDATE 2027-01-02 - T-739: the app without Discover (goes into main)
 
 - `docs/tasks/T-739-remove-discover.md`, B-1028. Ordered by the owner: one fixed switch (`DiscoverMenuLogic.AVAILABLE`), the code behind it stays.

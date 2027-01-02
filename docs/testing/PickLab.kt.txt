@@ -1,0 +1,23 @@
+package com.ipvio.stream
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+/** T-735: OK on an episode of the page: with which start place playback is asked for. */
+@RunWith(RobolectricTestRunner::class) @GraphicsMode(GraphicsMode.Mode.NATIVE) @Config(sdk = [36], qualifiers = "w960dp-h540dp-land-television-xhdpi")
+class PickLabTest : DetailFocusSeriesBase() {
+    private val asked = ArrayList<String>()
+    @Test fun pick() { val c = RuntimeEnvironment.getApplication()
+        run(before = {
+            EpProgress.put(c, item.id, 1, 3, 1_800_000, 2_700_000); EpProgress.put(c, item.id, 1, 5, 2_700_000, 2_700_000)
+            WatchStore.save(c, Entry(item.id, "Nebula S1E2", "u", 600_000, 2_700_000, 1L, 1, 2), null)
+        }, page = { DetailScreen(item, listOf(item), { _, t, ms -> asked.add("$t at ${ms / 1000} s") }, {}, {}, {}) }) {
+            open()
+            for (e in listOf(3, 4, 5)) { DetailReturn.set(item.id, 1, e); pump(40); key(OK); say("LAB episode $e " + asked.lastOrNull()) }
+            EpProgress.put(c, item.id, 1, 3, 2_100_000, 2_700_000)
+            DetailReturn.set(item.id, 1, 3); pump(40); key(OK); say("LAB episode 3 after the player " + asked.last()); shot("pick0")
+            org.junit.Assert.assertEquals(listOf("Nebula S1E3 at 1800 s", "Nebula S1E4 at 0 s", "Nebula S1E5 at 0 s", "Nebula S1E3 at 2100 s"), asked)
+        } }
+}

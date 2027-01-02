@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Series: an episode picked from the list goes on where it was left, and no longer loses its place (T-735). The same for the episode list and the previous/next buttons of the player, Simple Mode and the phone. Finished episodes start at the beginning. Not device tested.
 - Discover is removed from the app: no menu entry, no question after the first playlist, no settings page and no recommendations on the home screen of the TV (T-739). Playlists, favorites, backups and the order of the menu stay. The search of the settings no longer shows the tile "Updates" either, which had no place in the overview. Not device tested.
 - Movies and Series > Categories: the posters beside the list go to the last title of the category; before, they ended after 40 (T-734). The rest is read on the way down. Not device tested.
 - Information about movies and series: what the playlist's provider sends comes first, TMDB only fills what is missing (T-730). Posters of the playlist show at once, the text of a title after the first answer, and the list of all series (many MB) is no longer loaded for one description. Titles are found by the TMDB number when the provider sends it (T-732). With a TMDB key the first start looks up the 500 newest titles instead of thousands, and a weak TV rebuilds Home less often meanwhile (T-733); with the automatic genres switched on, all titles are still looked up. Files no longer used are deleted (T-731). Not device tested.
