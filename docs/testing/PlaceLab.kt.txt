@@ -1,0 +1,22 @@
+package com.ipvio.stream
+import android.content.Context
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [28], application = android.app.Application::class)
+class PlaceLab {
+    @Test fun all() {
+        val c: Context = RuntimeEnvironment.getApplication()
+        fun play(id: String, s: Int, e: Int, pos: Long, dur: Long = 7_200_000) { EpProgress.put(c, id, s, e, pos, dur); WatchStore.save(c, Entry(id, id, "u", pos, dur, 1L, s, e), null) }
+        for (i in 1..31) play("m$i", 0, 0, 2_700_000)
+        println("LAB entries=${WatchStore.entries.size} first movie in Continue=${WatchStore.entries.any { it.itemId == "m1" }} place still stored=${EpProgress.of(c, "m1")[ResumeLogic.key(0, 0)]}")
+        play("s", 1, 3, 1_800_000, 2_700_000); play("s", 1, 4, 600_000, 2_700_000)
+        println("LAB E3 before=${EpProgress.of(c, "s")[ResumeLogic.key(1, 3)]}")
+        play("s", 1, 3, 5_000, 2_700_000)
+        println("LAB E3 after 5 s from the list=${EpProgress.of(c, "s")[ResumeLogic.key(1, 3)]} continue=${WatchStore.entries.first { it.itemId == "s" }.let { "S${it.season}E${it.ep} ${it.pos}" }}")
+        for (i in 1..20) History.add(c, "movie$i"); for (i in 1..80) History.add(c, "ch$i")
+        println("LAB history=${History.ids.size} movies left=${History.ids.count { it.startsWith("movie") }}")
+    }
+}
