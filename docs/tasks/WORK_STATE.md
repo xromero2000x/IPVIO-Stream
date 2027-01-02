@@ -1,7 +1,8 @@
-## UPDATE 2027-01-02 - T-734: the posters beside the category list go to the end (on the branch, not in main)
+## UPDATE 2027-01-02 - T-734: the posters beside the category list go to the end (goes into main)
 
 - `docs/tasks/T-734-posters-to-the-end.md`, B-1027. Reported and approved by the owner.
 - Checks: 5,216 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; laboratory `PreviewLab`. **Not device tested.**
+- Goes into `main` with the yes of the owner (no release, the version stays). The result of B-1027 on the TV is not known yet.
 - Next free: T-735, B-1028, TESTING T584, ADR 0016.
 
 ## UPDATE 2027-01-02 - T-730 to T-733: the provider first, TMDB fills the gaps (goes into main)
