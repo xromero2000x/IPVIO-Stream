@@ -75,6 +75,8 @@ Plan: `docs/tasks/T-276-smart-categories-PLAN.md`. Storage: [ADR 0012](adr/0012-
 
 ## Discover
 
+**Switched off in this repository (T-739, `DiscoverMenuLogic.AVAILABLE`): nothing below can be reached in the app.**
+
 Branch `claude/t-275-discover` (T-275a to T-275h), not in `dev` yet. Plan: `docs/tasks/T-275-ipvio-discover-PLAN.md` on `claude/upbeat-darwin-bldxit`. Storage: [ADR 0011](adr/0011-discover-storage.md).
 
 | Feature | Code anchor | Code present | Device tested | Notes |

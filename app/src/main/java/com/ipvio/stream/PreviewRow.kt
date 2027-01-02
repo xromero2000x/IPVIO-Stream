@@ -78,7 +78,8 @@ object PreviewRow {
             val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val profile = Profiles.active
             val settings = DiscoverStore.settings(app)
-            val discoverOn = DiscoverSettingsLogic.effectiveOn(settings.on, MetaRepo.enabled())
+            // T-739: without Discover the row is taken off the home screen
+            val discoverOn = DiscoverMenuLogic.AVAILABLE && DiscoverSettingsLogic.effectiveOn(settings.on, MetaRepo.enabled())
             val action = PreviewRowLogic.action(
                 enabled = General.recommendRow, discoverOn = discoverOn, hasPlaylist = PlaylistStore.savedUrl(app) != null,
                 listLoaded = PlaylistStore.channels.isNotEmpty() && !PlaylistStore.loading,

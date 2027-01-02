@@ -12,6 +12,13 @@ package com.ipvio.stream
  */
 object DiscoverMenuLogic {
 
+    /**
+     * T-739: this app has no Discover (decision of this repository's owner). One switch: off means no menu entry, no question after the
+     * first playlist, no settings page, no recommendations on the TV home screen and no title list built for it. The stored keys,
+     * the backup entry and the menu number stay, so older backups and menu orders stay valid. [DiscoverLogic] is also used by the categories.
+     */
+    const val AVAILABLE = false
+
     enum class Entry { SHOWN, DIMMED, GONE }
 
     enum class Screen { NO_KEY, OFF, READY }

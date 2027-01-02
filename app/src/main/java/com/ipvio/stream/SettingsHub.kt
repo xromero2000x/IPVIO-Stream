@@ -103,7 +103,6 @@ internal val SETTING_HITS = listOf(
     SettingHit("Trailer automatisch abspielen", 0, "trailer detail"),
     SettingHit("Trailer auf der Startseite", 0, "trailer startseite"),
     SettingHit("Auf dem Handy im Querformat", 0, "handy querformat landscape"),
-    SettingHit("Empfehlungen auf dem TV-Startbildschirm", 0, "empfehlung vorschlag startbildschirm android google tv"),   // T-479
     SettingHit("Sprache der App", 1, "language deutsch englisch"),
     SettingHit("Zeitformat", 1, "uhr 24 stunden 12"),
     SettingHit("Zeitzone", 1, "uhr zone region"),
@@ -173,7 +172,6 @@ internal val SETTING_HITS = listOf(
     SettingHit("Automatisch löschen", SettingsNav.DOWNLOADS, "download aufräumen tage"),
     SettingHit("Nur im WLAN laden", SettingsNav.DOWNLOADS, "download wifi mobile daten"),
     SettingHit("Alles zurücksetzen", 20, "reset standard"),
-    SettingHit("Discover", DiscoverSettingsLogic.PAGE, "empfehlung vorschlag stimmung mood picker")
 )
 
 /** The search of the overview while a studio page replaces the hub (T-475, [SettingsSearchLogic.restore]). */
@@ -210,7 +208,7 @@ object SettingsNav {
 
 /**
  * Groups of the settings overview (B-125). Each entry is the index into [CATS], which is also the page number,
- * so moving a tile between groups never changes a page. Every index 0..26 appears exactly once, but for Updates (T-637: off).
+ * so moving a tile between groups never changes a page. Every index 0..26 appears exactly once, but for Updates (T-637: off) and Discover (T-739: off).
  */
 internal object SettingsGroups {
     /** Heading and tile indices, in display order. */
@@ -218,7 +216,7 @@ internal object SettingsGroups {
         // T-376: System first, Appearance last (maintainer decision)
         // T-492: Updates in System, Downloads beside Memory in Content; Import & Trakt moved to Account, so that the rows are even
         "System" to listOf(0, 1, SettingsNav.BACKUP, 14), // General, Language & Region, Backup, Diagnostics (T-637: no Updates)
-        "Konto" to listOf(10, 11, 12, 15, 22),          // Profiles, API keys, Parental control, Import & Trakt, Discover (T-275d)
+        "Konto" to listOf(10, 11, 12, 15),              // Profiles, API keys, Parental control, Import & Trakt (T-739: no Discover)
         "Inhalte" to listOf(7, 9, SettingsNav.DOWNLOADS, 13, 18), // Genres & categories, Playlists, Downloads, Memory, Sports Hub
         "Wiedergabe" to listOf(5, 6, 8, 16),            // Player, Audio & subtitles, Live TV & guide, Boomer Mode
         "Aussehen" to listOf(2, 3, 17, 4)               // View, Design and colour, Customize Home, Menu
@@ -229,6 +227,8 @@ internal object SettingsGroups {
     const val DONATE = 21
     /** "Reset all": the only button with the danger outline at rest. */
     const val RESET = 20
+    /** T-739: a page without a place in the overview (Updates, Discover) is no hit of the search either. */
+    fun shown(page: Int): Boolean = page in FOOTER || GROUPS.any { page in it.second }
     /** The tile that gets the focus when the overview opens (top left). */
     const val FIRST = 0
 }
@@ -366,7 +366,7 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
             val perRow = if (Design.narrow) 2 else 5   // T-394: two columns on a phone held upright
             if (q.isNotEmpty()) {
                 // A search lists the matching tiles in one block, without the group headings
-                val hits = remember(q, lang) { finder.value.first.find(q) }
+                val hits = remember(q, lang) { finder.value.first.find(q).filter(SettingsGroups::shown) }
                 // Single settings: where they are ("label · page"), a click opens the page (B-140)
                 val itemHits = remember(q, lang) { finder.value.second.find(q) }
                 itemHits.forEach { i ->
@@ -831,7 +831,7 @@ private fun GeneralPage(ctx: Context) {
     // T-361: only where there is a TV home screen that shows it
     if (remember { WatchNext.supported(ctx) }) ToggleRow("Weiterschauen auf dem TV-Startbildschirm", "Angefangene Filme und Serien des aktiven Profils erscheinen auf dem Startbildschirm von Android TV und Google TV. Auswählen setzt an der gemerkten Stelle fort.", General.watchNext) { General.setWatchNext(ctx, it) }
     // T-383: the Discover picks as the recommendations row of the TV home screen
-    if (remember { PreviewRow.supported(ctx) }) ToggleRow("Empfehlungen auf dem TV-Startbildschirm", "Vorschläge aus Discover erscheinen auf der Empfehlungsseite des TV-Startbildschirms. Benötigt Discover und einen TMDB-Schlüssel. Auswählen öffnet die Detailseite.", General.recommendRow) { General.setRecommendRow(ctx, it); PreviewRow.publish(ctx) }
+    if (DiscoverMenuLogic.AVAILABLE && remember { PreviewRow.supported(ctx) }) ToggleRow("Empfehlungen auf dem TV-Startbildschirm", "Vorschläge aus Discover erscheinen auf der Empfehlungsseite des TV-Startbildschirms. Benötigt Discover und einen TMDB-Schlüssel. Auswählen öffnet die Detailseite.", General.recommendRow) { General.setRecommendRow(ctx, it); PreviewRow.publish(ctx) }
     ToggleRow("Filme und Serien direkt zu den Kategorien", "„Filme“ und „Serien“ im Menü öffnen sofort die Kategorien statt der Startseite des Bereichs. Zurück führt zur Startseite des Bereichs.", General.vodCats) { General.setVodCats(ctx, it) }
 
     SectionTitle("Bedienung")
