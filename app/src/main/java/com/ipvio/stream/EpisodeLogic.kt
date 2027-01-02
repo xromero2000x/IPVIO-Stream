@@ -166,6 +166,12 @@ object ResumeLogic {
     }
 
     /**
+     * T-735: where an episode starts that the viewer picks: at its stored place ([p]), as its bar shows. From the beginning when it was
+     * watched to the end, for less than 30 seconds, or never.
+     */
+    fun startAt(p: EpPos?): Long = p?.takeIf { !it.done }?.let { it.pos * 1000L }?.takeIf { it >= MIN_POS } ?: 0L
+
+    /**
      * T-389: does a "Continue watching" start that had to load the episodes first still go ahead? Not if another playback
      * started meanwhile (also one that is closed again) or the user left the title's page.
      */

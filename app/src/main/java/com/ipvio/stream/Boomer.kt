@@ -421,7 +421,7 @@ internal fun BoomerSeries(item: Item, onPlay: (title: String, url: String, pos: 
     val started = entry != null || progress.isNotEmpty()
     fun play(e: Episode) {
         val pref = VariantPref.get(ctx, item.id)
-        val pos = entry?.takeIf { !it.next && it.season == e.season && it.ep == e.num }?.pos ?: 0L
+        val pos = entry?.takeIf { !it.next && it.season == e.season && it.ep == e.num }?.pos ?: EpProgress.startAt(ctx, item.id, e.season, e.num)   // T-735
         onPlay(item.title + " S" + e.season + "E" + e.num, pickVariant(e, pref.first, pref.second, pref.third, PlaybackPrefs.cap(ctx)).url, pos)
     }
     BackHandler { onBack() }

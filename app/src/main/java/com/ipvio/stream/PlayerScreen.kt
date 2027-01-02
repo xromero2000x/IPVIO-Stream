@@ -1097,17 +1097,19 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
         WatchStore.save(ctx, Entry(cur.itemId, cur.title, cur.url, p, d, now, cur.season, cur.episode), next)
     }
 
-    fun playEpisode(ep: Episode) {
+    /** [picked]: the viewer chose this episode, so it goes on at its stored place (T-735). The change at the end of an episode starts at 0. */
+    fun playEpisode(ep: Episode, picked: Boolean = false) {
         val si = seriesItem ?: return
         saveProgress()
+        val at = if (picked) EpProgress.startAt(ctx, si.id, ep.season, ep.num) else 0L
         val saved = VariantPref.get(ctx, si.id)
         val v = pickVariant(ep, saved.first, saved.second, saved.third, PlaybackPrefs.cap(ctx))
         History.add(ctx, si.id)
         scrubTarget = -1L
-        cur = PlayReq(si.title + " S" + ep.season + "E" + ep.num, v.url, si.id, false, 0L, cur.tmdbId, ep.season, ep.num)
+        cur = PlayReq(si.title + " S" + ep.season + "E" + ep.num, v.url, si.id, false, at, cur.tmdbId, ep.season, ep.num)
         gateOpens(v.url)
         if (built.videoDecoders.opens(v.url)) player.stop()   // T-677: here, because the effect below would stop the episode just opened
-        if (!openStream(player, v.url, 0L, SubSearch.item(ctx, v.url, subKey()))) { msg = PlayerLogic.MSG_FORMAT; buffering = false; return }
+        if (!openStream(player, v.url, at, SubSearch.item(ctx, v.url, subKey()))) { msg = PlayerLogic.MSG_FORMAT; buffering = false; return }
         ping()
     }
 
@@ -2315,8 +2317,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     k == Key.ChannelDown && cur.live -> { zap(-1); true }
                     k == Key.MediaNext && cur.archive != null -> { val ch = curItem; val nx = archNext; if (ch != null && nx != null) playArchive(ch, nx) else backToLive(); true }
                     k == Key.MediaPrevious && cur.archive != null -> { val ch = curItem; val pv = archPrev; if (ch != null && pv != null) playArchive(ch, pv); true }
-                    k == Key.MediaNext && !cur.live && hasNext -> { playEpisode(epList[epIdx + 1]); true }
-                    k == Key.MediaPrevious && !cur.live && hasPrev -> { playEpisode(epList[epIdx - 1]); true }
+                    k == Key.MediaNext && !cur.live && hasNext -> { playEpisode(epList[epIdx + 1], picked = true); true }
+                    k == Key.MediaPrevious && !cur.live && hasPrev -> { playEpisode(epList[epIdx - 1], picked = true); true }
                     cur.live && panel == Panel.NONE && !showChannels && !showGuide && digitOf(k) >= 0 -> {
                         val d = digitOf(k)
                         if (digitBuf.isEmpty() && d == 0) lastChannel()
@@ -2874,7 +2876,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                         val ch = curItem
                                         val pv = archPrev
                                         if (arch) { if (ch != null && pv != null) playArchive(ch, pv) }
-                                        else if (hasPrev) playEpisode(epList[epIdx - 1])
+                                        else if (hasPrev) playEpisode(epList[epIdx - 1], picked = true)
                                     }) {
                                         PlayerIcon(PIcon.PrevEp, it)
                                     }
@@ -2898,7 +2900,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                                         val ch = curItem
                                         val nx = archNext
                                         if (arch) { if (ch != null && nx != null) playArchive(ch, nx) else backToLive() }
-                                        else if (hasNext) playEpisode(epList[epIdx + 1])
+                                        else if (hasNext) playEpisode(epList[epIdx + 1], picked = true)
                                     }) {
                                         PlayerIcon(PIcon.NextEp, it)
                                     }
@@ -3190,7 +3192,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                     panel = Panel.NONE
                     panelParent = Panel.NONE
                     controls = false
-                    playEpisode(ep)
+                    playEpisode(ep, picked = true)
                 }
 
                 Panel.NONE -> {}

@@ -239,7 +239,7 @@ private fun DetailScreenFull(
     var hidePics by remember(item.id) { mutableStateOf(EpisodePicturesPref.hidden(ctx, item.id)) }
     // Counter: raised after marking by hand so that checkmarks and buttons redraw
     var progVer by remember(item.id) { mutableIntStateOf(0) }
-    val progress = remember(item.id, progVer) { EpProgress.of(ctx, item.id).toMap() }
+    val progress = remember(item.id, progVer, retVer) { EpProgress.of(ctx, item.id).toMap() }
 
     val saved = remember(item.id) { VariantPref.get(ctx, item.id) }
     var prefQ by remember(item.id) { mutableStateOf(saved.first) }
@@ -644,7 +644,7 @@ private fun DetailScreenFull(
             onPlay(t.second, t.first, resume.pos)
         } else {
             val local = DownloadStore.localUrlFor(ctx, episodeDownloadItem(item, ep))
-            onPlay(local ?: pick(ep).url, item.title + " S" + ep.season + "E" + ep.num, 0L)
+            onPlay(local ?: pick(ep).url, item.title + " S" + ep.season + "E" + ep.num, EpProgress.startAt(ctx, item.id, ep.season, ep.num))
         }
     }
     // Play and Resume: the same label and action on the page and over a running trailer
@@ -979,7 +979,7 @@ private fun DetailScreenFull(
                                 ) {
                                     // a finished download plays from the device, otherwise the stream as before
                                     val local = DownloadStore.localUrlFor(ctx, episodeDownloadItem(item, ep))
-                                    onPlay(local ?: v.url, item.title + " S" + ep.season + "E" + ep.num, 0L)
+                                    onPlay(local ?: v.url, item.title + " S" + ep.season + "E" + ep.num, EpProgress.startAt(ctx, item.id, ep.season, ep.num))   // T-735
                                 }
                             }
                         }
