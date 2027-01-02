@@ -99,7 +99,7 @@ internal object RemoteBrowse {
         var m = runCatching { MetaRepo.cached(i) }.getOrNull()
         if (m?.overview.isNullOrBlank()) {
             val full = runCatching {
-                runBlocking { withTimeoutOrNull(INFO_TIMEOUT_MS) { MetaRepo.basic(c, i) ?: MetaRepo.providerMeta(c, i) } }
+                runBlocking { withTimeoutOrNull(INFO_TIMEOUT_MS) { MetaRepo.extended(c, i, quick = true) ?: MetaRepo.providerMeta(c, i, needAge = true) } }
             }.getOrNull()
             if (full != null) m = full
         }

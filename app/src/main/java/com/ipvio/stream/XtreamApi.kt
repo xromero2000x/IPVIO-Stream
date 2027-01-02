@@ -193,6 +193,7 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
      */
     private fun walkEpisodes(
         a: XtreamLogic.Acct, seriesId: String, sink: (Map<String, String>, Int?) -> Unit, reset: () -> Unit, details: Boolean = false,
+        onInfo: ((ProviderLogic.Info) -> Unit)? = null,
     ): Boolean {
         for (attempt in 0 until 2) {
             lastWhy = ""
@@ -206,7 +207,10 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
                         if (jr.peek() != JsonToken.BEGIN_OBJECT) { ok = false; lastWhy = "not an object"; return@use }
                         jr.beginObject()
                         while (jr.hasNext()) {
-                            if (jr.nextName() != "episodes") { jr.skipValue(); continue }
+                            val part = jr.nextName()
+                            // T-730: the same answer describes the series
+                            if (onInfo != null && part == "info" && jr.peek() == JsonToken.BEGIN_OBJECT) { onInfo(ProviderInfo.readInfo(jr)); continue }
+                            if (part != "episodes") { jr.skipValue(); continue }
                             when (jr.peek()) {
                                 JsonToken.BEGIN_OBJECT -> {
                                     jr.beginObject()
@@ -272,14 +276,14 @@ class XtreamApi(private val client: OkHttpClient, private val uaOf: (String) -> 
      * Load episodes of a series on opening (see [LazySeries]). null = provider does not answer; empty list = series without episodes.
      * Several entries with the same season/episode (duplicates at the provider) are merged, the first address counts.
      */
-    fun episodeList(a: XtreamLogic.Acct, seriesId: String): List<Episode>? {
+    fun episodeList(a: XtreamLogic.Acct, seriesId: String, onInfo: ((ProviderLogic.Info) -> Unit)? = null): List<Episode>? {
         val seen = HashSet<Long>()
         var out = ArrayList<Episode>()
         val ok = walkEpisodes(a, seriesId, { f, season ->
             XtreamLogic.episodeParts(a, f, season)?.let { (se, n, url) ->
                 if (seen.add((se.toLong() shl 32) or n.toLong())) out.add(Episode(se, n, EpTitles.of(n), url, emptyList(), null, XtreamEpisodeInfoLogic.of(f)))
             }
-        }, { seen.clear(); out = ArrayList() }, details = true)
+        }, { seen.clear(); out = ArrayList() }, details = true, onInfo = onInfo)
         if (!ok) { Diag.note(XtreamLogic.episodeFailNote(lastWhy.ifEmpty { "no answer" })); return null }
         out.sortWith(compareBy({ it.season }, { it.num }))
         Diag.note(XtreamLogic.episodeNote(out.map { it.url }, out.map { it.season }.distinct().size))

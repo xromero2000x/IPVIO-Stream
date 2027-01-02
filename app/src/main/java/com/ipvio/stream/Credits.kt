@@ -102,48 +102,64 @@ object CreditsRepo {
             }
             val body = httpGet(
                 "https://api.themoviedb.org/3/$type/${m.tmdbId}?api_key=${Config.TMDB_KEY}&language=${Lang.tmdb()}" +
-                    "&append_to_response=credits,recommendations,similar"
+                    "&append_to_response=$PARTS"
             ) ?: return@withContext null
-            try {
-                val o = JSONObject(body)
-                val cr = o.optJSONObject("credits")
-                val cast = ArrayList<Person>()
-                cr?.optJSONArray("cast")?.let { a ->
-                    for (x in 0 until minOf(a.length(), 18)) {
-                        val p = a.getJSONObject(x)
-                        cast.add(Person(p.getInt("id"), p.optString("name"), p.s("character"), p.s("profile_path")?.let { IMG + "w185" + it }))
-                    }
-                }
-                val dirs = ArrayList<Person>()
-                if (m.isTv) o.optJSONArray("created_by")?.let { a ->
-                    for (x in 0 until a.length()) {
-                        val p = a.getJSONObject(x)
-                        dirs.add(Person(p.getInt("id"), p.optString("name"), "Regie", p.s("profile_path")?.let { IMG + "w185" + it }))
-                    }
-                }
-                cr?.optJSONArray("crew")?.let { a ->
-                    for (x in 0 until a.length()) {
-                        val p = a.getJSONObject(x)
-                        if (p.optString("job") == "Director" && dirs.none { it.id == p.getInt("id") })
-                            dirs.add(Person(p.getInt("id"), p.optString("name"), "Regie", p.s("profile_path")?.let { IMG + "w185" + it }))
-                    }
-                }
-                val sim = ArrayList<Ref>()
-                for (key in listOf("recommendations", "similar")) o.optJSONObject(key)?.optJSONArray("results")?.let { a ->
-                    for (x in 0 until a.length()) {
-                        val r = refOf(a.getJSONObject(x), m.isTv) ?: continue
-                        if (r.tmdbId != m.tmdbId && sim.none { it.tmdbId == r.tmdbId }) sim.add(r)
-                    }
-                }
-                val c = Credits(dedupe(cast), dedupe(dirs).take(4), sim)
-                mem[k] = c
-                try { f.writeText(toJson(c).toString()) } catch (e: Exception) { }
-                c
-            } catch (e: Exception) {
+            try { read(JSONObject(body), m.isTv, m.tmdbId, k, f) } catch (e: Exception) {
                 lastError = "Besetzung nicht lesbar (${e.javaClass.simpleName})"
                 null
             }
         }
+    }
+
+    /** T-730: the parts of the details request the cast needs; empty when it is stored. */
+    suspend fun wanted(ctx: Context, tmdbId: Int, isTv: Boolean): String = withContext(Dispatchers.IO) {
+        val k = "${if (isTv) "tv" else "movie"}${tmdbId}_${Lang.code()}"
+        if (mem[k] != null || File(dir(ctx), k).let { it.exists() && System.currentTimeMillis() - it.lastModified() < TTL }) "" else ",$PARTS"
+    }
+
+    /** T-730: the cast out of a details answer that was asked with [PARTS]. */
+    suspend fun keep(ctx: Context, o: JSONObject, isTv: Boolean, tmdbId: Int) {
+        if (!o.has("credits")) return
+        val k = "${if (isTv) "tv" else "movie"}${tmdbId}_${Lang.code()}"
+        withContext(Dispatchers.IO) { runCatching { read(o, isTv, tmdbId, k, File(dir(ctx), k)) } }
+    }
+
+    private const val PARTS = "credits,recommendations,similar"
+
+    private fun read(o: JSONObject, isTv: Boolean, tmdbId: Int, k: String, f: File): Credits {
+        val cr = o.optJSONObject("credits")
+        val cast = ArrayList<Person>()
+        cr?.optJSONArray("cast")?.let { a ->
+            for (x in 0 until minOf(a.length(), 18)) {
+                val p = a.getJSONObject(x)
+                cast.add(Person(p.getInt("id"), p.optString("name"), p.s("character"), p.s("profile_path")?.let { IMG + "w185" + it }))
+            }
+        }
+        val dirs = ArrayList<Person>()
+        if (isTv) o.optJSONArray("created_by")?.let { a ->
+            for (x in 0 until a.length()) {
+                val p = a.getJSONObject(x)
+                dirs.add(Person(p.getInt("id"), p.optString("name"), "Regie", p.s("profile_path")?.let { IMG + "w185" + it }))
+            }
+        }
+        cr?.optJSONArray("crew")?.let { a ->
+            for (x in 0 until a.length()) {
+                val p = a.getJSONObject(x)
+                if (p.optString("job") == "Director" && dirs.none { it.id == p.getInt("id") })
+                    dirs.add(Person(p.getInt("id"), p.optString("name"), "Regie", p.s("profile_path")?.let { IMG + "w185" + it }))
+            }
+        }
+        val sim = ArrayList<Ref>()
+        for (key in listOf("recommendations", "similar")) o.optJSONObject(key)?.optJSONArray("results")?.let { a ->
+            for (x in 0 until a.length()) {
+                val r = refOf(a.getJSONObject(x), isTv) ?: continue
+                if (r.tmdbId != tmdbId && sim.none { it.tmdbId == r.tmdbId }) sim.add(r)
+            }
+        }
+        val c = Credits(dedupe(cast), dedupe(dirs).take(4), sim)
+        mem[k] = c
+        try { f.writeText(toJson(c).toString()) } catch (e: Exception) { }
+        return c
     }
 
     /** People for the search (T-053c): TMDB person search in the app language. Empty without a TMDB key or for short texts. */

@@ -476,12 +476,15 @@ fun HomeScreen(
     // T-096: and only after 8 s without a key, so the rows do not change while the viewer moves through them
     // T-578: and only while a page with these rows is on the screen; Live TV, the settings and a detail page read none of it
     LaunchedEffect(Unit) {
+        var at = android.os.SystemClock.elapsedRealtime()
         while (true) {
             delay(45_000)
+            // T-733: on a weak device every 5 minutes while the detection runs, and at its end
+            if (CalmLogic.homeWaits(DevicePerf.profile.reduceVisuals, Classifier.running, android.os.SystemClock.elapsedRealtime() - at)) continue
             HomeWorkLogic.seenAndCalm({ rowsSeen }, { snapshotFlow { rowsSeen }.first { it } }) {
                 while (!Calm.isCalm(CalmLogic.HOME_QUIET_MS)) delay(2_000)
             }
-            if (ver != Classifier.version) { ver = Classifier.version; HomeVer.value = ver }
+            if (ver != Classifier.version) { ver = Classifier.version; HomeVer.value = ver; at = android.os.SystemClock.elapsedRealtime() }
         }
     }
     // T-093: the stored metadata index is read right after the start: take it over at once, not at the next 45 s step
@@ -979,18 +982,19 @@ fun HomeScreen(
             if (c.id in taken) continue
             if (pass == 1 && quickFirst != null) {
                 // T-285d: the first picture reads its full entry, so its description is there early (now after the quick pass)
-                MetaRepo.basic(ctx, quickFirst); quickFirst = null
+                if ((MetaRepo.cached(quickFirst)?.tmdbId ?: 0) > 0) MetaRepo.basic(ctx, quickFirst)   // T-730: not a search for its own sake
+                quickFirst = null
             }
             val quick = MetaRepo.cached(c)?.takeIf { it.backdrop != null }
             if (pass == 0 && quick == null) continue
-            val m = if (pass == 0) quick else MetaRepo.basic(ctx, c) ?: MetaRepo.providerMeta(ctx, c)
+            val m = if (pass == 0) quick else MetaRepo.pictured(ctx, c)
             if (m?.backdrop == null) continue
             if (taken.isEmpty() && pass == 0) quickFirst = c
             if (!swapped) { ready.clear(); swapped = true }
             ready.add(c); taken.add(c.id)
             if (ready.size == 1 && !HomeFlags.heroTimed) { HomeFlags.heroTimed = true; SpeedLog.sinceStart("S1", "first big picture found") }
         }
-        quickFirst?.let { MetaRepo.basic(ctx, it) }
+        quickFirst?.let { if ((MetaRepo.cached(it)?.tmdbId ?: 0) > 0) MetaRepo.basic(ctx, it) }
         if (!swapped) ready.clear()   // none of the new candidates has a picture
         HeroCache.byTab[tab] = ids to ready.toList()
     }

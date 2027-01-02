@@ -1,0 +1,54 @@
+package com.ipvio.stream
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [33])
+class ChangeLab : ShortListLab() {
+    private fun cpu() = java.lang.management.ManagementFactory.getPlatformMXBean(com.sun.management.OperatingSystemMXBean::class.java).processCpuTime / 1_000_000
+    private fun t(n: String, b: suspend () -> Any?) { val d0 = Diag.history.size; val s = System.nanoTime(); val c = cpu(); val hits = HashMap<String, Int>(); val go = java.util.concurrent.atomic.AtomicBoolean(true)
+        val sampler = thread(isDaemon = true) { while (go.get()) { Thread.sleep(4); for ((th, st) in Thread.getAllStackTraces()) { if (th === Thread.currentThread() || th.state != Thread.State.RUNNABLE) continue
+            val f = st.firstOrNull { it.className.startsWith("com.ipvio") && "Lab" !in it.className } ?: continue; val k = f.className.substringAfterLast('.') + "." + f.methodName; synchronized(hits) { hits.merge(k, 1, Int::plus) } } } }
+        run { b() }; go.set(false); sampler.join()
+        println("PERF $n: ${(System.nanoTime() - s) / 1_000_000} ms, cpu ${cpu() - c} ms")
+        val all = hits.values.sum().coerceAtLeast(1); println("PERF    hot: " + hits.entries.sortedByDescending { it.value }.take(14).joinToString { it.key + " " + it.value * 100 / all + "%" })
+        if (false) for (x in Diag.history.toList().map { it.second }.filter { l -> listOf("atabase", "unchanged", "Parse", "parse", "Refresh", "ms").any { it in l } }.distinct().takeLast(14)) println("PERF    " + x.replace(Regex("[0-9.]+:\\d+"), "H").take(200)) }
+    private fun entries(f: File): Triple<File, File, File> {
+        val b = f.readBytes(); val dir = File(f.parentFile, "x"); val out = File(System.getenv("LAB_TMP")).also { it.mkdirs() }
+        val head = b.copyOfRange(0, String(b, 0, 400, Charsets.ISO_8859_1).indexOf("#EXTINF"))
+        // one existing movie entry with another title and number, 50 times
+        val text = String(b, Charsets.ISO_8859_1); val m = Regex("#EXTINF[^\n]*\n[^\n]*/movie/[^\n]*\n").find(text)!!.value
+        val add = StringBuilder(); for (i in 1..50) add.append(m.replace(Regex("/(\\d+)\\.(\\w+)(\\s*)$")) { "/99${1000 + i}.${it.groupValues[2]}${it.groupValues[3]}" }.replace(Regex(",([^,\n]*)\n")) { ", Lab title $i\n" })
+        val one = File(out, "more.m3u"); one.outputStream().use { it.write(b); it.write(add.toString().toByteArray(Charsets.ISO_8859_1)) }
+        // without the episodes, one line per series is left
+        val seen = HashSet<String>(); val few = File(out, "few.m3u"); few.bufferedWriter(Charsets.ISO_8859_1).use { w -> w.write(String(head, Charsets.ISO_8859_1)); var c: String? = null
+            for (l in text.lineSequence()) { if (l.startsWith("#EXTINF")) c = l else if (c != null && l.isNotEmpty() && !l.startsWith("#")) { val s = "/series/" in l
+                if (!s || seen.add(c!!.substringAfterLast("\",").replace(Regex("[\\s ]*S\\d+.{0,3}E\\d+.*", RegexOption.IGNORE_CASE), "") + c!!.substringAfter("group-title", "").substringBefore("\","))) { w.write(c!!); w.write("\n"); w.write(l); w.write("\n") }; c = null } } }
+        return Triple(f, one, few)
+    }
+    @Test fun all() {
+        val (a, b, few) = entries(File(System.getenv("PERF_LIST")))
+        println("PERF sizes ${a.length() / 1000} ${b.length() / 1000} few ${few.length() / 1000} KB")
+        var now = a
+        val sock = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        thread(isDaemon = true) { while (true) { val s = sock.accept(); thread(isDaemon = true) { runCatching { s.use {
+            val r = it.getInputStream().bufferedReader(); val p = r.readLine(); while (r.readLine().isNotEmpty()) Unit
+            val o = it.getOutputStream()
+            if (".m3u" in p) { o.write("HTTP/1.1 200 X\r\nContent-Length: ${now.length()}\r\nConnection: close\r\n\r\n".toByteArray()); now.inputStream().use { i -> i.copyTo(o) } }
+            else o.write("HTTP/1.1 404 X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); o.flush() } } } } }
+        val url = "http://127.0.0.1:${sock.localPort}/list.m3u"
+        start(url); General.init(ctx); General.setLang(ctx, "fr")
+        t("first load") { PlaylistStore.load(ctx, url, false, ask = false) }
+        t("same") { PlaylistStore.load(ctx, url, false, ask = false) }
+        now = b; t("50 more movies") { PlaylistStore.load(ctx, url, false, ask = false) }
+        now = a; t("50 fewer") { PlaylistStore.load(ctx, url, false, ask = false) }
+        now = few; t("one line per series") { PlaylistStore.load(ctx, url, false, ask = false) }
+        t("one line per series, same") { PlaylistStore.load(ctx, url, false, ask = false) }
+        val few2 = File(few.parentFile, "few2.m3u"); few2.writeBytes(few.readBytes() + b.readBytes().let { it.copyOfRange(a.length().toInt(), it.size) })
+        now = few2; t("one line per series, 50 more movies") { PlaylistStore.load(ctx, url, false, ask = false) }
+    }
+}

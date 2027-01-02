@@ -4867,7 +4867,8 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-446 Episode details from the Xtream provider (T-387)
 
-- Expected: on the page of an Xtream series, an episode shows the provider's own title, image, length, date, rating and description wherever TMDB has none, for example for a series without a TMDB match. TMDB's details come first. The series name and the "S01E05" mark at the start of a provider title are removed; a title that all episodes share is not shown. Without any details the episode is still "Episode N". Loading a whole playlist does not read these fields.
+- Expected: on the page of an Xtream series, an episode shows the provider's own title, image, length, date, rating and description and TMDB's where the provider has none. The series name and the "S01E05" mark at the start of a provider title are removed; a title that all episodes share is not shown. Without any details the episode is still "Episode N". Loading a whole playlist does not read these fields.
+- T-730: the provider comes first, TMDB fills the gaps; a name that is only a number gives way to TMDB (B-1026).
 - Marker: `fun metaOf(ep: Episode): EpMeta? = XtreamEpisodeInfoLogic.fill(tmdbMetaOf(ep), ep.info, ep.num)` in `app/src/main/java/com/ipvio/stream/DetailScreen.kt`
 - Marker: `return XtreamEpisodeInfoLogic.dropSharedTitle(out)` in `app/src/main/java/com/ipvio/stream/XtreamApi.kt`
 - Marker: `if (e.info != null) return list` in `app/src/main/java/com/ipvio/stream/Models.kt`
@@ -5326,6 +5327,7 @@ _Since T-637 there is no "Updates" tile, page or row in About (B-958). The rest 
 ### B-798 Stored TMDB data is refreshed a slice a day and never expires (T-511)
 
 - Expected: nothing drops out of genre rows, filters or posters because it is old. A title is due 30 days after it came from TMDB ("not found": 90 days). After the new titles, one pass fetches the oldest due ones, at most a twentieth of the list in 24 hours, without the "Detecting genres" badge. A found title takes one details request and keeps description, trailer, IMDb and Rotten Tomatoes ratings, age rating and a corrected match. A title removed at TMDB (404) is searched again as new. Before a refresh, titles that are not in the list and were not fetched for 180 days leave the index, never with an empty or a windowed list; their files stay, so a title that comes back is read from its file without a search.
+- T-731: for a list in the database, the database says which titles are gone; files above 6,000 titles go, the oldest first (B-1026).
 - Marker: `MetaRefreshLogic.plan(titles, System.currentTimeMillis(), MetaRepo::stamp, MetaRepo::missed)` in `app/src/main/java/com/ipvio/stream/Store.kt`
 - Marker: `if (fetched) slimTs[k] = System.currentTimeMillis()` in `app/src/main/java/com/ipvio/stream/Meta.kt`
 - Marker: `if (cur.tmdbId != old.tmdbId) return false` in `app/src/main/java/com/ipvio/stream/Meta.kt`
@@ -5687,7 +5689,7 @@ _Since T-637 there is no "Updates" tile, page or row in About (B-958). The rest 
 
 ### B-825 Series information from the provider stays the same with a small index over its series list (T-545)
 
-- Expected: without TMDB (or for a title TMDB does not know) a series of an Xtream playlist shows the same description, cover, background, rating, genres, year and trailer as before: those of the first entry of the provider's list with the same name (language tag, accents and punctuation ignored). The list is loaded once a day per account, one request at a time.
+- Expected: without TMDB (or for a title TMDB does not know) a series of an Xtream playlist shows the same description, cover, background, rating, genres, year and trailer as before: those of the first entry of the provider's list with the same name (language tag, accents and punctuation ignored). The list is loaded once a day per account, one request at a time. T-730: only for an opened series that cannot be asked for alone; every other series has its own small request (B-1026).
 - Marker: `val index = list.index ?: SeriesIndexLogic().also { list.index = it }` in `app/src/main/java/com/ipvio/stream/ProviderInfo.kt`
 - Marker: `if (ok) { if (StoredFileLogic.replace(tmp, file)) list.index = null } else tmp.delete()` in `app/src/main/java/com/ipvio/stream/ProviderInfo.kt`
 - Marker: `return if (ProviderLogic.sameName(title, e.name)) e.info() else compareAll(title, open)` in `app/src/main/java/com/ipvio/stream/SeriesIndexLogic.kt`
@@ -5725,6 +5727,7 @@ _Since T-637 there is no "Updates" tile, page or row in About (B-958). The rest 
 ### B-867 Metadata is read in the background, asked for once and kept (T-587)
 
 - Expected: posters, descriptions, ratings, seasons, cast and person pages show the same as before. Answers of TMDB and OMDb are read off the main thread; what is in memory shows at once. Leaving a title ends its requests; it is then not "not found", not complete without its details, and the cast shows no error because of it. A title browsed and then opened asks OMDb once, twice only when TMDB has no age rating. After 401 or 429 OMDb rests for 10 minutes, a new key is asked at once. Without a TMDB key, sorting by rating keeps every title looked at, also after a memory shortage. The genre index is replaced in one step and never after a read error.
+- T-730: the provider is asked before TMDB, and its values stay (B-1026).
 - Marker: `private suspend fun <T> offMain(block: suspend () -> T): T =` in `app/src/main/java/com/ipvio/stream/Meta.kt`
 - Marker: `if (!StoredFileLogic.replace(tmp, File(dir(c), "_slim.idx"))) dirty = true` in `app/src/main/java/com/ipvio/stream/Meta.kt`
 - Marker: `throw e   // T-587: left half-way: not stored as complete` in `app/src/main/java/com/ipvio/stream/Meta.kt`
@@ -7294,4 +7297,19 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `if (++empties >= EMPTIES) return@synchronized false` in `app/src/main/java/com/ipvio/stream/FilmReserve.kt`
 - Test steps (**not device tested**, Hitachi 65HAK5751): 1. A movie, line unplugged until the message appears, then 1 more minute, plugged in: it goes on without a key. 2. A movie to its end, and an episode to its end: the page closes, the next episode starts as before. 3. Jumps and "Try again" as before.
 - Status: **not device tested**. JVM `FilmTroubleLogicTest`, `FilmReserveTest`; laboratory `docs/testing/ErrLab.kt.txt`.
+
+### B-1026 The provider describes its titles, TMDB fills the gaps (T-730 to T-733)
+
+- Expected: 1. A card shows the poster of the playlist at once; TMDB is asked for one only when the playlist has none or it does not load.
+- Expected: 2. An opened title shows the provider's text as soon as it is there (a series with its episodes), then cast, similar titles, age rating and what was missing from TMDB. A text that is shown is not replaced. After 3 s without an answer of the provider TMDB goes on alone; with a refused TMDB key the provider's information stays.
+- Expected: 3. Without the automatic genres the detection looks up the 500 newest titles and the viewer's own; with them, all as before. On a weak device Home takes its progress over every 5 minutes.
+- Expected: 4. Files of the cast, the seasons and old titles are deleted once per start, never while something plays; no title loses its poster, favourite or place.
+- Marker: `val p = if (rematched) provMem["P|$k"] else providerFirst(ctx, i)` in `app/src/main/java/com/ipvio/stream/Meta.kt`
+- Marker: `info?.let { MetaRepo.providerSaid(ctx, i, it) }` in `app/src/main/java/com/ipvio/stream/LazySeries.kt`
+- Marker: `val first = own && !(broken && poster != null)` in `app/src/main/java/com/ipvio/stream/Components.kt`
+- Marker: `val fed = !AppSettings.ipvioFilter &&` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Marker: `if (CalmLogic.homeWaits(` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `val files = MetaRepo.tidyFiles(ctx)` in `app/src/main/java/com/ipvio/stream/Store.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. New installation with a TMDB key: posters appear at once on Home, Movies and Series. 2. Open five movies and five series: text first, then the cast; nothing jumps. 3. A series: names, texts and pictures of the episodes. 4. A title without a poster in the playlist gets one from TMDB. 5. Without internet to TMDB (wrong key): texts are still there. 6. The next day: favourites, posters and "continue watching" as before.
+- Status: **not device tested**. JVM `InfoFirstLogicTest`, `MetaRepoRequestsTest`; laboratory `docs/testing/KeyLab.kt.txt`.
 

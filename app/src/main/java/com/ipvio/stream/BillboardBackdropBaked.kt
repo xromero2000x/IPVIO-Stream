@@ -76,7 +76,7 @@ internal fun BakedBackdrop(item: Item?, modifier: Modifier, dim: Float, trailerO
 
     // The picture of the shown title: waits until the metadata is known (else the poster would be baked first, then the backdrop)
     val picItem = item?.takeIf { it.kind != Kind.LIVE }
-    val ms = picItem?.let { rememberMetaState(it) }
+    val ms = picItem?.let { rememberMetaState(it, wide = true) }
     val url = picItem?.let { backdropUrl(it, ms?.meta, cinema) }
     val ready = ms == null || ms.done
     LaunchedEffect(item?.id, url, ready, win, cinema, bakeShade, dim, bgArgb, half, bakeIdle) {

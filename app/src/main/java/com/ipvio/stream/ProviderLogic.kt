@@ -83,7 +83,9 @@ object ProviderLogic {
 
     class Info(
         val plot: String?, val cover: String?, val backdrop: String?, val rating: Double?,
-        val genres: List<String>, val year: String?, val runtime: Int?, val trailer: String?
+        val genres: List<String>, val year: String?, val runtime: Int?, val trailer: String?,
+        /** T-732: the title's number at TMDB, 0 = the provider sends none. */
+        val tmdb: Int = 0
     ) {
         fun isEmpty() = plot == null && cover == null && backdrop == null && rating == null && genres.isEmpty() && trailer == null
     }
@@ -99,7 +101,8 @@ object ProviderLogic {
             genres = genres(f["genre"]),
             year = year(f["releasedate"]) ?: year(f["releaseDate"]) ?: year(f["release_date"]) ?: year(f["year"]),
             runtime = minutes(f["duration_secs"], f["duration"], f["episode_run_time"]),
-            trailer = youtubeId(f["youtube_trailer"])
+            trailer = youtubeId(f["youtube_trailer"]),
+            tmdb = XtreamLogic.tmdbOf(f) ?: 0
         )
     }
 }

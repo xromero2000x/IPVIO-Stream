@@ -33,6 +33,10 @@ object CalmLogic {
     fun keepWaiting(nowMs: Long, lastKeyMs: Long, quietMs: Long, waitedMs: Long, maxMs: Long): Boolean =
         !isCalm(nowMs, lastKeyMs, quietMs) && waitedMs < maxMs
 
+    /** T-733: a weak device takes new genre data over only this often while the detection runs (a step rebuilds all rows of Home). */
+    const val HOME_STEP_WEAK_MS = 5 * 60_000L
+    fun homeWaits(weak: Boolean, detecting: Boolean, sinceLastMs: Long): Boolean = weak && detecting && sinceLastMs < HOME_STEP_WEAK_MS
+
     /** TMDB requests of the genre detection at the same time: fewer on weak devices ([light]). Before: always 12. */
     fun genreBatch(light: Boolean): Int = if (light) 4 else 12
 

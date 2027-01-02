@@ -75,6 +75,12 @@ object ClassifierLogic {
      */
     const val GENRE_TARGET = 6_000
 
+    /**
+     * T-730: target for a playlist whose provider describes its titles itself: TMDB only adds what the newest titles and the user's own
+     * need for Home (about 750 requests instead of up to 8,000). Not with the automatic genres switched on: they need every title.
+     */
+    const val FED_TARGET = 500
+
     /** T-291b: does the list get a bounded target? [dbTotal] = movies and series of the whole database list, null = unknown (memory mode). */
     fun bounded(dbTotal: Int?, max: Int): Boolean = dbTotal != null && dbTotal > max
 

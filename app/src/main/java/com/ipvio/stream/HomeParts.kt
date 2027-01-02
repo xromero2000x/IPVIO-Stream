@@ -205,7 +205,7 @@ fun rememberFullMeta(item: Item, base: Meta?, enabled: Boolean = true): Meta? {
     val ctx = LocalContext.current
     val v by produceState(base, item.id, base?.tmdbId, enabled) {
         value = base
-        if (enabled && item.kind != Kind.LIVE && (base != null || !MetaRepo.enabled() || MetaRepo.missed(item)) && MetaRepo.usable(item)) MetaRepo.extended(ctx, item)?.let { value = it }
+        if (enabled && item.kind != Kind.LIVE && (base != null || !MetaRepo.enabled() || MetaRepo.missed(item)) && MetaRepo.usable(item)) MetaRepo.extended(ctx, item, quick = true)?.let { value = it }
     }
     return v
 }
@@ -514,12 +514,10 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
     val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "ptb")
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (dimsRow(rowF, f)) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
-    var tileOk by remember(m?.poster) { mutableStateOf(false) }   // T-296: poster loaded, the gradient under it is not painted
+    var tileOk by remember(st.picture) { mutableStateOf(false) }   // T-296: poster loaded, the gradient under it is not painted
     val img: String? = when {
         item.kind == Kind.LIVE -> Xmltv.logoFor(item)
-        m?.poster != null -> cardPoster(m.poster)
-        st.done -> item.logo
-        else -> null
+        else -> st.picture
     }
     // T-640: the cursor sits on poster and text together, so both scroll into view; frame and growth stay on the poster
     Column(
@@ -531,14 +529,14 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
     ) {
     Box(
         Modifier.fillMaxWidth().aspectRatio(2f / 3f).focusZoom { s }.focusGlow(f, shape).clip(shape)
-            .cardUnderlay(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) { tileOk && item.kind != Kind.LIVE && m?.poster != null }   // T-296
+            .cardUnderlay(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) { tileOk && item.kind != Kind.LIVE && st.ofTmdb }   // T-296
             .border(DS.Line, CardLine, shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value },
         contentAlignment = Alignment.Center
     ) {
         if (favMenu && reorder != null) FavReorderMenu(item, reorder) { favMenu = false }
         if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize(), showTitle = false)
-        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop, onSuccess = { tileOk = true })
+        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = if (item.kind == Kind.LIVE) ContentScale.Fit else ContentScale.Crop, onSuccess = { tileOk = true }, onError = { st.failed() })
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Warning, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
         Box(Modifier.fillMaxSize().drawBehind { val d = 1f - dimA; if (d > 0.01f) drawRect(Color.Black.copy(alpha = d)) })
@@ -590,10 +588,10 @@ fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, q
     val fb = animateColorAsState(if (f) DS.FocusFill else Color.Transparent, focusTween(), label = "lnb")
     val rowF = LocalRowFocus.current
     val dimA by animateFloatAsState(if (dimsRow(rowF, f)) 0.5f else 1f, tween(if (Look.motion == 0) 0 else 320), label = "dim")
-    val img = m?.backdrop?.let { smallBackdrop(it) } ?: m?.poster?.let { cardPoster(it) } ?: item.logo
+    val img = m?.backdrop?.let { smallBackdrop(it) } ?: st.picture
     // T-296: a TMDB picture (opaque JPEG) hides the gradient under it once loaded; a provider cover or logo (maybe with transparency) does not
     var imgOk by remember(img) { mutableStateOf(false) }
-    val opaqueImg = m?.backdrop != null || m?.poster != null
+    val opaqueImg = m?.backdrop != null || st.ofTmdb
     Box(
         modifier.then(reorderMod).then(quickMod).aspectRatio(1.3f).focusZoom { s }.focusGlow(f, shape).clip(shape)
             .cardUnderlay(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) { imgOk && opaqueImg }
@@ -723,8 +721,17 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
                   /** T-260: long press on touch (null = plain click, as before) */ onLong: (() -> Unit)? = null,
                   /** Home rows: menu key / long OK (and long press on touch) opens the quick menu */ quick: Boolean = false, onClick: () -> Unit) {
     val st = rememberMetaState(item)
-    val m = st.meta
     var f by remember { mutableStateOf(false) }
+    // T-730: the card shows the playlist's picture without asking anybody; the text for its preview comes when the cursor rests on it
+    var resting by remember(item.id) { mutableStateOf<Meta?>(null) }
+    val m = st.meta ?: resting
+    val infoCtx = LocalContext.current
+    LaunchedEffect(f, item.id) {
+        if (f && st.meta == null && st.done && expand && !DevicePerf.reduceVisuals && MetaRepo.enabled()) {
+            kotlinx.coroutines.delay(600)
+            resting = MetaRepo.extended(infoCtx, item, quick = true)
+        }
+    }
     var open by remember { mutableStateOf(false) }
     var quickMenu by remember { mutableStateOf(false) }
     // overlay 3 = automatic: the middle of the row grows to both sides, left edge to the right, right edge to the left.
@@ -778,23 +785,19 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
     // The expanded scene image draws its own frame
     // Image only. The focus sits on the poster slot (bottom), not on the wide card: otherwise Right/Left skips
     // the covered neighbor (bug "jumps 2 titles").
-    var posterOk by remember(m?.poster) { mutableStateOf(false) }   // T-296: the poster is loaded: the gradient under it is not painted
+    var posterOk by remember(st.picture) { mutableStateOf(false) }   // T-296: the poster is loaded: the gradient under it is not painted
     val visual: @Composable (Modifier) -> Unit = { mod ->
     Box(
         mod.graphicsLayer { scaleX = s; scaleY = s }.focusGlow(f, shape).clip(shape)
-            .cardUnderlay(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) { posterOk && m?.poster != null }   // T-296
+            .cardUnderlay(Brush.linearGradient(listOf(colorFor(item).copy(alpha = .75f), Surf2))) { posterOk && st.ofTmdb }   // T-296
             .border(DS.Line, CardLine, shape)
             .drawnBorder(DS.PictureFocusBorder, DS.RadiusCard) { fb.value }
     ) {
         // Poster at the bottom, the scene image fades in above it with the progress (no crossfade switch)
-        val img: String? = when {
-            m?.poster != null -> cardPoster(m.poster)
-            st.done -> item.logo
-            else -> null
-        }
+        val img = st.picture
         // Placeholder lies under the image: if the image is missing or does not load, it stays visible
         if (img == null && st.done) ArtPlaceholder(item, Modifier.fillMaxSize(), showTitle = false)
-        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onSuccess = { posterOk = true })
+        if (img != null) AsyncImage(img, item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, onSuccess = { posterOk = true }, onError = { st.failed() })
         if (wide && p > 0.01f && m?.backdrop != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = p }) {
                 AsyncImage(cardBackdrop(m.backdrop), item.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
