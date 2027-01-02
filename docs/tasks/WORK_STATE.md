@@ -1,7 +1,8 @@
-## UPDATE 2027-01-02 - T-730 to T-733: the provider first, TMDB fills the gaps (on the branch, not in main)
+## UPDATE 2027-01-02 - T-730 to T-733: the provider first, TMDB fills the gaps (goes into main)
 
 - `docs/tasks/T-730-provider-first.md`, B-1026. Approved by the owner, with the wish that TMDB only complements the playlist.
 - Checks: 5,212 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; laboratory `KeyLab`. **Not device tested**; neither the owner's provider nor the real TMDB was asked.
+- Goes into `main` with the yes of the owner (no release, the version stays). The result of B-1026 on the TV is not known yet.
 - An APK with the key needs the variable `TMDB_KEY` of the cloud environment, which was not loaded in this session yet; never commit or print it.
 - Still open and **not approved**: T-728 (fewer writes while a movie plays), T-729 (try the API again).
 - Next free: T-734, B-1027, TESTING T583, ADR 0016.
