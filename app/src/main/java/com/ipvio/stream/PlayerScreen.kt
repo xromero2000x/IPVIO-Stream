@@ -100,7 +100,9 @@ data class PlayReq(
     /** Short notice at start (e.g. "4K does not suit this device – playing FHD"). */
     val note: String? = null,
     /** Show from the archive (catchup) of a live channel; [itemId] is then the channel. */
-    val archive: ArchiveRef? = null
+    val archive: ArchiveRef? = null,
+    /** T-742: the wide picture of the movie or series, shown while it loads. */
+    val backdrop: String? = null
 )
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -2475,6 +2477,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 )
             }
         )
+        // T-742: until the first picture of the movie or episode
+        if (LoadPictureLogic.shows(req.backdrop, cur.live, cur.archive != null, readyOnce, showGuide)) LoadPicture(req.backdrop!!)
 
         // ---------------------------------------------------------------- Messages
         // On a phone the open bar reaches the middle of the picture: loading and errors move up

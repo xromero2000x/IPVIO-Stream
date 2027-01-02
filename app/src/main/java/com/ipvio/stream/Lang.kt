@@ -202,6 +202,7 @@ object Lang {
         loadT723Texts()  // T-723: a channel builds a small reserve
         loadT725Texts()  // T-725: the movie on the storage
         loadT727Texts()  // T-727: damaged and incomplete files
+        loadT740Texts()  // T-740: black and red
     }
 
     /**

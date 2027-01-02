@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- T-743: size of the logo with its margin; the mark itself is 100/160 of it. -->
+    <dimen name="start_logo">192dp</dimen>
+    <style name="StartTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/start_window</item>
+    </style>
+</resources>

@@ -128,6 +128,7 @@ A bug fix needs a row only when a page describes the old behaviour or a workarou
 | T-722, T-723 | Player, problems with playback | A channel is connected anew behind the picture; new switch "Small reserve for Live TV" in the player settings (3% slower at the start, picture 3 to 5 seconds later) |
 | T-721 | Player, problems with playback | Movies and series load ahead on the storage (switch "Load movies and series ahead" in the player settings); new message "This title arrives more slowly than it plays." with "Load ahead", "Watch now", "Other source", "Download" |
 | T-667 | none | Nothing to operate |
+| T-740 to T-743 | every page with screenshots of Home or the player | Black and red by default, "Top 10 today" as a ranking for movies and series, a picture while a movie loads, the logo at the start. This repository's app only: nothing to publish on the official site |
 | T-735 | none known | An episode picked from the list goes on at its place; if a page says that only "Resume" does this, change it |
 | T-739 | every page that names Discover or the recommendations on the TV home screen | Both are gone in this repository's app. The website belongs to the official project, which keeps them: nothing to publish there |
 | T-734 | none | Nothing to operate: the posters beside the category list no longer end after 40 |

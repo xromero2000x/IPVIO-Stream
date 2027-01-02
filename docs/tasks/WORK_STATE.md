@@ -1,3 +1,9 @@
+## UPDATE 2027-01-02 - T-740 to T-743: black and red, Top 10, picture while loading, logo at the start (on the branch, not merged)
+
+- `docs/tasks/T-740-cinema-look.md`, B-1030 to B-1033. Chosen by the owner from a list; title logos and pictures of profiles are **not wanted**.
+- Checks: 5,236 JVM tests, 0 failed, 3 skipped; debug and bench build successful; all check scripts clean; pictures of Home, the Top 10 row, the loading picture and the start window. **Not device tested**; the movement of the logo was not seen.
+- Next free: T-744, B-1034, TESTING T587, ADR 0016.
+
 ## UPDATE 2027-01-02 - T-735: an episode picked from the list goes on at its place (goes into main)
 
 - `docs/tasks/T-735-episode-goes-on.md`, B-1029. Ordered by the owner.

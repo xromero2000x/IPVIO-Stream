@@ -1,4 +1,4 @@
-3424
+3428
 Die App fragt TMDB mit deinem Schlüssel nach Titellisten und für jeden passenden Titel nach der Altersfreigabe, zunächst höchstens {#0} Anfragen, später für neue Titel und zum Auffrischen. Für die Freigabe werden die TMDB-Nummern dieser Titel gesendet, sonst nichts aus deiner Playlist. Das Laden läuft im Hintergrund und pausiert, während etwas läuft.¦L’application demande à TMDB avec votre clé les listes de titres et, pour chaque titre adapté, la classification : au plus {#0} requêtes au début, puis pour les nouveaux titres et l’actualisation. Pour la classification, les numéros TMDB de ces titres sont envoyés, rien d’autre de votre playlist. Le chargement s’exécute en arrière-plan et se met en pause pendant la lecture.
 Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe {#0}). Gilt ab dem nächsten gestarteten Titel.¦Un tampon plus grand charge davantage de film à l’avance et évite les saccades sur une connexion faible ; en contrepartie, le démarrage est un peu plus long et la mémoire utilisée plus importante. « Automatique » démarre normalement et agrandit le tampon de lui-même en cas de saccades répétées (actuellement niveau {#0}). S’applique à partir du prochain titre lancé.
 Deine Bibliothek hat {#0} Filme und Serien – die Grenze für automatische Genres liegt bei {#1}. Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.¦Votre bibliothèque contient {#0} films et séries – la limite pour les genres automatiques est de {#1}. Dans Paramètres > Playlists > « Langues des contenus », masquez les langues inutiles. Les genres sont ensuite détectés en arrière-plan.
@@ -1481,6 +1481,7 @@ IPVIO Stream ist nur ein Abspielgerät. Die App liefert selbst keine Sender, Fil
 IPVIO Stream startet automatisch, sobald der Fernseher oder die Box hochgefahren ist.¦IPVIO Stream démarre automatiquement dès que la TV ou le boîtier a démarré.
 IPVIO Stream · Version¦IPVIO Stream · Version
 IPVIO behält nur, was hier eingeschaltet ist. Der Download wird dadurch nicht immer kürzer.¦IPVIO ne garde que ce qui est activé ici. Le téléchargement n'est pas toujours plus court.
+IPVIO klassisch¦IPVIO classique
 Ignoriert¦Ignorés
 Im Archiv ansehen¦Voir dans les archives
 Im Browser des Handys diese Adresse öffnen:¦Ouvrez cette adresse dans le navigateur du téléphone :
@@ -1712,6 +1713,9 @@ Kinderbereich¦Espace enfants
 Kindertitel¦titres enfants
 Kindertitel nur im Kinderbereich zeigen¦Afficher les titres enfants uniquement dans l’espace enfants
 Kino¦Cinéma
+Kinoabend¦Soirée cinéma
+Kinorot¦Rouge cinéma
+Kinoschwarz¦Noir cinéma
 Klare Sprache¦Voix claire
 Klartext¦Vue claire
 Klassement¦Classement

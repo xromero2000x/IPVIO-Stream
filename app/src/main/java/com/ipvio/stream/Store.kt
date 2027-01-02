@@ -219,13 +219,20 @@ object AppSettings {
             val acc = p.getInt("look_accent", 0)
             val newAcc = when {
                 acc == 13 -> Look.CUSTOM
-                acc == 12 -> if (p.getInt("look_custom_was", 0) == 1) Look.CUSTOM else Look.DEFAULT_ACCENT
+                acc == 12 -> if (p.getInt("look_custom_was", 0) == 1) Look.CUSTOM else 0
                 else -> acc
             }
             val bg = p.getInt("look_bg", 0)
             e.putInt("look_accent", newAcc).putInt("look_bg", if (bg >= 5) LookDefaultsLogic.startBg(freshLook) else bg).remove("look_custom_was").commit()
         }
-        Look.accentIdx = p.getInt("look_accent", Look.DEFAULT_ACCENT).coerceIn(0, Look.ACCENTS.size)
+        if (p.getInt("look_ver", 1) < LookDefaultsLogic.VERSION) {
+            // T-740, one-time: the untouched default colours become red on black. Going back: Settings > "Design and color".
+            val e = p.edit().putInt("look_ver", LookDefaultsLogic.VERSION)
+            if (LookDefaultsLogic.movesToCinema(p.getInt("look_accent", 0), p.getInt("look_bg", Look.LEGACY_BG), p.getInt(StyleLogic.KEY, StyleLogic.IPVIO)))
+                e.putInt("look_accent", Look.DEFAULT_ACCENT).putInt("look_bg", Look.DEFAULT_BG)
+            e.commit()
+        }
+        Look.accentIdx = p.getInt("look_accent", Look.DEFAULT_ACCENT).coerceIn(0, Look.LAST_ACCENT)
         Look.custom = p.getInt("look_custom", Look.BRAND_GREEN) and 0xFFFFFF
         Look.custom2 = p.getInt("look_custom2", -1).let { if (it < 0) -1 else it and 0xFFFFFF }
         Look.bgIdx = p.getInt("look_bg", Look.LEGACY_BG).coerceIn(0, Look.BGS.lastIndex)
@@ -290,13 +297,13 @@ object AppSettings {
 
     /** Saves color theme, background, animation level and display size. */
     fun setLook(c: Context, accent: Int, custom: Int, bg: Int, motion: Int, scale: Int, custom2: Int = Look.custom2) {
-        Look.accentIdx = accent.coerceIn(0, Look.ACCENTS.size)
+        Look.accentIdx = accent.coerceIn(0, Look.LAST_ACCENT)
         Look.custom = custom and 0xFFFFFF
         Look.custom2 = if (custom2 < 0) -1 else custom2 and 0xFFFFFF
         Look.bgIdx = bg.coerceIn(0, Look.BGS.lastIndex)
         Look.motionChoice = motion.coerceIn(0, 2)
         Look.uiScale = scale.coerceIn(0, Look.SCALES.lastIndex)
-        prefs(c).edit().putInt("look_accent", Look.accentIdx).putInt("look_custom", Look.custom).putInt("look_custom2", Look.custom2).putInt("look_bg", Look.bgIdx).putInt("look_ver", 6)
+        prefs(c).edit().putInt("look_accent", Look.accentIdx).putInt("look_custom", Look.custom).putInt("look_custom2", Look.custom2).putInt("look_bg", Look.bgIdx).putInt("look_ver", LookDefaultsLogic.VERSION)
             .putInt("look_motion", Look.motionChoice).putInt("look_scale", Look.uiScale).apply()
     }
 

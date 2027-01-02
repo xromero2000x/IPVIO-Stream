@@ -1,35 +1,47 @@
 package com.ipvio.stream
 
 /**
- * T-285e: the stored trending list (TMDB, the week's trending movies and series as normalised titles). Kept on the device so the
- * big picture and the trending row have it at the start instead of waiting for six network requests at every start. Pure
+ * T-285e: the stored trending list (TMDB, the day's trending movies and series in TMDB's order, T-741). Kept on the device so the
+ * trending rows have it at the start instead of waiting for six network requests at every start. Pure
  * logic without Android imports (JVM tests).
  */
 object TrendingLogic {
     /** First line of the file; another value (older or newer app) means the file is not used. */
-    const val HEADER = "trending-v1"
-    /** Older than this the stored list is not used any more (TMDB's trending list is for one week; the row says "Top 10 today"). */
-    const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
+    const val HEADER = "trending-v2"
+    /** Older than this the stored list is not used any more: the row says "Top 10 today". */
+    const val MAX_AGE_MS = 48L * 60 * 60 * 1000
     /** Older than this it is fetched again in the background, for the next start. */
     const val REFRESH_MS = 6L * 60 * 60 * 1000
     /** Wait after the start before that background fetch (the first screens get the network and CPU first). */
     const val REFRESH_DELAY_MS = 15_000L
 
-    fun encode(savedAt: Long, titles: Set<String>): String =
+    /** First line: version, time, language of the names ([lang]). Then one line per title in its order: "m" or "s", year, names. */
+    fun encode(savedAt: Long, lang: String, t: Trends): String =
         buildString {
-            append(HEADER).append('\t').append(savedAt).append('\n')
-            titles.sorted().forEach { if (it.isNotBlank() && '\n' !in it) append(it).append('\n') }
+            append(HEADER).append('\t').append(savedAt).append('\t').append(lang).append('\n')
+            for (tv in listOf(false, true)) for (x in t.of(tv))
+                append(if (tv) 's' else 'm').append('\t').append(x.year?.toString().orEmpty()).append('\t').append(x.names.joinToString("\t")).append('\n')
         }
 
-    /** The time it was saved and the titles, or null when the text is not a stored list of this version. */
-    fun decode(text: String): Pair<Long, Set<String>>? {
+    /** The time it was saved and the titles, or null when the text is not a stored list of this version with names in [lang]. */
+    fun decode(text: String, lang: String): Pair<Long, Trends>? {
         val lines = text.split('\n')
-        val head = lines.firstOrNull()?.split('\t') ?: return null
-        if (head.size != 2 || head[0] != HEADER) return null
+        val head = lines.first().split('\t')
+        if (head.size != 3 || head[0] != HEADER || head[2] != lang) return null
         val at = head[1].toLongOrNull() ?: return null
-        val titles = lines.drop(1).filter { it.isNotBlank() }.toSet()
-        return if (titles.isEmpty()) null else at to titles
+        val m = ArrayList<TrendTitle>(); val s = ArrayList<TrendTitle>()
+        for (l in lines.drop(1)) {
+            val p = l.split('\t')
+            val names = p.drop(2).filter { it.isNotBlank() }
+            if (names.isEmpty()) continue
+            when (p[0]) { "m" -> m; "s" -> s; else -> continue }.add(TrendTitle(names, p[1].toIntOrNull()))
+        }
+        return Trends(m, s).takeIf { !it.isEmpty() }?.let { at to it }
     }
+
+    /** One title of TMDB's answer; null without a name. [date] = "2026-03-01" or empty. */
+    fun title(names: List<String>, date: String?): TrendTitle? =
+        names.map { LibMatch.norm(it) }.filter { it.isNotEmpty() }.distinct().takeIf { it.isNotEmpty() }?.let { TrendTitle(it, date?.take(4)?.toIntOrNull()) }
 
     /** A stored list is used when it is younger than [MAX_AGE_MS]. A time in the future (clock set back) is used too. */
     fun usable(savedAt: Long, now: Long): Boolean = savedAt > 0 && now - savedAt <= MAX_AGE_MS

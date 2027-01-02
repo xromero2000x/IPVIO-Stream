@@ -782,8 +782,8 @@ _Look superseded by B-624 to B-627 (T-391: key look); what happens on a key pres
 
 ### B-083 Default background of a new install (T-126)
 
-- Expected: a fresh install starts with the deep blue background ("Tiefblau"). An install that already has a stored background keeps it after the update; a chosen background stays after a restart.
-- Marker: `const val NEW_DEFAULT_BG = 4` in `app/src/main/java/com/ipvio/stream/LookDefaultsLogic.kt`
+- Expected: a fresh install starts with the background "Cinema black" and the colour "Cinema red" (T-740, B-1030; before, "Deep blue" and green). An install that already has a stored background keeps it after the update; a chosen background stays after a restart.
+- Marker: `const val NEW_DEFAULT_BG = 15` in `app/src/main/java/com/ipvio/stream/LookDefaultsLogic.kt`
 - Marker: `val freshLook = LookDefaultsLogic.isFreshInstall(` in `app/src/main/java/com/ipvio/stream/Store.kt`
 - Test steps: see `docs/tasks/T-126-design-stage-c-default-background.md`.
 - Status: not device tested.
@@ -2638,9 +2638,9 @@ _T-392: look, order of the first step and place of the content types changed, se
 
 ### B-291 Stored trending list; the big picture keeps its titles (T-285e)
 
-- Expected: the trending titles ("Top 10 today"; no longer in the big picture since T-642, B-964) come from the list stored on the device (`trending_v1.txt`, at most 7 days old) at the first frame of the home page; when it is older than 6 hours it is fetched again once per app start, 15 s after the start, not while the player is open, and used at the next start. While the app runs the trending list does not change. The big picture keeps the titles it shows when its candidate list changes (the whole list replaces the cached rows) as long as they are all still candidates of the same tab, and only adds missing ones; otherwise its old titles stay until the first new one is found. Titles the stored cover index knows are taken first (no network).
+- Expected: the trending titles ("Top 10 today"; no longer in the big picture since T-642, B-964) come from the list stored on the device (`trending_v1.txt`, at most 48 hours old since T-741) at the first frame of the home page; when it is older than 6 hours it is fetched again once per app start, 15 s after the start, not while the player is open, and used at the next start. While the app runs the trending list does not change. The big picture keeps the titles it shows when its candidate list changes (the whole list replaces the cached rows) as long as they are all still candidates of the same tab, and only adds missing ones; otherwise its old titles stay until the first new one is found. Titles the stored cover index knows are taken first (no network).
 - Marker: `fun claimRefresh(): Boolean = MetaRepo.enabled() && cache != null &&` in `app/src/main/java/com/ipvio/stream/Trending.kt`
-- Marker: `var trend by remember { mutableStateOf(HomeVer.trend.ifEmpty { Trending.known().also { HomeVer.trend = it } }) }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `var trend by remember { mutableStateOf(HomeVer.trend.takeUnless { it.isEmpty() } ?: Trending.known().also { HomeVer.trend = it }) }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Marker: `val kept = TrendingLogic.keepHero(ready.map { it.id }, ids, HeroCache.shownTab == tab).mapNotNull { byId[it] }` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Marker: `runCatching { Trending.loadStored(applicationContext) }` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
 - Test steps (TV): 1. Start the app twice from cold: at the second start "trending titles received" in Settings > Diagnostics > Log is under 1 s. 2. Watch the big picture for 5 s after start: it does not change to another title or vanish before its slideshow moves on. 3. Home → Movies → Series → Home: each tab shows its own big picture. 4. Without a TMDB key: no "Top 10 today" row. 5. Start a film within 15 s of the app start: it plays without stutter.
@@ -2722,7 +2722,7 @@ _T-392: look, order of the first step and place of the content types changed, se
 - Marker: `fun genresFromDatabase(dbTotal: Int?, max: Int)` in `app/src/main/java/com/ipvio/stream/HomeDbLogic.kt`
 - Marker: `fun genreGroups(` in `app/src/main/java/com/ipvio/stream/HomeDbLogic.kt`
 - Marker: `fun genres(kind: Kind, noAdult: Boolean)` in `app/src/main/java/com/ipvio/stream/HomeDb.kt`
-- Marker: `HomeDb.lists(data, trend, noAdult, genres = data.genresDb && wantIpvio)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
+- Marker: `noAdult, genres = data.genresDb && wantIpvio)` in `app/src/main/java/com/ipvio/stream/HomeScreen.kt`
 - Test steps (Fire TV, playlist with more than 60,000 movies and series, TMDB key, genres detected as in B-297, **not device tested**): 1. Start, wait until the badge "Detecting genres" is gone. 2. Home (and Movies / Series tab): up to three genre rows ("Movies · Drama" and so on) appear a few seconds after the Top lists; no "Sonstige" row. 3. OK on a row's "Show all": the page lists the titles of that genre. 4. Movies > Categories > "Auto-Genres": the genres are listed with their titles, none called "Sonstige"; open one. 5. Before any title has a genre (fresh playlist, key just set): Home shows the provider rows, the "Auto genres" page its explanation. 6. Settings > Parental control "never on the home pages" on: no adult title in the genre rows; private categories: their titles are not in a genre. 7. Use a list up to 60,000 titles: genre rows and the "Sonstige" group as before. 8. Settings > Diagnostics: the line "Home (database): Top lists ..." still appears; note its time (the genres are built in the same read). 9. Back from a genre page: focus returns to its row.
 - Status: **not device tested**. JVM test `HomeDbLogicTest` (3 new, run with a scratch stub): database groups equal the memory groups of the detected titles. The `HomeDb` / `HomeScreen` wiring is compiled by CI only. The movie rule of the database path (one card per title by `merge_key`, T-243) differs from the in-memory title-and-year key; it is the rule the Top lists already use.
 
@@ -7364,3 +7364,41 @@ B-601: its sentence "Queued downloads still go on after a restart of the app" is
 - Marker: `playEpisode(ep, picked = true)` in `app/src/main/java/com/ipvio/stream/PlayerScreen.kt`
 - Test steps (**not device tested**, Hitachi 65HAK5751): 1. Play episode 3 for 5 minutes, Back; play episode 4 for 2 minutes, Back: both have a bar. 2. OK on episode 3: it goes on at 5 minutes. 3. In the player open the episode list and choose episode 4: it goes on at 2 minutes. 4. Jump close to the end of an episode and let it end: the next one starts at 0. 5. OK on an episode with a check mark: starts at 0.
 - Status: **not device tested**. JVM `EpisodeStartTest`; laboratory `docs/testing/PickLab.kt.txt` (the keys on the page of a series).
+
+### B-1030 Black and red are the default colours (T-740)
+
+- Expected: 1. A new installation is black (`#080808`) with red keys and bars; the cursor stays white, ratings have a gold star, errors stay red-bright with their symbol.
+- Expected: 2. An installation that still has the earlier default (green on "Deep blue" or "IPVIO Navy", style "IPVIO") changes once. Any other colour, background or style stays; a custom colour stays.
+- Expected: 3. Settings > "Design and color" offers "Cinema red" first, the background "Cinema black", and the designs "Cinema evening" and "IPVIO classic" (green again). A choice made after the update stays.
+- Marker: `fun movesToCinema(accent: Int, bg: Int, style: Int): Boolean` in `app/src/main/java/com/ipvio/stream/LookDefaultsLogic.kt`
+- Marker: `val LATER_ACCENTS = listOf(AccentPreset("Kinorot", 0xD81F26, AUTO_HIGH))` in `app/src/main/java/com/ipvio/stream/Look.kt`
+- Marker: `BgPreset("Kinoschwarz", 0x080808, 0x181818, 0x262626)` in `app/src/main/java/com/ipvio/stream/Look.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Install over the older version: black and red. 2. Choose "IPVIO classic", close and open the app: green stays. 3. On another profile with an own colour: unchanged. 4. Read texts in red from the sofa.
+- Status: **not device tested**. JVM `LookDefaultsLogicTest`, `CoreLogicTest`, `ReadyDesignLogicTest`.
+
+### B-1031 Top 10 today is TMDB's ranking, with large numbers (T-741)
+
+- Expected: 1. With a TMDB key Home shows "Top 10 today · Movies" and "Top 10 today · Series" in TMDB's order of the day, only titles of the playlist, each with at least 3 titles. The number stands beside the poster; the cursor is on the poster only.
+- Expected: 2. Names with a country mark and a year ("FR ★ Title 2026 [FR]", "FR ★ Title - 2026") are found; a film of the same name from another time is not taken. Of several entries the one in the viewer's language is shown.
+- Expected: 3. The switch "Top 10 today" of the Home layout hides both rows.
+- Marker: `fun ranked(list: List<Item>, trend: List<TrendTitle>, marks: List<String>, langs: List<String>): List<Item>` in `app/src/main/java/com/ipvio/stream/TopLogic.kt`
+- Marker: `style == CARD_TOP10 -> RankedPoster(i + 1, g.poster)` in `app/src/main/java/com/ipvio/stream/HomeParts.kt`
+- Marker: `/trending/$type/day?api_key=` in `app/src/main/java/com/ipvio/stream/Trending.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Open Home with the French playlist, wait a minute: both rows with 1 to 10. 2. Move through a row: smooth, the number 10 is whole. 3. OK on number 1: its page. 4. "Show all": the whole ranking.
+- Status: **not device tested**. JVM `TopLogicTest`, `TrendingLogicTest`, `HomeDbLogicTest`.
+
+### B-1032 The picture of a movie stands behind the loading sign (T-742)
+
+- Expected: 1. From OK on "Play" until the first picture, a movie or an episode shows its wide picture, darkened, with the sign and its percentage on top. 2. Without a stored picture the screen is black. 3. Never for a channel, after a jump or during a refill. 4. Nothing is loaded for it.
+- Marker: `!picture.isNullOrBlank() && !live && !archive && !ready && !guide` in `app/src/main/java/com/ipvio/stream/LoadPicture.kt`
+- Marker: `networkCachePolicy(CachePolicy.DISABLED)` in `app/src/main/java/com/ipvio/stream/LoadPicture.kt`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Open the page of a movie, wait for the large picture, Play: the picture stays while it loads, then the movie. 2. Jump 20 minutes: the movie's own picture stays, not the wide one. 3. A channel: as before.
+- Status: **not device tested**. JVM `TopLogicTest`.
+
+### B-1033 The logo at the start (T-743)
+
+- Expected: 1. A cold start shows the logo on black at once; it moves once and fades within 0.8 s from the first frame, over the page that is already being built. 2. The first key or touch ends it and does what it does without the logo. 3. Not after turning the device, not for a reminder or a card of the TV home screen, not in Simple Mode, not with animations off.
+- Marker: `startLogo = StartLogo.show(this, savedInstanceState == null` in `app/src/main/java/com/ipvio/stream/MainActivity.kt`
+- Marker: `android:theme="@style/StartTheme"` in `app/src/main/AndroidManifest.xml`
+- Test steps (**not device tested**, Hitachi 65HAK5751): 1. Force stop, start: logo, movement, Home. 2. Press Down during the logo: Home reacts. 3. Home key and back to the app: no logo. 4. Compare the time to Home with the version before.
+- Status: **not device tested**. JVM `TopLogicTest`; the movement was not seen here.

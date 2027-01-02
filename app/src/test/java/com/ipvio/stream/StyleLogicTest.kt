@@ -69,6 +69,7 @@ class StyleLogicTest {
         assertEquals(2, StyleLogic.BG_OLED_BLACK)
         assertEquals(3, StyleLogic.BG_GRAPHITE)
         assertEquals(4, StyleLogic.BG_DEEP_BLUE)
+        assertEquals("Kinoschwarz", Look.BGS[LookDefaultsLogic.NEW_DEFAULT_BG].name)
     }
 
     @Test fun everyStyle_matchesItsOwnValues() {

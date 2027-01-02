@@ -160,6 +160,8 @@ class MainActivity : ComponentActivity() {
             Box(if (touch) Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout) else Modifier.fillMaxSize()) { App(pick) }
             androidx.compose.runtime.SideEffect { StartPerf.event("first-composition-applied") }
         }
+        // T-743: over the page that is being built; not after a rotation and not when a reminder or a card of the home screen opens something
+        startLogo = StartLogo.show(this, savedInstanceState == null && AppNav.openChannel == null && !WatchNext.pending && !PreviewRow.pending)
         StartPerf.step("setContent")
         AutoTest.maybeStart(this, intent)   // T-110: test build only, started by the PC script (tools/device-test)
         // T-319: test build only (Home before a key test, shown tab after it). T-341: not for an intent the system hands back (restore, Recents)
@@ -172,6 +174,7 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         // T-096: background work waits while the viewer presses keys
         if (event.action == android.view.KeyEvent.ACTION_DOWN) { Calm.onKey(); StartKeys.onKey(event.keyCode) }   // T-285g: first key opens the sidebar
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) startLogo?.end()   // T-743
         // T-160c: colour keys run the shortcut chosen in Settings (press and hold); keys without an action pass on as before
         val colour = RemoteNav.colourOf(event.keyCode)
         if (colour >= 0 && !BoomerLogic.allows(BoomerLogic.Notice.COLOUR_KEYS, Boomer.enabled)) return true
@@ -217,6 +220,7 @@ class MainActivity : ComponentActivity() {
     // T-296: the theme's window background is painted under everything on every frame; the app paints its own background over it.
     // It is taken off after the first frames (so no other colour shows at the start) and put back by the measurement bit DRAW_HIDDEN.
     private var windowBg: android.graphics.drawable.Drawable? = null
+    private var startLogo: StartLogo? = null   // T-743
     private var windowBgTaken = false
     private var windowFrames = 0
     private var onCreateDoneUptime = 0L   // T-318a
@@ -848,7 +852,8 @@ private fun AppContent() {
             }
         }
         starts[0]++
-        playing = PlayReq(title, playUrl, item.id, item.kind == Kind.LIVE, startMs, tmdb, season, ep, alts, note)
+        playing = PlayReq(title, playUrl, item.id, item.kind == Kind.LIVE, startMs, tmdb, season, ep, alts, note,
+            backdrop = if (item.kind == Kind.LIVE) null else MetaRepo.cached(item)?.backdrop)
     }
 
     /** "Continue watching": opens the title's page and plays from the resume point. */

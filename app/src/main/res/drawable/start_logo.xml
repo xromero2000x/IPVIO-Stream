@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- T-743: the IPVIO mark (docs/brand/ipvio-mark.svg) for the start, with room around it so it can grow while it moves. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="@dimen/start_logo"
+    android:height="@dimen/start_logo"
+    android:viewportWidth="160"
+    android:viewportHeight="160">
+    <group android:name="mark" android:pivotX="80" android:pivotY="80">
+        <group android:translateX="30" android:translateY="30">
+            <path
+                android:fillType="evenOdd"
+                android:pathData="M50,5 C62.15,5 72,14.85 72,27 L72,73 C72,85.15 62.15,95 50,95 C37.85,95 28,85.15 28,73 L28,27 C28,14.85 37.85,5 50,5 Z M36,34 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0 Z M44.75,57 h10.5 a2.75,2.75 0 0,1 0,5.5 h-10.5 a2.75,2.75 0 0,1 0,-5.5 Z M44.75,67 h10.5 a2.75,2.75 0 0,1 0,5.5 h-10.5 a2.75,2.75 0 0,1 0,-5.5 Z M47,81 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient android:type="linear" android:startX="28" android:startY="5" android:endX="45.6" android:endY="95"
+                        android:startColor="#4ADE80" android:endColor="#2DD4BF" />
+                </aapt:attr>
+            </path>
+            <group android:name="play" android:pivotX="50" android:pivotY="34">
+                <path
+                    android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="2.5" android:strokeLineJoin="round"
+                    android:pathData="M46.5,28.5 L56,34 L46.5,39.5 Z" />
+            </group>
+        </group>
+    </group>
+</vector>

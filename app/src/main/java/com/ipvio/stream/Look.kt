@@ -21,16 +21,13 @@ class BgPreset(val name: String, val bg: Int, val surf: Int, val surf2: Int)
  * so when switching the whole app changes immediately without any screen having to be adjusted.
  */
 object Look {
-    /** Default design: light green #4ADE80 (highlight #86EFAC) on navy #0B0F19. */
+    /** The green of the logo and of the default design before T-740: #4ADE80 (highlight #86EFAC) on navy #0B0F19. */
     const val BRAND_GREEN = 0x4ADE80
     const val BRAND_GREEN_HI = 0x86EFAC
     const val BRAND_NAVY = 0x0B0F19
-    /** Default: IPVIO green on navy (round 13e: the design colors were removed again). */
-    const val DEFAULT_ACCENT = 0
-    /**
-     * T-126 (DESIGN.md 2.1): default background of a NEW install is "Tiefblau" (#070B14), index 4 in [BGS].
-     * Whoever already has a stored choice keeps it; see [LookDefaultsLogic].
-     */
+    /** T-740: default is "Cinema red" on "Cinema black"; before, IPVIO green on "Deep blue". */
+    const val DEFAULT_ACCENT = LookDefaultsLogic.NEW_DEFAULT_ACCENT
+    /** Default background. Whoever chose colours of their own keeps them; see [LookDefaultsLogic]. */
     const val DEFAULT_BG = LookDefaultsLogic.NEW_DEFAULT_BG
     /** Background index before T-126 ("IPVIO Navy"): used when an old install has no stored value. */
     const val LEGACY_BG = LookDefaultsLogic.LEGACY_BG
@@ -58,6 +55,18 @@ object Look {
     )
     /** Index after the presets = custom color (freely chosen, see [custom]). */
     val CUSTOM get() = ACCENTS.size
+    /**
+     * T-740: colour themes behind [CUSTOM], so the stored number of the custom colour stays the same. Colour 2 follows from colour 1
+     * and the background, as for a custom colour: no single red is readable as text on black and on the light grey backgrounds.
+     */
+    val LATER_ACCENTS = listOf(AccentPreset("Kinorot", 0xD81F26, AUTO_HIGH))
+    private const val AUTO_HIGH = -1
+    /** All built-in colour themes in the order they are offered. */
+    val PICKS: List<Int> get() = LATER_ACCENTS.indices.map { CUSTOM + 1 + it } + ACCENTS.indices
+    val LAST_ACCENT: Int get() = CUSTOM + LATER_ACCENTS.size
+    /** The built-in colour theme with the stored number [i]; null = custom colour. */
+    fun preset(i: Int): AccentPreset? = ACCENTS.getOrNull(i) ?: LATER_ACCENTS.getOrNull(i - CUSTOM - 1)
+    fun highOf(p: AccentPreset, bg: Int): Int = if (p.highlight == AUTO_HIGH) ThemeMath.accentFromRgb(p.fill, bg).second else p.highlight
 
     val BGS = listOf(
         BgPreset("IPVIO Navy", BRAND_NAVY, 0x151B2A, 0x1F2739),
@@ -76,7 +85,9 @@ object Look {
         BgPreset("Aubergine", 0x150A26, 0x23123D, 0x341C58),
         BgPreset("Königsblau", 0x07123F, 0x0E1D5E, 0x172C80),
         BgPreset("Moos", 0x1A211C, 0x273029, 0x333E36),
-        BgPreset("Stahl", 0x1B1F25, 0x272C34, 0x353B45)
+        BgPreset("Stahl", 0x1B1F25, 0x272C34, 0x353B45),
+        // T-740: neutral black without a blue tint
+        BgPreset("Kinoschwarz", 0x080808, 0x181818, 0x262626)
     )
 
     /**
@@ -96,6 +107,8 @@ object Look {
         ReadyDesign("Waldschrat", 3, 8),
         ReadyDesign("Mitternachtssnack", 6, 2),
         ReadyDesign("Sonnenbrand", 4, 9),
+        ReadyDesign("Kinoabend", LookDefaultsLogic.NEW_DEFAULT_ACCENT, LookDefaultsLogic.NEW_DEFAULT_BG),   // T-740
+        ReadyDesign("IPVIO klassisch", 0, LookDefaultsLogic.BLUE_BG),
         // T-497: complete looks
         full(
             "Klartext", 8, StyleLogic.MINIMAL,
@@ -169,11 +182,11 @@ object Look {
     private fun bgRgb(): Int = BGS[bgIdx.coerceIn(0, BGS.lastIndex)].bg
 
     /** Color 1: preset or exactly the chosen custom color (the text on it adapts, see onAccent). */
-    fun fillRgb(): Int = if (accentIdx in ACCENTS.indices) ACCENTS[accentIdx].fill else custom
+    fun fillRgb(): Int = preset(accentIdx)?.fill ?: custom
 
     /** Color 2 automatic: derived from color 1 so that it is well readable on the background. */
-    fun autoHighRgb(): Int {
-        val cust = custom
+    fun autoHighRgb(): Int = autoHighOf(custom)
+    private fun autoHighOf(cust: Int): Int {
         val bg = bgRgb()
         // S14-10: asked for by many elements at every drawing; the contrast loops run once per pair of colours
         return autoHigh.get((cust.toLong() shl 32) or bg.toLong()) { ThemeMath.accentFromRgb(cust, bg).second }
@@ -182,7 +195,7 @@ object Look {
 
     /** Color 2: preset, the chosen custom color 2 or automatic. */
     fun highRgb(): Int = when {
-        accentIdx in ACCENTS.indices -> ACCENTS[accentIdx].highlight
+        preset(accentIdx) != null -> preset(accentIdx)!!.let { if (it.highlight == AUTO_HIGH) autoHighOf(it.fill) else it.highlight }
         custom2 >= 0 -> custom2
         else -> autoHighRgb()
     }
@@ -208,9 +221,9 @@ object Look {
     /** Colors of a design (even one only chosen tentatively) – for the preview in the settings, changes nothing in the app. */
     fun palette(accent: Int = accentIdx, cust: Int = custom, cust2: Int = custom2, bgI: Int = bgIdx): LookPalette {
         val b = BGS[bgI.coerceIn(0, BGS.lastIndex)]
-        val fill = ThemeMath.visibleFillRgb(if (accent in ACCENTS.indices) ACCENTS[accent].fill else cust, b.bg)
+        val fill = ThemeMath.visibleFillRgb(preset(accent)?.fill ?: cust, b.bg)
         val high = when {
-            accent in ACCENTS.indices -> ACCENTS[accent].highlight
+            preset(accent) != null -> highOf(preset(accent)!!, b.bg)
             cust2 >= 0 -> cust2
             else -> ThemeMath.accentFromRgb(cust, b.bg).second
         }

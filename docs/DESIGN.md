@@ -30,9 +30,9 @@ The tokens live in `object DS` and `object Tok` in `Ui.kt` and in `Look.kt`. New
 
 | Use | Value | Token |
 |---|---|---|
-| Background of new installs | "Deep blue" `#070B14` (a stored choice is kept) | `Look.bg`, `Look.DEFAULT_BG` |
+| Background of new installs | "Cinema black" `#080808` since T-740 (a stored choice is kept; the untouched earlier default moves once) | `Look.bg`, `Look.DEFAULT_BG` |
 | Surfaces | the theme's surface and key colour | `Surf`, `Surf2`, `KeyWell`, `DS.Overlay1`–`Overlay4`, `DS.Hairline` |
-| Accent | brand green `#4ADE80` / `#86EFAC` by default; the user can pick another theme | `Accent1`, `Accent2`, `OnAccent` |
+| Accent | "Cinema red" `#D81F26` by default since T-740 (colour 2 follows from the background); brand green `#4ADE80` / `#86EFAC` and the others can be picked | `Accent1`, `Accent2`, `OnAccent` |
 | Text | | `Tok.TextHi`, `Tok.TextMid`, `Tok.TextLow`, `Muted` |
 | Focus fill | by the user's focus look | `focusFill`, `DS.FocusFill`, `DS.FocusInk` |
 | Black title button | `#07080A` with a fine light edge | `DS.KeyBlack`, `DS.KeyBlackLine` |
@@ -83,7 +83,7 @@ Decided with issue #300 (T-212), extended with T-430 (feedback after the first d
 
 | Style | Background | Menu | Start page | Banner changes | Trailer | Card picture | When highlighted | Card size | Corners card / key (dp) | Header search |
 |---|---|---|---|---|---|---|---|---|---|---|
-| IPVIO (default) | Deep blue | left, icons | Big preview | 9 s | on | Cover | Info on the poster | Normal | 6 / 9 | field |
+| IPVIO (default) | Cinema black | left, icons | Big preview | 9 s | on | Cover | Info on the poster | Normal | 6 / 9 | field |
 | Minimal | Graphite | left, icons | Classic | never | off | Cover | Info on the poster | Normal | 2 / 3 | magnifier |
 | Modern dark | OLED black | top | Big preview | 9 s | on | Still image | Wide scene image | Normal | 12 / 14 | field |
 | Cinema | Embers | left, icons | Big preview | 15 s | on | Still image | Wide scene image | Large | 4 / 24 | magnifier |
@@ -242,6 +242,7 @@ A button that exists for touch or TV only is an exception, not the rule: same pa
 | Component | Rule |
 |---|---|
 | Row posters (home, movies, series) | 2:3 with the title under the poster (T-640, decision of the owner of this fork): `PosterCaption`, two lines of 14 sp at most and one of 12 sp with language mark and year, the same height for every card; frame and growth stay on the poster; the highlighted card shows its info on the poster or grows into a wide picture (user setting) |
+| Ranking (T-741: "Top 10 today" for movies and for series) | `CARD_TOP10`: the place as a large outlined number (`Tok.TextMid`) at the start of the poster, its edge behind the poster; the poster is the normal row poster and alone takes the cursor; at least 3 titles |
 | Poster cards in grids and lists (`PosterCard`) | 2:3 with title and one line below |
 | Live tile | solid surface; focus fills the tile; progress of the current show |
 | Card sizes | three clearly different numbers per row, only from `CardSizeLogic` |
@@ -251,7 +252,7 @@ A button that exists for touch or TV only is an exception, not the rule: same pa
 | Episodes | row with picture and text; the focused row is big at once, without animation |
 | Seasons | keys, black like the title buttons |
 | Cast | tile with the round photo at the start, name and role next to it; all tiles equally high |
-| Rating | text in the meta line with dividers, IMDb as "IMDb 7.4" (T-214); grid posters show a star mark |
+| Rating | text in the meta line with dividers, IMDb as "IMDb 7.4" (T-214); grid posters show a star mark; the star is gold (`DS.Gold`, T-740), never the accent |
 
 ### 4.3 Text blocks
 
@@ -356,6 +357,7 @@ Chosen mark: **a remote with a round hole and a white play sign**.
 - Wordmark: "IPVIO" in Manrope bold, white on dark, next to the mark.
 - Monochrome (Android themed icon, small sizes): the body in one colour, the play stays a cut-out shape.
 - In code since T-129: the chosen mark in `res/drawable/ic_brand_mark.png`, `banner.png`, `ic_logo_fg.png`, `ic_logo_mono.png` and the legacy launcher icons, all rendered by `docs/brand/make_assets.py`. The wordmark is not Manrope (no new font): the banner uses Inter Bold.
+- At the start (T-743): `res/drawable/start_logo.xml` is the mark as a vector, drawn on black as the window background (`StartTheme`) and moved once by `StartLogo` (mark 1 to 1.18, play sign one beat, 550 ms, then a fade of 200 ms). Any key ends it. No sound.
 
 ## 6. Rules for new code
 

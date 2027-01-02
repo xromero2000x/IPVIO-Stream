@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- T-743: what the system shows while the app is being started: the logo on black. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><color android:color="#000000" /></item>
+    <item android:drawable="@drawable/start_logo" android:width="@dimen/start_logo" android:height="@dimen/start_logo" android:gravity="center" />
+</layer-list>

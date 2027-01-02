@@ -39,6 +39,9 @@ object WatchNext {
             c.packageManager.resolveContentProvider(TvContract.AUTHORITY, 0) != null
     }.getOrDefault(false)
 
+    /** T-743: a card was selected and is not open yet. */
+    val pending: Boolean get() = request != null
+
     fun fromIntent(intent: Intent) {
         val id = intent.getStringExtra(EXTRA_ID) ?: return
         intent.removeExtra(EXTRA_ID)

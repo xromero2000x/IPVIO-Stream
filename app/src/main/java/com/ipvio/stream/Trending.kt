@@ -9,12 +9,10 @@ import org.json.JSONObject
 
 object Trending {
     private val client = Net.base
-    @Volatile private var cache: Set<String>? = null
+    @Volatile private var cache: Trends? = null
     /** T-285e: when [cache] was fetched (0 = never) */
     @Volatile private var savedAt = 0L
     private const val FILE = "trending_v1.txt"
-
-    fun norm(s: String): String = s.lowercase().filter { it.isLetterOrDigit() }
 
     /**
      * T-285e: reads the stored trending list (launch thread, before the first screen), so the home page has it at its first
@@ -25,7 +23,7 @@ object Trending {
         runCatching {
             val f = File(c.filesDir, FILE)
             if (!f.exists()) return
-            val d = TrendingLogic.decode(f.readText()) ?: return
+            val d = TrendingLogic.decode(f.readText(), Lang.tmdb()) ?: return
             if (TrendingLogic.usable(d.first, System.currentTimeMillis())) { savedAt = d.first; cache = d.second }
         }
     }
@@ -33,7 +31,7 @@ object Trending {
     private val refreshClaimed = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** T-285e: the list in memory without waiting (empty without a TMDB key or before anything was stored or fetched). */
-    fun known(): Set<String> = if (MetaRepo.enabled()) cache ?: emptySet() else emptySet()
+    fun known(): Trends = (if (MetaRepo.enabled()) cache else null) ?: Trends.EMPTY
 
     /**
      * T-285e: true once per app process when the list in memory is old and should be fetched again in the background, for the
@@ -44,14 +42,14 @@ object Trending {
 
     /**
      * The trending titles: the list in memory or on the device at once; only when there is none, fetched from TMDB (and
-     * stored). The same set object is returned each time, so the screens do not rebuild for an unchanged list.
+     * stored). The same object is returned each time, so the screens do not rebuild for an unchanged list.
      */
-    suspend fun titles(c: Context): Set<String> {
-        if (!MetaRepo.enabled()) return emptySet()
+    suspend fun titles(c: Context): Trends {
+        if (!MetaRepo.enabled()) return Trends.EMPTY
         cache ?: withContext(Dispatchers.IO) { loadStored(c) }
         cache?.let { return it }
         fetch(c, adopt = true)
-        return cache ?: emptySet()
+        return cache ?: Trends.EMPTY
     }
 
     /** T-285e: fetches the list again and stores it for the next start; the running session keeps the list it has. */
@@ -64,12 +62,13 @@ object Trending {
      * fewer or no results counts); [adopt] = the result becomes the list in memory (also a partial one, then not stored).
      */
     private suspend fun fetch(c: Context, adopt: Boolean) {
-        val out = HashSet<String>()
+        val lang = Lang.tmdb()
+        val movies = ArrayList<TrendTitle>(); val series = ArrayList<TrendTitle>()
         var ok = 0
         withContext(Dispatchers.IO) {
             for (type in listOf("movie", "tv")) for (page in 1..3) {
                 try {
-                    val url = "https://api.themoviedb.org/3/trending/$type/week?api_key=${Config.TMDB_KEY}&language=de-DE&page=$page"
+                    val url = "https://api.themoviedb.org/3/trending/$type/day?api_key=${Config.TMDB_KEY}&language=$lang&page=$page"
                     val body = client.newCall(Request.Builder().url(url).build()).execute().use { r ->
                         if (r.isSuccessful) r.body?.string() else null
                     } ?: continue
@@ -77,15 +76,15 @@ object Trending {
                     ok++
                     for (x in 0 until a.length()) {
                         val o = a.getJSONObject(x)
-                        for (k in listOf("title", "name", "original_title", "original_name")) {
-                            val t = o.optString(k)
-                            if (t.isNotBlank()) out.add(norm(t))
-                        }
+                        val t = if (type == "tv") TrendingLogic.title(listOf(o.optString("name"), o.optString("original_name")), o.optString("first_air_date"))
+                            else TrendingLogic.title(listOf(o.optString("title"), o.optString("original_title")), o.optString("release_date"))
+                        if (t != null) (if (type == "tv") series else movies).add(t)
                     }
                 } catch (e: Exception) {
                 }
             }
         }
+        val out = Trends(movies, series)
         if (out.isEmpty()) return
         val now = System.currentTimeMillis()
         if (adopt) synchronized(this) { if (cache == null) { savedAt = now; cache = out } }
@@ -94,7 +93,7 @@ object Trending {
                 runCatching {
                     val f = File(c.filesDir, FILE)
                     val t = File(c.filesDir, "$FILE.tmp")
-                    t.writeText(TrendingLogic.encode(now, out))
+                    t.writeText(TrendingLogic.encode(now, lang, out))
                     if (!t.renameTo(f)) { f.delete(); t.renameTo(f) }
                 }
             }

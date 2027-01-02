@@ -67,6 +67,15 @@ http://h/x
             assertTrue(p.name, ThemeMath.contrast(ThemeMath.onAccent(p.fill), p.fill) >= 4.0)
             for (bg in Look.BGS) assertTrue(p.name + " / " + bg.name, ThemeMath.contrast(p.highlight, bg.bg) >= 4.5)
         }
+        // T-740
+        for (p in Look.LATER_ACCENTS) {
+            assertTrue(p.name, ThemeMath.contrast(ThemeMath.onAccent(p.fill), p.fill) >= 4.5)
+            for (bg in Look.BGS) {
+                val hi = Look.highOf(p, bg.bg)
+                assertTrue(p.name + " / " + bg.name, ThemeMath.contrast(hi, bg.bg) >= 4.5)
+                assertTrue(p.name + " / " + bg.name, ThemeMath.contrast(ThemeMath.markRgb(p.fill, hi, bg.bg), bg.bg) >= ThemeMath.MARK_MIN)
+            }
+        }
     }
 
     @Test fun accentMark_everyPresetOnEveryBackground_reachesThreeToOne() {

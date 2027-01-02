@@ -182,22 +182,22 @@ internal object HomeDb {
     fun latest(noAdult: Boolean): Lists? = last?.takeIf { it.filters == ViewFilters.now(noAdult) }?.lists
 
     /**
-     * The lists for the current state: [trend] = trending titles ([Trending.titles]), [noAdult] = no adult titles on Home,
+     * The lists for the current state: [trend] = trending titles ([Trending.titles]), [marks] = [TopLogic.marks] of the list in memory, [noAdult] = no adult titles on Home,
      * [top] = Home's Top list step (one entry per TMDB title, best rated first). Null outside the database mode.
      * T-578: one run at a time; a run for inputs that are no longer asked for ends between its parts.
      */
-    suspend fun lists(key: Any, trend: Set<String>, noAdult: Boolean, genres: Boolean = false, top: (List<Item>) -> List<Item>): Lists? {
+    suspend fun lists(key: Any, trend: Trends, marks: List<String>, noAdult: Boolean, genres: Boolean = false, top: (List<Item>) -> List<Item>): Lists? {
         if (PlaylistStore.dbKey == null) return null
         val cat = PlaylistStore.catalogNow() ?: return null
-        return builds.runKept(listOf(cat, ViewFilters.now(noAdult), trend, genres, Classifier.version)) { step -> build(cat, key, trend, noAdult, genres, step, top) }
+        return builds.runKept(listOf(cat, ViewFilters.now(noAdult), trend, marks, genres, Classifier.version)) { step -> build(cat, key, trend, marks, noAdult, genres, step, top) }
     }
 
-    private suspend fun build(cat: Catalog, key: Any, trend: Set<String>, noAdult: Boolean, genres: Boolean, step: suspend () -> Unit, top: (List<Item>) -> List<Item>): Lists? {
+    private suspend fun build(cat: Catalog, key: Any, trend: Trends, marks: List<String>, noAdult: Boolean, genres: Boolean, step: suspend () -> Unit, top: (List<Item>) -> List<Item>): Lists? {
         step()
         // T-498: the lists do not depend on the smart collections. A new Home data object with the same inputs keeps them.
         val keys = MetaRepo.knownKeys()
         val filters = ViewFilters.now(noAdult)
-        val inputs = listOf(cat, filters, trend, genres, keys.size, Classifier.version)
+        val inputs = listOf(cat, filters, trend, marks, genres, keys.size, Classifier.version)
         last?.takeIf { it.inputs == inputs }?.let {
             last = Entry(WeakReference(key), filters, inputs, it.lists, it.newFor)
             return it.lists
@@ -218,13 +218,15 @@ internal object HomeDb {
         val topM = top(rows(withMeta, Kind.MOVIE))
         val topS = top(rows(withMeta, Kind.SERIES))
         step()
-        // Trending: the titles of the trending names (title key), then their whole groups
+        // Trending: the titles of the trending names (every way the provider may write them, T-741), then their whole groups
         val mks = HashSet<String>()
-        for (n in trend) for (tv in listOf(false, true)) {
-            cat.byLib(CatalogLogic.libHash(tv, n), if (tv) Kind.SERIES else Kind.MOVIE).forEach { if (LibMatch.norm(it.title) == n) mks.add(it.mk) }
+        for (tv in listOf(false, true)) {
+            val names = TopLogic.places(trend.of(tv), marks).keys
+            cat.byLibs(names.map { CatalogLogic.libHash(tv, it) }, if (tv) Kind.SERIES else Kind.MOVIE).forEach { if (LibMatch.norm(it.title) in names) mks.add(it.mk) }
+            step()
         }
         val tg = if (mks.isEmpty()) emptyList() else cat.byMks(mks).filter(shown)
-        val trendItems = HomeDbLogic.trendOf(rows(tg, Kind.MOVIE), rows(tg, Kind.SERIES), trend)
+        val trendItems = HomeDbLogic.trendOf(rows(tg, Kind.MOVIE), rows(tg, Kind.SERIES), trend, marks, pref)
         Diag.note("Home (database): Top lists from ${keys.size} titles with metadata (${withMeta.size} entries), " +
             "${trendItems.size} trending titles in ${SpeedLog.now() - t0} ms")
         // #219: "Recently added" rows read the database like the "Recently added" page

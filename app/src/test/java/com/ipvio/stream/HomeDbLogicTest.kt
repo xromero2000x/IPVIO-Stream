@@ -51,17 +51,20 @@ class HomeDbLogicTest {
     @Test
     fun trendOfPartEqualsWholeList() {
         val all = gen(4, 500)
-        val trend = all.map { LibMatch.norm(it.title) }.distinct().take(15).toSet()
+        fun some(k: Kind) = all.filter { it.kind == k }.map { LibMatch.norm(it.title) }.distinct().take(15).reversed().map { TrendTitle(listOf(it), null) }
+        val trend = Trends(some(Kind.MOVIE), some(Kind.SERIES))
+        val marks = TopLogic.marks(all)
+        fun top(a: List<Item>, b: List<Item>, t: Trends = trend) = HomeDbLogic.trendOf(a, b, t, marks, listOf("en"))
         val m = HomeDbLogic.rows(all.filter { it.kind == Kind.MOVIE }, true, priv, listOf("en"), false, adult)
         val s = HomeDbLogic.rows(all.filter { it.kind == Kind.SERIES }, false, priv, listOf("en"), false, adult)
-        val whole = HomeDbLogic.trendOf(m, s, trend)
-        val mks = all.filter { LibMatch.norm(it.title) in trend }.map { it.mk }.toSet()
+        val whole = top(m, s)
+        val mks = all.filter { LibMatch.norm(it.title) in TopLogic.places(trend.of(it.kind == Kind.SERIES), marks) }.map { it.mk }.toSet()
         val part = all.filter { it.mk in mks }
         val pm = HomeDbLogic.rows(part.filter { it.kind == Kind.MOVIE }, true, priv, listOf("en"), false, adult)
         val ps = HomeDbLogic.rows(part.filter { it.kind == Kind.SERIES }, false, priv, listOf("en"), false, adult)
-        assertEquals(whole.map { it.id }, HomeDbLogic.trendOf(pm, ps, trend).map { it.id })
+        assertEquals(whole.map { it.id }, top(pm, ps).map { it.id })
         assertTrue(whole.isNotEmpty())
-        assertTrue(HomeDbLogic.trendOf(m, s, emptySet()).isEmpty())
+        assertTrue(top(m, s, Trends.EMPTY).isEmpty())
     }
 
     @Test

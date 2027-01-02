@@ -230,6 +230,11 @@ class Catalog private constructor(
     fun byLib(hash: Long, kind: Kind): List<Item> =
         query(CatalogLogic.BY_LIB_SQL, arrayOf(hash.toString(), CatalogLogic.kindCode(kind).toString()), ::rowOf).mapNotNull { item(it) }
 
+    /** T-741: [byLib] for many title keys at once, in parts. */
+    fun byLibs(hashes: Collection<Long>, kind: Kind): List<Item> = hashes.distinct().chunked(CatalogLogic.MAX_ARGS - 1).flatMap { part ->
+        query(CatalogLogic.byLibsSql(part.size), (part.map { it.toString() } + CatalogLogic.kindCode(kind).toString()).toTypedArray(), ::rowOf).mapNotNull { item(it) }
+    }
+
     /**
      * T-108 (E19): every entry of the titles [mks] ([Item.mk]) in playlist order, no episodes (complete groups of one title
      * across languages and qualities, so the in-memory steps give the same result on them as on the whole list).

@@ -28,8 +28,8 @@ object StyleLogic {
     const val MENU_LEFT = 0
     const val MENU_TOP = 2
 
-    /** Indices into `Look.BGS` (stored as `look_bg`): "Deep blue" (default of new installs), "Graphite", "OLED black". */
-    const val BG_DEEP_BLUE = LookDefaultsLogic.NEW_DEFAULT_BG
+    /** Indices into `Look.BGS` (stored as `look_bg`): "Deep blue", "Graphite", "OLED black". */
+    const val BG_DEEP_BLUE = LookDefaultsLogic.BLUE_BG
     const val BG_GRAPHITE = 3
     const val BG_OLED_BLACK = 2
     /** T-430: Backgrounds "Vampire" (purple grey), "Ice box" (slate blue) and "Embers" (warm brown). */
@@ -43,7 +43,7 @@ object StyleLogic {
      */
     data class Values(
         /** `look_bg` (`ipvio_settings`, per profile). */
-        val bg: Int = BG_DEEP_BLUE,
+        val bg: Int = LookDefaultsLogic.NEW_DEFAULT_BG,
         /** `pos` (`ipvio_side`, per profile). */
         val menuPos: Int = MENU_LEFT,
         /** `labels` (`ipvio_side`, per profile): menu "Always with text". On by default since T-643 (TV). */

@@ -482,6 +482,12 @@ object CatalogLogic {
     /** T-108 (schema 3): titles of one title key ([libHash]) and kind in playlist order (index `item_lib`). */
     const val BY_LIB_SQL = "SELECT $COLS FROM item WHERE lib = $ARG AND kind = $ARG ORDER BY rowid"
 
+    /** T-741: [BY_LIB_SQL] for [n] title keys. */
+    fun byLibsSql(n: Int): String {
+        require(n in 1 until MAX_ARGS) { "keys" }
+        return "SELECT $COLS FROM item WHERE lib IN (" + List(n) { ARG }.joinToString(",") + ") AND kind = $ARG ORDER BY rowid"
+    }
+
     /** T-108 (E19): every entry of these `merge_key`s ([n] placeholders) of one kind, with the row number for the order. */
     fun byMergeKeysSql(n: Int): String {
         require(n in 1..MAX_ARGS) { "keys" }

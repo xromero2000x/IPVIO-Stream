@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- New look: black with red keys and bars (T-740). Whoever still has the earlier default colours gets it once; own colours stay. "IPVIO classic" under Settings > "Design and color" brings green back. The star of a rating is gold. Not device tested.
+- Home: "Top 10 today" is a real ranking now, one for movies and one for series, with large numbers beside the posters (T-741). It follows TMDB's trending list of the day and shows the titles your playlist has; names with a country mark and a year are found. Before, the titles stood in the order of the playlist. Needs a TMDB key. Not device tested.
+- Movies and series: while a title loads, its picture stands behind the loading sign instead of a black screen (T-742). Nothing is loaded for it. Not device tested.
+- The app opens with the IPVIO logo, which moves once while Home is built underneath; any key skips it (T-743). Not device tested.
 - Series: an episode picked from the list goes on where it was left, and no longer loses its place (T-735). The same for the episode list and the previous/next buttons of the player, Simple Mode and the phone. Finished episodes start at the beginning. Not device tested.
 - Discover is removed from the app: no menu entry, no question after the first playlist, no settings page and no recommendations on the home screen of the TV (T-739). Playlists, favorites, backups and the order of the menu stay. The search of the settings no longer shows the tile "Updates" either, which had no place in the overview. Not device tested.
 - Movies and Series > Categories: the posters beside the list go to the last title of the category; before, they ended after 40 (T-734). The rest is read on the way down. Not device tested.

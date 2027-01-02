@@ -241,7 +241,7 @@ private fun designTrial(d: Look.ReadyDesign, it: StudioValues): StudioValues {
         previewStyle = v.previewStyle, cardSize = v.cardSize
     )
 }
-private fun accentName(i: Int): String = Look.ACCENTS.getOrNull(i)?.name ?: "Eigene Farben"
+private fun accentName(i: Int): String = Look.preset(i)?.name ?: "Eigene Farben"
 
 @Composable
 private fun DesignRail(st: StudioState) {
@@ -384,7 +384,7 @@ private fun DesignPick(st: StudioState, d: Look.ReadyDesign, stored: StudioValue
 }
 
 @Composable
-private fun AccentPicks(st: StudioState) = Look.ACCENTS.indices.forEach { i ->
+private fun AccentPicks(st: StudioState) = Look.PICKS.forEach { i ->
     val p = Look.palette(accent = i)
     StudioPick(accentName(i), Look.accentIdx == i, listOf(p.fill, p.high), p) {
         AppSettings.setLook(st.ctx, i, Look.custom, Look.bgIdx, Look.motionChoice, Look.uiScale, Look.custom2)

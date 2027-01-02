@@ -9,26 +9,35 @@ import org.junit.Test
 class TrendingLogicTest {
     private val day = 24L * 60 * 60 * 1000
 
+    private val list = Trends(
+        listOf(TrendTitle(listOf("zipwire"), 2026), TrendTitle(listOf("dune", "dunepartone"), 2021)),
+        listOf(TrendTitle(listOf("theoffice"), null))
+    )
+
+    private fun same(a: Trends, b: Trends) { assertEquals(a.movies, b.movies); assertEquals(a.series, b.series) }
+
     @Test
-    fun storedListIsReadBackUnchanged() {
-        val t = setOf("dune", "theoffice", "zipwire")
-        assertEquals(1234L to t, TrendingLogic.decode(TrendingLogic.encode(1234L, t)))
+    fun storedListIsReadBackInTheSameOrder() {
+        val (at, t) = TrendingLogic.decode(TrendingLogic.encode(1234L, "fr-FR", list), "fr-FR")!!
+        assertEquals(1234L, at)
+        same(list, t)
     }
 
     @Test
-    fun damagedOrOtherVersionFilesAreNotUsed() {
-        assertNull(TrendingLogic.decode(""))
-        assertNull(TrendingLogic.decode("trending-v2\t1\ndune\n"))
-        assertNull(TrendingLogic.decode("trending-v1\tabc\ndune\n"))
-        assertNull(TrendingLogic.decode("trending-v1\t5\n"))
-        assertNull(TrendingLogic.decode("dune\nzipwire\n"))
+    fun damagedOtherVersionOrOtherLanguageIsNotUsed() {
+        assertNull(TrendingLogic.decode("", "fr-FR"))
+        assertNull("the list of the version before had no order", TrendingLogic.decode("trending-v1\t1\ndune\n", "fr-FR"))
+        assertNull(TrendingLogic.decode("trending-v2\tabc\tfr-FR\nm\t2021\tdune\n", "fr-FR"))
+        assertNull(TrendingLogic.decode("trending-v2\t5\tfr-FR\n", "fr-FR"))
+        assertNull(TrendingLogic.decode("trending-v2\t5\tde-DE\nm\t2021\tdune\n", "fr-FR"))
+        assertNull(TrendingLogic.decode("dune\nzipwire\n", "fr-FR"))
     }
 
     @Test
-    fun aListIsUsedForOneWeekAndFetchedAgainAfterSixHours() {
+    fun aListIsUsedForTwoDaysAndFetchedAgainAfterSixHours() {
         val now = 100 * day
-        assertTrue(TrendingLogic.usable(now - 6 * day, now))
-        assertFalse(TrendingLogic.usable(now - 8 * day, now))
+        assertTrue(TrendingLogic.usable(now - 1 * day, now))
+        assertFalse(TrendingLogic.usable(now - 3 * day, now))
         assertFalse(TrendingLogic.usable(0, now))
         assertFalse(TrendingLogic.needsRefresh(now - 60_000, now))
         assertTrue(TrendingLogic.needsRefresh(now - 7 * 60 * 60 * 1000, now))
@@ -62,8 +71,9 @@ class TrendingLogicTest {
 
     @Test
     fun aPartialFileWithACutLastTitleStillDecodes() {
-        val d = TrendingLogic.decode("trending-v1\t9\ndune\nzipw")
-        assertEquals(setOf("dune", "zipw"), d?.second)
+        val d = TrendingLogic.decode("trending-v2\t9\tfr-FR\nm\t2021\tdune\ns\t\tzipw", "fr-FR")!!.second
+        assertEquals(listOf("dune"), d.movies.flatMap { it.names })
+        assertEquals(listOf("zipw"), d.series.flatMap { it.names })
     }
 
     @Test

@@ -89,7 +89,7 @@ private object HomeLookCache {
 /** Last adopted genre state and trend list – kept when leaving the home screen. */
 private object HomeVer {
     var value = -1
-    var trend: Set<String> = emptySet()
+    var trend: Trends = Trends.EMPTY
     /** T-498: the step of the smart collections the Home screen took over last. */
     var colls = -1
 }
@@ -210,7 +210,7 @@ private fun releaseCategory(row: List<Item>, kind: Kind): BrowseReq? = NewReleas
 private val homeBuilds = HomeWorkLogic.OneAtATime()
 
 /** [step]: called between the parts; ends a build nobody waits for any more (T-578, [HomeWorkLogic.OneAtATime]). */
-private suspend fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<String>, noAdult: Boolean = false, dbTotal: Int? = null, liveCached: Boolean = true, partial: Boolean = false, step: suspend () -> Unit): HomeData {
+private suspend fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Trends, noAdult: Boolean = false, dbTotal: Int? = null, liveCached: Boolean = true, partial: Boolean = false, step: suspend () -> Unit): HomeData {
     val moviesEvery = ArrayList<Item>(); val seriesEvery = ArrayList<Item>()
     for (i in all) when (i.kind) { Kind.MOVIE -> moviesEvery.add(i); Kind.SERIES -> seriesEvery.add(i); Kind.LIVE -> {} }
     // T-276i: everything below is Movies, Series and Home: without the hidden hub titles. byId and the hubs keep them.
@@ -255,7 +255,8 @@ private suspend fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<
     val rs = if (noAdult) series.filterNot { ParentalLogic.isAdult(it.group, it.title) } else series
     // T-099: the trending list matches by title only, so a title is taken once (also when the provider gives versions with
     // different years)
-    val trendItems = HomeDbLogic.trendOf(rm, rs, trend)
+    val marks = if (trend.isEmpty()) emptyList() else TopLogic.marks(rm, rs)
+    val trendItems = HomeDbLogic.trendOf(rm, rs, trend, marks, LangVersions.pref())
     val rowMP = if (rm === movies) movieGlobalP else providerGroups(rm)
     val rowSP = if (rs === series) seriesP else providerGroups(rs)
     step()
@@ -265,7 +266,7 @@ private suspend fun buildHome(all: List<Item>, ipvioWanted: Boolean, trend: Set<
     val hm = if (movies0.size == moviesEvery.size) rm else
         hubRows(HubMoviesLogic.movies(moviesEvery, { it.title }, { it.year }, { it.lang }, PrivateCats::filter, LangVersions::mergeByTitle))
     val hs = if (series0.size == seriesEvery.size) rs else hubRows(LangVersions.merge(PrivateCats.filter(seriesEvery)))
-    val ht = if (hm === rm && hs === rs) trendItems else HomeDbLogic.trendOf(hm, hs, trend)
+    val ht = if (hm === rm && hs === rs) trendItems else HomeDbLogic.trendOf(hm, hs, trend, marks, LangVersions.pref())
     step()
     val movieG = if (ipvio) ipvioGroups(rm) else rowMP
     val seriesG = if (ipvio) ipvioGroups(rs) else rowSP
@@ -403,13 +404,13 @@ private object HomeCache {
     private var want = false
     private var noAdult = false
     private var ver = -1
-    private var trend: Set<String>? = null
+    private var trend: Trends? = null
     private var data: HomeData? = null
 
-    @Synchronized fun get(all: List<Item>, order: Map<String, Int>, want: Boolean, ver: Int, trend: Set<String>, noAdult: Boolean): HomeData? =
+    @Synchronized fun get(all: List<Item>, order: Map<String, Int>, want: Boolean, ver: Int, trend: Trends, noAdult: Boolean): HomeData? =
         if (all === this.all && order === this.order && want == this.want && ver == this.ver && trend === this.trend && noAdult == this.noAdult) data else null
 
-    @Synchronized fun put(all: List<Item>, order: Map<String, Int>, want: Boolean, ver: Int, trend: Set<String>, noAdult: Boolean, d: HomeData) {
+    @Synchronized fun put(all: List<Item>, order: Map<String, Int>, want: Boolean, ver: Int, trend: Trends, noAdult: Boolean, d: HomeData) {
         this.all = all; this.order = order; this.want = want; this.ver = ver; this.trend = trend; this.noAdult = noAdult; data = d
     }
 
@@ -491,7 +492,7 @@ fun HomeScreen(
     LaunchedEffect(MetaRepo.indexReady) { if (MetaRepo.indexReady && ver != Classifier.version) { ver = Classifier.version; HomeVer.value = ver } }
     // T-285e: the stored trending list is there at the first frame (read at launch), so the big picture and the trending row
     // do not wait for TMDB and do not change when it answers
-    var trend by remember { mutableStateOf(HomeVer.trend.ifEmpty { Trending.known().also { HomeVer.trend = it } }) }
+    var trend by remember { mutableStateOf(HomeVer.trend.takeUnless { it.isEmpty() } ?: Trending.known().also { HomeVer.trend = it }) }
     LaunchedEffect(all.isNotEmpty()) {
         if (all.isNotEmpty()) {
             trend = Trending.titles(ctx); HomeVer.trend = trend
@@ -590,7 +591,7 @@ fun HomeScreen(
         if (!SmartCatRefreshLogic.mayBuild(collsShown, HomeDb.latest(noAdult) != null)) { CatCounts.homeDone(); return@produceState }
         // T-286: the category counts start after the lists below finished or failed
         try {
-            value = withContext(BgWork.io) { runCatching { HomeDb.lists(data, trend, noAdult, genres = data.genresDb && wantIpvio) { topRated(it) } }.getOrNull() } ?: value
+            value = withContext(BgWork.io) { runCatching { HomeDb.lists(data, trend, if (trend.isEmpty()) emptyList() else TopLogic.marks(data.rowMovies, data.rowSeries), noAdult, genres = data.genresDb && wantIpvio) { topRated(it) } }.getOrNull() } ?: value
         } finally {
             if (this.coroutineContext[kotlinx.coroutines.Job]?.isActive != false) CatCounts.homeDone()
         }
@@ -711,7 +712,8 @@ fun HomeScreen(
     val histTop = remember(histVod) { histVod.take(30) }
     val histLiveRow = remember(histHome) { histHome.filter { it.kind == Kind.LIVE }.take(30) }
     val trendItems = dbLists?.trend ?: data.trendItems
-    val trendTop = remember(trendItems) { trendItems.take(10) }
+    // T-741: two rankings, movies and series, each with at least TopLogic.MIN titles
+    val trendRows = remember(trendItems) { listOf(Kind.MOVIE, Kind.SERIES).map { k -> k to trendItems.filter { it.kind == k } }.filter { it.second.size >= TopLogic.MIN } }
     val wlVod = remember(watchHome) { watchHome.filter { it.kind != Kind.LIVE } }
     // Live TV opens faster: genres and quality bundling of all channels are prepared in the background (both keep their result)
     LaunchedEffect(live) {
@@ -1381,9 +1383,12 @@ fun HomeScreen(
                                     "favch" -> { if (favLiveHome.isNotEmpty()) item(key = "favch") { ItemsRow("Meine Sender", favLiveHome, cardW, snapOpen) { onTab(3) } } }
                                     "chnow" -> { if (nowChannels.isNotEmpty()) item(key = "chnow") { ChannelNowRow("Live TV", nowChannels, snapOpen) { onTab(3) } } }
                                     // Top 10 always as whole covers (independent of the picture setting)
-                                    "trend" -> { if (trendItems.size >= 3) item(key = "trend") {
-                                        ItemsRow("Top 10 heute", trendTop, cardW, snapOpen, style = CARD_TOP10, total = trendItems.size) { snapBrowse(BrowseReq("Im Trend", trendItems, SORT_PLAYLIST)) }
-                                    } }
+                                    "trend" -> trendRows.forEachIndexed { i, (kind, l) ->
+                                        item(key = if (i == 0) "trend" else "trend2") {
+                                            val name = Lang.tr("Top 10 heute") + " · " + Lang.tr(if (kind == Kind.MOVIE) "Filme" else "Serien")
+                                            ItemsRow(name, l.take(TopLogic.ROW), cardW, snapOpen, style = CARD_TOP10, total = l.size, raw = true) { snapBrowse(BrowseReq("Im Trend", l, SORT_PLAYLIST)) }
+                                        }
+                                    }
                                     "because" -> { because?.let { (src, l) ->
                                         item(key = "because") { ItemsRow("Weil du „" + src.title + "“ geschaut hast", l, cardW, snapOpen, total = l.size) { snapBrowse(BrowseReq("Ähnlich wie " + src.title, l, SORT_PLAYLIST)) } }
                                     } }
@@ -1659,7 +1664,7 @@ object PillMemory {
 private fun ItemsRow(
     title: String, list: List<Item>, cardW: Int, onOpen: (Item) -> Unit,
     firstReq: FocusRequester? = null, style: Int = -1,
-    upReq: FocusRequester? = null, leftReq: FocusRequester? = null, total: Int? = null, onAll: () -> Unit
+    upReq: FocusRequester? = null, leftReq: FocusRequester? = null, total: Int? = null, raw: Boolean = false, onAll: () -> Unit
 ) {
     // After "Show all" and back: focus the link of this row again
     val key = NavState.tab.toString() + "|" + title
@@ -1674,7 +1679,7 @@ private fun ItemsRow(
     // Picture type from "View" (default: cover); Top 10 always cover
     val st = if (style >= 0) style else if (General.cardArt == 1) CARD_LAND else CARD_POSTER
     CardRow(title, list, st, onOpen, { PillMemory.key = key; onAll() }, RowStates.get("${NavState.tab}|$title"), headerReq, firstCard,
-        upReq = upReq, leftReq = leftReq, total = total)
+        raw = raw, upReq = upReq, leftReq = leftReq, total = total)
 }
 
 @Composable

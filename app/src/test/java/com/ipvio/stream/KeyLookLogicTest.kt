@@ -7,7 +7,7 @@ import org.junit.Test
 
 /** Redesign key look: the focus fill must carry white text in every colour theme, and icon-only keys need a cursor. */
 class KeyLookLogicTest {
-    private val accents = Look.ACCENTS.map { it.name to it.fill } + listOf("white" to 0xFFFFFF, "black" to 0x000000, "neon" to 0x39FF13, "blue" to 0x0000FF)
+    private val accents = (Look.ACCENTS + Look.LATER_ACCENTS).map { it.name to it.fill } + listOf("white" to 0xFFFFFF, "black" to 0x000000, "neon" to 0x39FF13, "blue" to 0x0000FF)
 
     @Test
     fun whiteTextReadsOnTheFocusFillOfEveryAccent() = accents.forEach { (name, rgb) ->
@@ -23,7 +23,7 @@ class KeyLookLogicTest {
     }
 
     @Test
-    fun focusFillKeepsTheHue() = Look.ACCENTS.forEach { a ->
+    fun focusFillKeepsTheHue() = (Look.ACCENTS + Look.LATER_ACCENTS).forEach { a ->
         val before = ThemeMath.rgbToHsv(a.fill)[0]
         val after = ThemeMath.rgbToHsv(ThemeMath.focusFillRgb(a.fill))[0]
         assertEquals(a.name, before, after, 3f)

@@ -26,13 +26,11 @@ object HomeDbLogic {
     }
 
     /**
-     * The trending row: titles of [m] then [s] whose title is in [trend], once per kind and title. `Trending.norm` and
-     * [LibMatch.norm] are the same function (lower case, letters and digits); [LibMatch] has no network imports, so the
-     * JVM tests can use it.
+     * The trending titles of the playlist: the movies of [m], then the series of [s], each in TMDB's order (T-741, [TopLogic.ranked]).
+     * [marks] = the marks in front of the names of this playlist, [langs] = the viewer's languages.
      */
-    fun trendOf(m: List<Item>, s: List<Item>, trend: Set<String>): List<Item> =
-        if (trend.isEmpty()) emptyList() else (m.asSequence() + s.asSequence()).filter { LibMatch.norm(it.title) in trend }
-            .distinctBy { it.kind.name + "|" + LibMatch.norm(it.title) }.toList()
+    fun trendOf(m: List<Item>, s: List<Item>, trend: Trends, marks: List<String>, langs: List<String>): List<Item> =
+        if (trend.isEmpty()) emptyList() else TopLogic.ranked(m, trend.movies, marks, langs) + TopLogic.ranked(s, trend.series, marks, langs)
 
     /**
      * Automatic genres in the database mode: the memory mode allows them up to [Classifier.MAX_TITLES] movies and series of the

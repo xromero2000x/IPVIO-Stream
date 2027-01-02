@@ -76,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import androidx.compose.foundation.layout.requiredWidth
@@ -188,8 +189,8 @@ fun ScoreRow(m: Meta, sp: Int, mdb: List<Pair<String, String>> = emptyList()) {
         }
         if (m.imdbRating == null && m.rtRating == null) m.rating?.let { r ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(sp * 0.3f))) {
-                AppIcon(AIcon.Star, AccentMark, size = dpx(sp * 1.1f))
-                Text(raw = true, text = String.format("%.1f", r), color = AccentMark, fontSize = spx(sp), fontWeight = FontWeight.SemiBold)
+                AppIcon(AIcon.Star, DS.Gold, size = dpx(sp * 1.1f))
+                Text(raw = true, text = String.format("%.1f", r), color = DS.Gold, fontSize = spx(sp), fontWeight = FontWeight.SemiBold)
             }
         }
         // T-240: MDBList ratings as text, English labels (brand names), no logos
@@ -619,7 +620,7 @@ fun LandscapeCard(item: Item, modifier: Modifier, reorder: List<Item>? = null, q
                     raw = !countSeasons
                 )
                 m?.rating?.let {
-                    AppIcon(AIcon.Star, AccentMark, size = dpx(14))
+                    AppIcon(AIcon.Star, DS.Gold, size = dpx(14))
                     Spacer(Modifier.width(dpx(5)))
                     Text(raw = true, text = String.format("%.1f", it), color = Color.White, fontSize = DS.TextHint, fontWeight = FontWeight.SemiBold)
                 }
@@ -677,7 +678,11 @@ fun CardRow(
                     it.kind == Kind.LIVE -> ChannelNowCard(it, track.width(textRoom(g.chan * 1.15f)).then(fr), cardHeight = dpx(128)) { onOpen(it) }
                     // Home rows: menu key / long OK opens the quick menu (favorite, my list, seen)
                     style == CARD_LAND -> LandscapeCard(it, track.width(g.land).restoreFocus(it.id).then(fr), quick = true) { onOpen(it) }
-                    // 17c: on the home screen no preview expands (the info is already shown large at the top), Top 10 without numbers
+                    // T-741: a ranking: the place stands large next to the poster
+                    style == CARD_TOP10 -> RankedPoster(i + 1, g.poster) {
+                        RowPosterCard(it, g.poster, track.restoreFocus(it.id).then(fr), overlay = 0, expand = false, quick = true) { onOpen(it) }
+                    }
+                    // 17c: on the home screen no preview expands (the info is already shown large at the top)
                     else -> RowPosterCard(it, g.poster, track.restoreFocus(it.id).then(fr), overlay = 0, expand = false, quick = true) { onOpen(it) }
                 }
             }
@@ -690,6 +695,28 @@ fun CardRow(
             contentAlignment = Alignment.Center
         ) { AppIcon(AIcon.Right, Color.White, size = dpx(22)) }
         }
+    }
+}
+
+/**
+ * T-741: a poster with its [place] of a ranking. The number stands at the start of the card, as high as half the poster, and the poster covers
+ * its edge. Drawn once as text, nothing moves. Only the poster takes the cursor.
+ */
+@Composable
+private fun RankedPoster(place: Int, posterW: Dp, poster: @Composable () -> Unit) {
+    val two = place >= 10
+    Box(Modifier.width(posterW * if (two) 1.8f else 1.5f)) {
+        val size = with(androidx.compose.ui.platform.LocalDensity.current) { (posterW * 1.25f).toSp() }
+        val style = androidx.compose.ui.text.TextStyle(
+            color = Tok.TextMid, fontSize = size, lineHeight = size, fontWeight = FontWeight.ExtraBold, fontFamily = General.fontFamily(), letterSpacing = if (two) (-0.1f).em else 0.em,
+            drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(with(androidx.compose.ui.platform.LocalDensity.current) { 2.dp.toPx() })
+        )
+        androidx.compose.foundation.text.BasicText(
+            place.toString(),
+            // The digits end with the poster: the room a font leaves below them hangs into the caption line
+            Modifier.align(Alignment.BottomStart).padding(bottom = posterCaptionHeight()).offset(y = posterW * 0.19f), style = style, maxLines = 1, softWrap = false
+        )
+        Box(Modifier.align(Alignment.BottomEnd)) { poster() }
     }
 }
 

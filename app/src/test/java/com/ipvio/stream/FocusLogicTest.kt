@@ -10,7 +10,7 @@ class FocusLogicTest {
     private fun opaque(rgb: Int) = rgb or (0xFF shl 24)
 
     /** Every accent the app can be set to: the presets (both colours), the swatches and a few extreme own colours. */
-    private val accents: List<Pair<Int, Int>> = Look.ACCENTS.map { it.fill to it.highlight } +
+    private val accents: List<Pair<Int, Int>> = Look.ACCENTS.map { it.fill to it.highlight } + Look.LATER_ACCENTS.map { it.fill to Look.highOf(it, 0x080808) } +
         (Look.SWATCHES + listOf(0x000000, 0xFFFFFF, 0xFFFF00, 0x39FF13, 0x0000FF)).flatMap { c ->
             Look.BGS.map { c to ThemeMath.accentFromRgb(c, it.bg).second }
         }

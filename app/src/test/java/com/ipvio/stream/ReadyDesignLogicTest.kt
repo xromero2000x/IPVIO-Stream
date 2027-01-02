@@ -34,7 +34,7 @@ class ReadyDesignLogicTest {
     }
 
     @Test fun everyValueIsAnExistingChoice() = Look.DESIGNS.forEach { d ->
-        assertTrue(d.name, d.accent in Look.ACCENTS.indices && d.bg in Look.BGS.indices)
+        assertTrue(d.name, Look.preset(d.accent) != null && d.bg in Look.BGS.indices)
         val f = d.full ?: return@forEach
         assertEquals(d.name, d.bg, f.values.bg)
         assertEquals(d.name, f.style, StyleLogic.sanitize(f.style))
@@ -56,8 +56,8 @@ class ReadyDesignLogicTest {
 
     @Test fun accentTextAndFocusReadInEveryDesign() = Look.DESIGNS.forEach { d ->
         val b = Look.BGS[d.bg]
-        val a = Look.ACCENTS[d.accent]
-        assertContrast(4.5, a.highlight, b.bg, d.name + " accent text")
+        val a = Look.preset(d.accent)!!
+        assertContrast(4.5, Look.highOf(a, b.bg), b.bg, d.name + " accent text")
         // The three focus looks: dark ink on white, white on the deep accent, a white ring on the page
         assertContrast(4.5, FocusLogic.INK and 0xFFFFFF, FocusLogic.SHOWN, d.name + " white focus")
         assertContrast(4.5, 0xFFFFFF, ThemeMath.focusFillRgb(a.fill), d.name + " accent focus")
